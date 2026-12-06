@@ -38,7 +38,7 @@ async function json<T>(url: string): Promise<T> {
 
 async function text(url: string, timeoutMs = 15_000): Promise<string> {
   const res = await fetch(url, {
-    headers: { ...UA, accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml' },
+    headers: { ...UA, accept: '*/*' },
     signal: AbortSignal.timeout(timeoutMs),
   });
   if (!res.ok) throw new Error(`${res.status} ${url}`);
