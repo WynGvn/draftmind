@@ -15,7 +15,7 @@ import { fantasyPoints, SPORTS, type SportId } from '../src/lib/sports.ts';
 
 const OUT = join(process.argv[2] ?? 'public/data', 'sports');
 const CACHE = process.argv[3] ?? '.data-cache';
-const UA = { 'user-agent': 'Fantasy Scout data builder (github.com)', accept: '*/*' };
+const UA = { 'user-agent': 'Fantasy Scout data builder (https://github.com/WynGvn/draftmind)', accept: '*/*' };
 const ONLY = process.env.SPORTS?.split(',') as SportId[] | undefined;
 
 async function get(url: string, timeoutMs = 30_000): Promise<Response> {
@@ -840,6 +840,8 @@ async function espnSoccer(id: SportId): Promise<Built> {
  * professionals: look up to 50 names per request, keep a photo only when the page
  * describes the right kind of athlete, and remember answers between runs.
  */
+let wikiQueue: Promise<unknown> = Promise.resolve();
+
 async function wikiPhotos(names: string[], sportWords: RegExp, key: string): Promise<Map<string, string>> {
   const file = join(CACHE, `sports-photos-${key}.json`);
   let known: Record<string, { url: string | null; at: number }> = {};
@@ -849,7 +851,7 @@ async function wikiPhotos(names: string[], sportWords: RegExp, key: string): Pro
     // first run
   }
   const WEEK = 7 * 86_400_000;
-  const todo = [...new Set(names)].filter((n) => !known[n] || (!known[n].url && Date.now() - known[n].at > WEEK)).slice(0, 1500);
+  const todo = [...new Set(names)].filter((n) => !known[n] || (!known[n].url && Date.now() - known[n].at > WEEK)).slice(0, 600);
   const ask = async (titles: string[]) => {
     const url = `https://en.wikipedia.org/w/api.php?action=query&format=json&prop=pageimages%7Cdescription&piprop=thumbnail&pithumbsize=240&redirects=1&titles=${encodeURIComponent(titles.join('|'))}`;
     const data = await json<{
@@ -874,13 +876,31 @@ async function wikiPhotos(names: string[], sportWords: RegExp, key: string): Pro
     }
     return found;
   };
+  // One request at a time across every sport, politely spaced, backing off when asked.
+  const polite = async (titles: string[]): Promise<Map<string, string> | null> => {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const run = wikiQueue.then(async () => {
+        await new Promise((r) => setTimeout(r, 1200 * (attempt + 1) ** 2));
+        return ask(titles);
+      });
+      wikiQueue = run.catch(() => undefined);
+      try {
+        return await run;
+      } catch (err) {
+        if (!String(err).includes('429')) break;
+      }
+    }
+    return null;
+  };
   for (let i = 0; i < todo.length; i += 50) {
     const batch = todo.slice(i, i + 50);
-    const found = await soft('wikipedia photos', new Map<string, string>(), () => ask(batch));
+    const found = await polite(batch);
+    if (!found) continue; // not answered: try again next run
     // Common names often need the "(footballer)" page.
     const missing = batch.filter((n) => !found.has(n));
     if (missing.length && sportWords.source.includes('football')) {
-      const alt = await soft('wikipedia photos', new Map<string, string>(), () => ask(missing.map((n) => `${n} (footballer)`)));
+      const alt = await polite(missing.map((n) => `${n} (footballer)`));
+      if (!alt) continue;
       for (const n of missing) {
         const u = alt.get(`${n} (footballer)`);
         if (u) found.set(n, u);

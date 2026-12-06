@@ -45,6 +45,7 @@ export default function SportPlayerScreen() {
                   <Text style={styles.muted}>
                     {p.positions.join('/')} · {p.team ?? 'Free agent'}{p.age ? ` · ${p.age} yrs` : ''}
                   </Text>
+                  {p.photo?.includes('wikimedia.org') && <Text style={{ color: colors.muted, fontSize: 10 }}>Photo: Wikipedia / Wikimedia Commons</Text>}
                   <Text style={[styles.muted, { marginTop: 2 }]}>#{p.rank} overall · {p.pos}{p.posRank}{p.owned != null ? ` · ${p.owned}% owned in FPL` : ''}</Text>
                 </View>
               </Card>
