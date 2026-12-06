@@ -4,21 +4,18 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
+      - run: pip install playwright && python -m playwright install --with-deps chromium
       - run: |
-          cat > t.mjs <<'JS'
-          const S='https://wyngvn.github.io/draftmind/data/';
-          const g=async n=>(await fetch(S+n)).json();
-          const [players,model,stats,state,proj]=await Promise.all([g('players.json'),g('model.json'),g('stats.json'),g('state.json'),g('sleeper-projections.json')]);
-          const raw=await (await fetch('https://api.sleeper.app/v1/players/nfl')).json();
-          for (const name of ['Tee Higgins','De\'Von Achane','Dallas Goedert','Ja\'Marr Chase','Kayshon Boutte']) {
-            const id=Object.keys(raw).find(k=>raw[k].full_name===name);
-            console.log('=====',name,id,'raw:',JSON.stringify({team:raw[id]?.team,status:raw[id]?.status,inj:raw[id]?.injury_status,body:raw[id]?.injury_body_part,dc:raw[id]?.depth_chart_order,pos:raw[id]?.depth_chart_position}));
-            console.log(' app player:', JSON.stringify(players[id]));
-            console.log(' model:', JSON.stringify(model.players[id]).slice(0,600));
-            console.log(' season stats:', JSON.stringify(stats.lines?.[id]).slice(0,300));
-            console.log(' sleeper proj:', JSON.stringify(proj.lines?.[id]).slice(0,200));
-          }
-          console.log('state', JSON.stringify(state));
-          for (let w=10; w<=13; w++){ const s=await (await fetch(`https://api.sleeper.com/stats/nfl/2026/${w}?season_type=regular`)).json(); const id=Object.keys(raw).find(k=>raw[k].full_name==='Tee Higgins'); const r=s.find(x=>x.player_id===id); console.log('wk',w,JSON.stringify(r?.stats&&{gp:r.stats.gp,rec:r.stats.rec,rec_yd:r.stats.rec_yd,rec_td:r.stats.rec_td,pts:r.stats.pts_ppr,team:r.team})); }
-          JS
-          node t.mjs
+          cat > c.py <<'PY'
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as p:
+              b=p.chromium.launch(); pg=b.new_page(viewport={'width':390,'height':844})
+              pg.goto('https://wyngvn.github.io/draftmind/start'); pg.wait_for_timeout(3000)
+              pg.evaluate("localStorage.clear(); localStorage.setItem('sport-v1','nfl')")
+              pg.goto('https://wyngvn.github.io/draftmind/team?view=report'); pg.wait_for_timeout(8000)
+              pg.get_by_placeholder('username').fill('GavinGT'); pg.get_by_text('Find my leagues', exact=True).click(); pg.wait_for_timeout(5000)
+              pg.get_by_text('Giggity Gang', exact=True).first.click(); pg.wait_for_timeout(12000)
+              pg.get_by_text('(you)').first.click(); pg.wait_for_timeout(15000)
+              t=pg.inner_text('body'); i=t.find('Draft grade'); print(t[i:i+2500])
+          PY
+          python c.py

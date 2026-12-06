@@ -606,9 +606,10 @@ function PickLine({ r, compact }: { r: PickReview; compact?: boolean }) {
       <Text style={[styles.muted, { width: 52 }]}>Rd {r.round}</Text>
       <Text style={[styles.text, { flex: 1 }]} numberOfLines={1}>
         {r.player.name} <Text style={styles.muted}>{r.player.pos}</Text>
+        {r.player.injury ? <Text style={{ color: colors.danger, fontSize: 12, fontWeight: '700' }}> {r.player.injury}</Text> : null}
       </Text>
       <Text style={{ fontSize: 12, color: Math.abs(r.delta) < 10 ? colors.muted : better ? colors.good : colors.danger, fontWeight: '700' }}>
-        pick {r.pickNo} · now #{r.valueRank}
+        pick {r.pickNo} · ranks #{r.valueRank} now
       </Text>
     </Pressable>
   );

@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { expectedGames } from './projectionEngine';
 import { pointsFor } from './scoring';
 import { useData } from './store';
 import { computeTradeValues, type TradeValue } from './tradeEngine';
@@ -12,7 +13,7 @@ const SEASON_GAMES = 17;
  * position. Pass a league's own settings to value players in that league's format.
  */
 export function useTradeValues(override?: LeagueSettings): { values: Map<string, TradeValue>; gamesLeft: number } {
-  const { ranked, model, settings: appSettings, nfl } = useData();
+  const { ranked, model, healthyModel, settings: appSettings, nfl } = useData();
   const settings = override ?? appSettings;
   const inSeason = nfl?.season_type === 'regular' || nfl?.season_type === 'post';
   const gamesLeft = nfl?.season_type === 'post' ? 1 : inSeason ? Math.max(1, 18 - (nfl?.week ?? 1)) : SEASON_GAMES;
@@ -21,11 +22,16 @@ export function useTradeValues(override?: LeagueSettings): { values: Map<string,
     const projById = new Map(ranked.map((r) => [r.id, r.proj]));
     const ros = (p: Player) => {
       const m = model.get(p.id);
-      if (m) return pointsFor(m.perGame, settings) * gamesLeft * (m.expectedGames / SEASON_GAMES);
+      if (m) {
+        // An injured player has no "this role" line while he's out; value him on his
+        // healthy per-game line, for the games he's expected to play once back.
+        const per = Object.keys(m.perGame).length ? m.perGame : (healthyModel.get(p.id)?.week ?? {});
+        return pointsFor(per, settings) * expectedGames(p, gamesLeft);
+      }
       return ((projById.get(p.id) ?? 0) * gamesLeft) / SEASON_GAMES;
     };
     return computeTradeValues(ranked, ros, settings);
-  }, [ranked, model, settings, gamesLeft]);
+  }, [ranked, model, healthyModel, settings, gamesLeft]);
 
   return { values, gamesLeft };
 }
