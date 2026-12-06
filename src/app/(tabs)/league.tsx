@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { Button, Card, Chip, colors, H2, Screen, styles } from '@/components/ui';
@@ -149,6 +150,13 @@ export default function LeagueScreen() {
         <Text style={[styles.muted, { textAlign: 'center', marginVertical: 8 }]}>
           ESPN and Yahoo league import are coming in a later version.
         </Text>
+
+        <Pressable onPress={() => router.push('/report')} accessibilityRole="button">
+          <Card style={{ borderColor: colors.accentDim }}>
+            <H2>Report Card</H2>
+            <Text style={styles.muted}>Sync your team from Sleeper or ESPN, or paste your roster from Yahoo, NFL, CBS or any site, and get graded.</Text>
+          </Card>
+        </Pressable>
 
         <Card>
           <H2>News sources</H2>

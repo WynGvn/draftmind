@@ -1,36 +1,24 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Stack } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Headshot } from '@/components/Headshot';
 import { PlayerPicker } from '@/components/PlayerPicker';
 import { Button, Card, colors, InjuryTag, Screen, styles } from '@/components/ui';
-import { formatLabel, pointsFor } from '@/lib/scoring';
+import { formatLabel } from '@/lib/scoring';
 import { useData } from '@/lib/store';
-import { analyzeTrade, computeTradeValues, type TradeValue } from '@/lib/tradeEngine';
+import { useTradeValues } from '@/lib/useTradeValues';
+import { analyzeTrade, type TradeValue } from '@/lib/tradeEngine';
 import type { Player } from '@/lib/types';
 
-const SEASON_GAMES = 17;
 
 export default function TradeScreen() {
-  const { ranked, model, settings, nfl } = useData();
+  const { settings } = useData();
   const [give, setGive] = useState<Player[]>([]);
   const [get, setGet] = useState<Player[]>([]);
   const [picking, setPicking] = useState<'give' | 'get' | null>(null);
 
-  const inSeason = nfl?.season_type === 'regular' || nfl?.season_type === 'post';
-  const gamesLeft = nfl?.season_type === 'post' ? 1 : inSeason ? Math.max(1, 18 - (nfl?.week ?? 1)) : SEASON_GAMES;
-
-  // Rest-of-season points: the model's per-game projection times games left, minus expected missed games.
-  const values = useMemo(() => {
-    const ros = (p: Player) => {
-      const m = model.get(p.id);
-      if (m) return pointsFor(m.perGame, settings) * gamesLeft * (m.expectedGames / SEASON_GAMES);
-      const r = ranked.find((x) => x.id === p.id);
-      return r ? (r.proj * gamesLeft) / SEASON_GAMES : 0;
-    };
-    return computeTradeValues(ranked, ros, settings);
-  }, [ranked, model, settings, gamesLeft]);
+  const { values, gamesLeft } = useTradeValues();
 
   const result = give.length && get.length ? analyzeTrade(give, get, values) : null;
   const chosen = new Set([...give, ...get].map((p) => p.id));

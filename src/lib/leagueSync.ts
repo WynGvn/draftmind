@@ -1,0 +1,249 @@
+/**
+ * League sync for the Report Card: reads every roster (and the draft, when available)
+ * from Sleeper or ESPN, or matches a pasted roster from any other site.
+ */
+import { normalizeText } from './newsParse.ts';
+import type { DraftPick, LeagueTeam } from './reportCard.ts';
+import { presetFromRec, slotsFromRosterPositions } from './scoring.ts';
+import type { LeagueSettings, Player, Slot } from './types.ts';
+
+export interface SyncedLeague {
+  source: 'sleeper' | 'espn';
+  leagueId: string;
+  season: string;
+  name: string;
+  settings: LeagueSettings;
+  teams: (LeagueTeam & { ownerId?: string })[];
+  picks: DraftPick[];
+}
+
+async function getJson<T>(url: string): Promise<T> {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Request failed (${res.status})`);
+  return (await res.json()) as T;
+}
+
+// ---------- Sleeper ----------
+
+interface SleeperLeagueRaw {
+  league_id: string;
+  name: string;
+  season: string;
+  total_rosters: number;
+  roster_positions: string[];
+  scoring_settings: Record<string, number>;
+}
+interface SleeperRoster {
+  roster_id: number;
+  owner_id: string | null;
+  players: string[] | null;
+}
+interface SleeperUserRaw {
+  user_id: string;
+  display_name: string;
+  metadata?: { team_name?: string };
+}
+interface SleeperDraftPick {
+  player_id: string;
+  roster_id: number | string | null;
+  picked_by: string;
+  round: number;
+  pick_no: number;
+}
+
+export async function loadSleeperLeague(leagueId: string): Promise<SyncedLeague> {
+  const base = 'https://api.sleeper.app/v1';
+  const [league, rosters, users, drafts] = await Promise.all([
+    getJson<SleeperLeagueRaw>(`${base}/league/${leagueId}`),
+    getJson<SleeperRoster[]>(`${base}/league/${leagueId}/rosters`),
+    getJson<SleeperUserRaw[]>(`${base}/league/${leagueId}/users`),
+    getJson<{ draft_id: string; status: string }[]>(`${base}/league/${leagueId}/drafts`).catch(() => []),
+  ]);
+  const userById = new Map(users.map((u) => [u.user_id, u]));
+  const teams = rosters.map((r) => {
+    const u = r.owner_id ? userById.get(r.owner_id) : undefined;
+    return {
+      id: String(r.roster_id),
+      ownerId: r.owner_id ?? undefined,
+      name: u?.metadata?.team_name || u?.display_name || `Team ${r.roster_id}`,
+      playerIds: r.players ?? [],
+    };
+  });
+  let picks: DraftPick[] = [];
+  const draft = drafts.find((d) => d.status === 'complete') ?? drafts[0];
+  if (draft) {
+    const raw = await getJson<SleeperDraftPick[]>(`${base}/draft/${draft.draft_id}/picks`).catch(() => []);
+    const rosterByOwner = new Map(teams.map((t) => [t.ownerId, t.id]));
+    picks = raw
+      .map((p) => ({
+        playerId: p.player_id,
+        teamId: p.roster_id != null ? String(p.roster_id) : rosterByOwner.get(p.picked_by) ?? '',
+        round: p.round,
+        pickNo: p.pick_no,
+      }))
+      .filter((p) => p.teamId);
+  }
+  return {
+    source: 'sleeper',
+    leagueId,
+    season: league.season,
+    name: league.name,
+    settings: {
+      name: league.name,
+      leagueId,
+      teams: league.total_rosters || teams.length,
+      slots: slotsFromRosterPositions(league.roster_positions ?? []),
+      scoringPreset: presetFromRec(league.scoring_settings?.rec),
+      customScoring: league.scoring_settings ?? null,
+    },
+    teams,
+    picks,
+  };
+}
+
+// ---------- ESPN (public leagues) ----------
+
+const ESPN_TEAMS: Record<number, string> = {
+  1: 'ATL', 2: 'BUF', 3: 'CHI', 4: 'CIN', 5: 'CLE', 6: 'DAL', 7: 'DEN', 8: 'DET', 9: 'GB', 10: 'TEN', 11: 'IND',
+  12: 'KC', 13: 'LV', 14: 'LAR', 15: 'MIA', 16: 'MIN', 17: 'NE', 18: 'NO', 19: 'NYG', 20: 'NYJ', 21: 'PHI',
+  22: 'ARI', 23: 'PIT', 24: 'LAC', 25: 'SF', 26: 'SEA', 27: 'TB', 28: 'WAS', 29: 'CAR', 30: 'JAX', 33: 'BAL', 34: 'HOU',
+};
+const ESPN_POS: Record<number, string> = { 1: 'QB', 2: 'RB', 3: 'WR', 4: 'TE', 5: 'K', 16: 'DEF' };
+const ESPN_SLOTS: Record<string, Slot> = { '0': 'QB', '2': 'RB', '4': 'WR', '6': 'TE', '7': 'SUPER_FLEX', '16': 'DEF', '17': 'K', '20': 'BN', '23': 'FLEX' };
+
+interface EspnPlayer {
+  id: number;
+  fullName: string;
+  defaultPositionId: number;
+  proTeamId: number;
+}
+interface EspnTeam {
+  id: number;
+  name?: string;
+  location?: string;
+  nickname?: string;
+  roster?: { entries?: { playerPoolEntry?: { player?: EspnPlayer } }[] };
+}
+interface EspnLeagueRaw {
+  settings?: {
+    name?: string;
+    size?: number;
+    rosterSettings?: { lineupSlotCounts?: Record<string, number> };
+    scoringSettings?: { scoringItems?: { statId: number; points: number }[] };
+  };
+  teams?: EspnTeam[];
+  draftDetail?: { picks?: { playerId: number; teamId: number; roundId: number; overallPickNumber: number }[] };
+}
+
+export class SyncError extends Error {}
+
+/** Accepts a league ID or a pasted ESPN league URL. */
+export function espnLeagueId(input: string): string | null {
+  const fromUrl = input.match(/leagueId=(\d+)/i);
+  if (fromUrl) return fromUrl[1];
+  const digits = input.trim().match(/^\d{3,}$/);
+  return digits ? digits[0] : null;
+}
+
+function playerKey(name: string, pos: string) {
+  return `${pos}|${normalizeText(name).replace(/ (jr|sr|ii|iii|iv|v) $/, ' ').trim()}`;
+}
+
+export async function loadEspnLeague(input: string, season: string, players: Record<string, Player>): Promise<SyncedLeague> {
+  const leagueId = espnLeagueId(input);
+  if (!leagueId) throw new SyncError('Enter your ESPN league ID: the number after "leagueId=" in your league\'s web address.');
+  const url = `https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/${season}/segments/0/leagues/${leagueId}?view=mTeam&view=mRoster&view=mSettings&view=mDraftDetail`;
+  let raw: EspnLeagueRaw;
+  try {
+    const res = await fetch(url);
+    if (res.status === 401 || res.status === 403) throw new SyncError('private');
+    if (!res.ok) throw new SyncError(`ESPN answered ${res.status}.`);
+    raw = (await res.json()) as EspnLeagueRaw;
+  } catch (err) {
+    if (err instanceof SyncError && err.message !== 'private') throw err;
+    throw new SyncError(
+      "ESPN didn't let DraftMind read this league. ESPN only shares leagues that are set to public: in ESPN, open League → Settings → Basic Settings and turn on \"Make League Viewable to Public\", then try again. Or use \"Other site\" and paste your roster.",
+    );
+  }
+
+  const index = new Map<string, string>();
+  for (const p of Object.values(players)) {
+    if (p.pos === 'DEF') index.set(`DEF|${p.id}`, p.id);
+    else if (!index.has(playerKey(p.name, p.pos)) || (p.team && players[index.get(playerKey(p.name, p.pos))!]?.team == null)) index.set(playerKey(p.name, p.pos), p.id);
+  }
+  const espnToSleeper = new Map<number, string>();
+  const mapPlayer = (ep: EspnPlayer): string | undefined => {
+    const pos = ESPN_POS[ep.defaultPositionId];
+    if (!pos) return undefined;
+    const id = pos === 'DEF' ? index.get(`DEF|${ESPN_TEAMS[ep.proTeamId]}`) : index.get(playerKey(ep.fullName, pos));
+    if (id) espnToSleeper.set(ep.id, id);
+    return id;
+  };
+
+  const teams = (raw.teams ?? []).map((t) => ({
+    id: String(t.id),
+    name: t.name || `${t.location ?? ''} ${t.nickname ?? ''}`.trim() || `Team ${t.id}`,
+    playerIds: (t.roster?.entries ?? [])
+      .map((e) => e.playerPoolEntry?.player)
+      .filter((p): p is EspnPlayer => !!p)
+      .map(mapPlayer)
+      .filter((id): id is string => !!id),
+  }));
+  if (!teams.length) throw new SyncError("ESPN returned no teams for this league. Check the league ID and season.");
+
+  const slots: Partial<Record<Slot, number>> = {};
+  for (const [k, n] of Object.entries(raw.settings?.rosterSettings?.lineupSlotCounts ?? {})) {
+    const slot = ESPN_SLOTS[k];
+    if (slot && n) slots[slot] = (slots[slot] ?? 0) + n;
+  }
+  const rec = raw.settings?.scoringSettings?.scoringItems?.find((i) => i.statId === 53)?.points;
+  const name = raw.settings?.name ?? `ESPN league ${leagueId}`;
+  const picks: DraftPick[] = (raw.draftDetail?.picks ?? [])
+    .map((p) => ({ playerId: espnToSleeper.get(p.playerId) ?? '', teamId: String(p.teamId), round: p.roundId, pickNo: p.overallPickNumber }))
+    .filter((p) => p.playerId);
+
+  return {
+    source: 'espn',
+    leagueId,
+    season,
+    name,
+    settings: {
+      name,
+      leagueId: null,
+      teams: raw.settings?.size ?? teams.length,
+      slots: Object.keys(slots).length ? slots : { QB: 1, RB: 2, WR: 2, TE: 1, FLEX: 1, K: 1, DEF: 1, BN: 6 },
+      scoringPreset: presetFromRec(rec),
+      customScoring: null,
+    },
+    teams,
+    picks,
+  };
+}
+
+// ---------- Any site: paste a roster ----------
+
+/**
+ * Finds players in text copied from any fantasy app: one player per line, with or
+ * without positions, teams and stats around the name. Defenses match by team name.
+ */
+export function matchRosterText(text: string, players: Record<string, Player>): { ids: string[]; unmatched: string[] } {
+  const names = Object.values(players)
+    .filter((p) => p.pos !== 'DEF' && p.team)
+    .map((p) => ({ p, key: normalizeText(p.name).replace(/ (jr|sr|ii|iii|iv|v) $/, ' ') }))
+    .sort((a, b) => b.key.length - a.key.length || a.p.rank - b.p.rank);
+  const defenses = Object.values(players).filter((p) => p.pos === 'DEF');
+  const ids: string[] = [];
+  const unmatched: string[] = [];
+  for (const line of text.split(/\r?\n/)) {
+    const hay = normalizeText(line);
+    if (hay.trim().length < 3) continue;
+    const hit = names.find((n) => hay.includes(n.key));
+    let id = hit?.p.id;
+    if (!id && /\b(d st|dst|def|defense)\b/.test(hay)) {
+      id = defenses.find((d) => hay.includes(` ${d.id.toLowerCase()} `) || hay.includes(normalizeText(d.name.split(' ').pop() ?? '')))?.id;
+    }
+    if (id && !ids.includes(id)) ids.push(id);
+    else if (!id) unmatched.push(line.trim());
+  }
+  return { ids, unmatched };
+}
