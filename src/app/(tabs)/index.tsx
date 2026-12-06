@@ -8,6 +8,7 @@ import { Headshot } from '@/components/Headshot';
 import { NewsCard } from '@/components/NewsCard';
 import { colors, styles } from '@/components/ui';
 import { findNextManUp } from '@/lib/insights';
+import { timeAgo } from '@/lib/newsParse';
 import { formatLabel } from '@/lib/scoring';
 import { getTrending, type TrendingEntry } from '@/lib/sleeper';
 import { useData } from '@/lib/store';
@@ -43,7 +44,7 @@ interface Edge {
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const { players, ranked, settings, nfl, model, healthyModel, weekPoints, news, newsLoading, refreshNews, refresh, loading } = useData();
+  const { players, ranked, settings, nfl, model, healthyModel, weekPoints, news, newsLoading, refreshNews, refresh, loading, dataUpdatedAt } = useData();
   const [adds, setAdds] = useState<TrendingEntry[]>([]);
 
   useFocusEffect(
@@ -104,6 +105,7 @@ export default function HomeScreen() {
   const subtitle = [
     inSeason ? `Week ${nfl?.week}` : nfl ? `${nfl.league_season || nfl.season} season` : null,
     settings.leagueId ? settings.name : null,
+    dataUpdatedAt ? `Updated ${timeAgo(dataUpdatedAt)}` : null,
   ]
     .filter(Boolean)
     .join(' · ');

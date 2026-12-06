@@ -3,6 +3,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { GradeBadge, VERDICT_COLORS } from '@/components/MatchupBadge';
 import { NewsCard, openArticle } from '@/components/NewsCard';
 import { Card, colors, H2, InjuryTag, PosBadge, Screen, styles } from '@/components/ui';
+import { timeAgo } from '@/lib/newsParse';
 import { moreLinks, NEWS_SOURCES } from '@/lib/newsSources';
 import { formatLabel, pointsFor } from '@/lib/scoring';
 import { useData } from '@/lib/store';
@@ -72,6 +73,21 @@ export default function PlayerScreen() {
               .join(' · ')}
           </Text>
           {player.injuryNotes && <Text style={[styles.text, { color: colors.warn, marginTop: 8 }]}>Injury: {player.injuryNotes}</Text>}
+          {player.update && (
+            <Pressable
+              onPress={() => openArticle(player.update!.url)}
+              accessibilityRole="link"
+              style={{ marginTop: 10, padding: 10, borderRadius: 10, backgroundColor: (player.update.playing ? colors.good : colors.danger) + '18' }}
+            >
+              <Text style={{ color: player.update.playing ? colors.good : colors.danger, fontWeight: '800' }}>
+                {player.update.playing ? 'Expected to play' : 'Ruled out'} (was listed {player.update.listed})
+              </Text>
+              <Text style={[styles.text, { marginTop: 2 }]}>{player.update.text}</Text>
+              <Text style={styles.muted}>
+                {player.update.source} · {timeAgo(player.update.at)} · Tap to read
+              </Text>
+            </Pressable>
+          )}
         </Card>
 
         {matchup && (

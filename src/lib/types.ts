@@ -29,6 +29,15 @@ export interface Player {
   /** Sleeper's overall search rank; lower is more relevant. */
   rank: number;
   depth: number | null;
+  /** A game-day status from the news that is newer than the official designation. */
+  update?: {
+    playing: boolean;
+    text: string;
+    source: string;
+    url: string;
+    at: number;
+    listed: string;
+  };
 }
 
 /** Raw stat line keyed by Sleeper stat names (pass_yd, rec, pts_ppr, ...). */

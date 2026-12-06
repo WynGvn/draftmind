@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { getAdp, type AdpEntry } from './adp';
 import { getAllNews, type SourceStatus } from './news';
 import { buildNameIndex, byPlayer, organize, type NewsItem } from './newsParse';
@@ -52,6 +52,8 @@ interface DataState {
   newsStatus: SourceStatus[];
   newsLoading: boolean;
   refreshNews: (force?: boolean) => Promise<void>;
+  /** When the website's data was last rebuilt (website only). */
+  dataUpdatedAt: number | null;
   loading: boolean;
   error: string | null;
   refresh: (force?: boolean) => Promise<void>;
@@ -74,6 +76,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [matchups, setMatchups] = useState<MatchupData | null>(null);
+  const [dataUpdatedAt, setDataUpdatedAt] = useState<number | null>(null);
   /** Website only: projections computed by the hourly data workflow. */
   const [hosted, setHosted] = useState<{ model: Map<string, PlayerProjection>; healthy: Map<string, PlayerProjection> } | null>(null);
 
@@ -110,6 +113,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
     }
     setLoading(false);
 
+    if (STATIC_WEB) {
+      staticJson<{ generatedAt?: string }>('meta.json')
+        .then((m) => setDataUpdatedAt(m.generatedAt ? Date.parse(m.generatedAt) : null))
+        .catch(() => {});
+    }
     staticJson<MatchupData>('matchups.json')
       .then(setMatchups)
       .catch(() => setMatchups(null));
@@ -138,6 +146,23 @@ export function DataProvider({ children }: { children: ReactNode }) {
     refresh();
   }, [refresh]);
 
+  // Website: pick up each new data build (every 10 minutes on game days) while the app
+  // is open, and right away when it comes back to the screen.
+  useEffect(() => {
+    if (!STATIC_WEB || typeof document === 'undefined') return;
+    const reload = () => {
+      refresh();
+      refreshNewsRef.current?.();
+    };
+    const timer = setInterval(reload, 5 * 60 * 1000);
+    const onVisible = () => document.visibilityState === 'visible' && reload();
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [refresh]);
+
   // Real-draft ADP for the current format; reloads when the format changes.
   const adpFormatKey = `${settings.scoringPreset}-${settings.teams}-${settings.slots.SUPER_FLEX ?? 0}`;
   useEffect(() => {
@@ -153,6 +178,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [adpFormatKey, nfl, players]);
 
+  const refreshNewsRef = useRef<(() => void) | null>(null);
   const refreshNews = useCallback(async (force = false) => {
     setNewsLoading(true);
     try {
@@ -163,6 +189,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
       setNewsLoading(false);
     }
   }, []);
+
+  refreshNewsRef.current = () => {
+    refreshNews();
+  };
 
   // News: load once players are known, then every 15 minutes while the app is open.
   const havePlayers = Object.keys(players).length > 0;
@@ -250,7 +280,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const value: DataState = {
     settings, setSettings, nfl, players, sleeperProjections, stats, model, healthyModel, modelProgress, projectionSource,
     adpYear: adp?.year ?? null, ranked, byId, seasonPoints, weekPoints,
-    matchups, startSitResults, news, newsByPlayer, newsStatus, newsLoading, refreshNews, loading, error, refresh,
+    matchups, startSitResults, dataUpdatedAt, news, newsByPlayer, newsStatus, newsLoading, refreshNews, loading, error, refresh,
   };
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
 }

@@ -21,6 +21,7 @@ import {
   statsSeason, type NflState, type RawPlayer, type RawStatRow, type RawWeekRow, type WeekLogRow,
 } from '../src/lib/sleeperData.ts';
 import type { Player, StatLine } from '../src/lib/types.ts';
+import { applyStatus, statusFromNews } from '../src/lib/newsStatus.ts';
 import {
   aggregateCoverage, buildMatchups, defenseVsPosition, opponentMap, parseCsv, parseGames, type Defender,
 } from '../src/lib/matchups.ts';
@@ -228,10 +229,18 @@ async function main() {
 
   const state = await json<NflState>(`${SLEEPER_V1}/state/nfl`);
   const rawPlayers = await json<Record<string, RawSleeperPlayer>>(`${SLEEPER_V1}/players/nfl`);
-  const players = slimPlayers(rawPlayers);
-  console.log(`  ${Object.keys(players).length} players, ${state.season} ${state.season_type} week ${state.week}`);
+  const listedPlayers = slimPlayers(rawPlayers);
+  console.log(`  ${Object.keys(listedPlayers).length} players, ${state.season} ${state.season_type} week ${state.week}`);
 
-  const [trendAdd, trendDrop, stats, sleeperProj, adpData, newsData, logs] = await Promise.all([
+  // News first: game-day headlines can update injury designations before Sleeper does.
+  const newsData = await news(listedPlayers);
+  const listedAt: Record<string, number | undefined> = {};
+  for (const [id, p] of Object.entries(rawPlayers)) listedAt[id] = p.news_updated ?? undefined;
+  const updates = statusFromNews(listedPlayers, newsData.items, listedAt);
+  const players = applyStatus(listedPlayers, updates);
+  console.log(`  news status updates: ${[...updates.values()].map((u) => `${u.playing ? 'playing' : 'out'}: ${u.text}`).join(' | ') || 'none'}`);
+
+  const [trendAdd, trendDrop, stats, sleeperProj, adpData, logs] = await Promise.all([
     soft('trending add', [], () => json(`${SLEEPER_V1}/players/nfl/trending/add?lookback_hours=24&limit=25`)),
     soft('trending drop', [], () => json(`${SLEEPER_V1}/players/nfl/trending/drop?lookback_hours=24&limit=25`)),
     soft('season stats', {}, () => seasonRows('stats', statsSeason(state))),
@@ -243,7 +252,6 @@ async function main() {
       return { season: '', lines: {} };
     }),
     adp(projectionSeasons(state)),
-    news(players),
     gameLogs(state),
   ]);
 
@@ -263,7 +271,12 @@ async function main() {
   await write('news.json', newsData);
   await write('matchups.json', { generatedAt: new Date().toISOString(), ...matchupData });
   await write('model.json', { generatedAt: new Date().toISOString(), players: compactModel(model, healthy) });
-  await write('meta.json', { generatedAt: new Date().toISOString(), newsItems: newsData.items.length, modelPlayers: model.size });
+  await write('meta.json', {
+    generatedAt: new Date().toISOString(),
+    newsItems: newsData.items.length,
+    modelPlayers: model.size,
+    statusUpdates: updates.size,
+  });
 }
 
 main().catch((err) => {

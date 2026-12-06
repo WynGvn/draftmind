@@ -42,6 +42,11 @@ export const PlayerRow = memo(function PlayerRow({ player, index, primary, secon
             {player.name}
           </Text>
           <InjuryTag status={player.injury} />
+          {player.update?.playing && (
+            <Text style={{ color: colors.good, borderColor: colors.good, borderWidth: 1, borderRadius: 5, paddingHorizontal: 5, marginLeft: 6, fontSize: 11, fontWeight: '700' }}>
+              Playing
+            </Text>
+          )}
           {!!newsCount && (
             <Text style={{ color: colors.info, fontSize: 11, fontWeight: '700', marginLeft: 6 }} accessibilityLabel={`${newsCount} recent articles`}>
               📰 {newsCount}

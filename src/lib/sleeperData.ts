@@ -36,6 +36,8 @@ export interface RawPlayer {
   age?: number | null;
   years_exp?: number | null;
   injury_status?: string | null;
+  /** When Sleeper last changed this player's news/injury info (ms). */
+  news_updated?: number | null;
   injury_body_part?: string | null;
   injury_notes?: string | null;
   search_rank?: number | null;
