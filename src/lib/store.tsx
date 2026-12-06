@@ -7,6 +7,7 @@ import { rankPlayers } from './draftEngine';
 import { projectAll, type GameLog, type PlayerProjection } from './projectionEngine';
 import type { PlayerMatchup } from './matchups';
 import { startSit, type StartSitResult } from './startSit';
+import { applyLiveStatuses, fetchLiveStatuses } from './liveStatus';
 import { STATIC_WEB, staticJson } from './staticData';
 import { defaultSettings, pointsFor } from './scoring';
 import {
@@ -64,7 +65,7 @@ const DataContext = createContext<DataState | null>(null);
 export function DataProvider({ children }: { children: ReactNode }) {
   const [settings, setSettingsState] = useState<LeagueSettings>(defaultSettings);
   const [nfl, setNfl] = useState<NflState | null>(null);
-  const [players, setPlayers] = useState<Record<string, Player>>({});
+  const [builtPlayers, setPlayers] = useState<Record<string, Player>>({});
   const [sleeperProjections, setSleeperProjections] = useState<SeasonData | null>(null);
   const [stats, setStats] = useState<SeasonData | null>(null);
   const [logs, setLogs] = useState<GameLog[]>([]);
@@ -77,6 +78,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [matchups, setMatchups] = useState<MatchupData | null>(null);
   const [dataUpdatedAt, setDataUpdatedAt] = useState<number | null>(null);
+  /** Website: injury designations read live from Sleeper (game-day backup). */
+  const [live, setLive] = useState<{ statuses: Map<string, string | null>; at: number } | null>(null);
+  const liveAt = useRef(0);
+  /** Players as built (or downloaded); `viewPlayers` below adds live status changes. */
+  const players = builtPlayers;
   /** Website only: projections computed by the hourly data workflow. */
   const [hosted, setHosted] = useState<{ model: Map<string, PlayerProjection>; healthy: Map<string, PlayerProjection> } | null>(null);
 
@@ -116,6 +122,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
     if (STATIC_WEB) {
       staticJson<{ generatedAt?: string }>('meta.json')
         .then((m) => setDataUpdatedAt(m.generatedAt ? Date.parse(m.generatedAt) : null))
+        .catch(() => {});
+    }
+    if (STATIC_WEB && Date.now() - liveAt.current > 14 * 60 * 1000) {
+      liveAt.current = Date.now();
+      fetchLiveStatuses()
+        .then((statuses) => setLive({ statuses, at: Date.now() }))
         .catch(() => {});
     }
     staticJson<MatchupData>('matchups.json')
@@ -212,7 +224,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
     () => (logs.length && Object.keys(players).length ? projectAll(players, logs, { seasonGames: SEASON_GAMES }) : new Map<string, PlayerProjection>()),
     [players, logs],
   );
-  const model = hosted?.model ?? computedModel;
+  const baseModel = hosted?.model ?? computedModel;
+  const patched = useMemo(
+    () => (live ? applyLiveStatuses(builtPlayers, baseModel, live.statuses) : null),
+    [live, builtPlayers, baseModel],
+  );
+  const model = patched?.model ?? baseModel;
+  const viewPlayers = patched?.players ?? builtPlayers;
 
   const computedHealthy = useMemo(() => {
     if (STATIC_WEB || !logs.length || Object.keys(players).length === 0) return new Map<string, PlayerProjection>();
@@ -226,7 +244,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     model.size >= 100 ? 'model' : sleeperProjections && Object.keys(sleeperProjections.lines).length > 0 ? 'sleeper' : 'estimate';
 
   const { ranked, byId } = useMemo(() => {
-    const pool = Object.values(players);
+    const pool = Object.values(viewPlayers);
     let projOf: (id: string) => number;
     let draftable: Player[];
 
@@ -252,21 +270,21 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
     const list = rankPlayers(draftable, projOf, settings, (id) => adp?.entries.get(id));
     return { ranked: list, byId: new Map(list.map((p) => [p.id, p])) };
-  }, [players, model, sleeperProjections, settings, projectionSource, adp]);
+  }, [viewPlayers, model, sleeperProjections, settings, projectionSource, adp]);
 
   const startSitResults = useMemo(() => {
     if (!matchups?.available) return new Map<string, StartSitResult>();
     const entries = [...model]
-      .filter(([id]) => ['QB', 'RB', 'WR', 'TE'].includes(players[id]?.pos ?? ''))
+      .filter(([id]) => ['QB', 'RB', 'WR', 'TE'].includes(viewPlayers[id]?.pos ?? ''))
       .map(([id, m]) => ({
         id,
-        pos: players[id].pos,
+        pos: viewPlayers[id].pos,
         pts: pointsFor(m.week, settings),
         mult: matchups.players[id]?.mult,
         availability: m.availability,
       }));
     return startSit(entries, settings);
-  }, [matchups, model, players, settings]);
+  }, [matchups, model, viewPlayers, settings]);
 
   const seasonPoints = useCallback((id: string) => pointsFor(stats?.lines[id], settings), [stats, settings]);
   const weekPoints = useCallback(
@@ -278,7 +296,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   );
 
   const value: DataState = {
-    settings, setSettings, nfl, players, sleeperProjections, stats, model, healthyModel, modelProgress, projectionSource,
+    settings, setSettings, nfl, players: viewPlayers, sleeperProjections, stats, model, healthyModel, modelProgress, projectionSource,
     adpYear: adp?.year ?? null, ranked, byId, seasonPoints, weekPoints,
     matchups, startSitResults, dataUpdatedAt, news, newsByPlayer, newsStatus, newsLoading, refreshNews, loading, error, refresh,
   };

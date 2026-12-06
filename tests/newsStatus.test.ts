@@ -50,3 +50,21 @@ test('ignores old news, news older than the latest listing, and headlines about 
   assert.equal(u.has('a'), false);
   assert.equal(u.has('b'), false);
 });
+
+import { applyLiveStatuses } from '../src/lib/liveStatus.ts';
+
+test('live Sleeper statuses update tags and rescale weekly projections', () => {
+  const base: Record<string, Player> = {
+    a: p('a', 'Tyreek Hill', 'Questionable'),
+    b: { ...p('b', 'Rashee Rice', null), update: { playing: true, text: 'Rice cleared', source: 'S', url: 'u', at: 1, listed: 'Questionable' } },
+  };
+  const proj = (avail: number) => ({ id: 'x', perGame: { pts_ppr: 20, rec: 6 }, week: { pts_ppr: 20 * avail, rec: 6 * avail }, season: {}, availability: avail, expectedGames: 16, notes: [] });
+  const model = new Map([['a', proj(0.75)], ['b', proj(1)]]);
+  const live = new Map<string, string | null>([['a', null], ['b', 'Questionable']]);
+  const r = applyLiveStatuses(base, model, live);
+  assert.equal(r.players.a.injury, null);
+  assert.equal(r.model.get('a')!.week.pts_ppr, 20);
+  // Sleeper still says Questionable for b, same as when the news update was made: keep the news update.
+  assert.equal(r.players.b.update?.playing, true);
+  assert.equal(r.changed, 1);
+});
