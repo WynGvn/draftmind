@@ -4,15 +4,7 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - run: |
-          cat > t.mjs <<'JS'
-          const L='1311999035766222848', D='1311999035774636032';
-          const P=await (await fetch('https://api.sleeper.app/v1/players/nfl')).json();
-          const nm=id=>P[id]?.full_name??id;
-          for (let w=0; w<=18; w++){ const tx=await (await fetch(`https://api.sleeper.app/v1/league/${L}/transactions/${w}`)).json();
-            for (const t of tx){ const a=t.adds||{}, d=t.drops||{}; if(!('5045' in a) && !('5045' in d)) continue;
-              console.log(`SUTTON wk${w} ${new Date(t.created).toISOString()} ${t.type} ${t.status} rosters ${t.roster_ids} adds->${a['5045']??'-'} drops-from->${d['5045']??'-'} by ${t.creator}`); } }
-          const rosters=await (await fetch(`https://api.sleeper.app/v1/league/${L}/rosters`)).json(); for (const r of rosters) if ((r.players||[]).includes('5045')) console.log('SUTTON now on roster', r.roster_id);
-          const dr=await (await fetch(`https://api.sleeper.app/v1/draft/${D}/picks`)).json(); const s=dr.find(p=>p.player_id==='5045'); console.log('SUTTON pick', JSON.stringify(s));
-          JS
-          node t.mjs
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node --experimental-strip-types scripts/check-league.mts

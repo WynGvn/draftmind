@@ -21,6 +21,8 @@ export interface DraftPick {
   teamId: string;
   round: number;
   pickNo: number;
+  /** Set when the player went to a different team than the one on the draft board (a traded pick). */
+  boardTeamId?: string;
 }
 
 export interface GroupGrade {

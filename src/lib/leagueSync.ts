@@ -16,7 +16,7 @@ export interface SyncedLeague {
   season: string;
   name: string;
   settings: LeagueSettings;
-  teams: (LeagueTeam & { ownerId?: string; ownerIds?: string[] })[];
+  teams: (LeagueTeam & { ownerId?: string; ownerIds?: string[]; draftSlot?: number })[];
   picks: DraftPick[];
   /** When the draft started (ms), so the report can say which draft it used. */
   draftDate?: number | null;
@@ -211,6 +211,42 @@ export async function loadSleeperDraft(input: string): Promise<SyncedLeague> {
   };
 }
 
+interface SleeperTx {
+  type: string;
+  status: string;
+  created: number;
+  adds?: Record<string, number> | null;
+  drops?: Record<string, number> | null;
+}
+
+/**
+ * Who had each player right after the draft. Starts from today's rosters and undoes
+ * every recorded transaction (trades, waivers, free agents) back to the end of the
+ * draft. A pick traded away during the draft shows up here even when Sleeper's draft
+ * board still credits the team that made the pick.
+ */
+export function ownersAfterDraft(current: Map<string, string>, txs: SleeperTx[], draftEnd: number): Map<string, string> {
+  const owner = new Map(current);
+  const done = txs.filter((t) => t.status === 'complete' && t.created > draftEnd).sort((a, b) => b.created - a.created);
+  for (const t of done) {
+    const players = new Set([...Object.keys(t.adds ?? {}), ...Object.keys(t.drops ?? {})]);
+    for (const p of players) {
+      const from = t.drops?.[p];
+      if (from != null) owner.set(p, String(from));
+      else owner.delete(p);
+    }
+  }
+  return owner;
+}
+
+/** Moves each drafted player to the team that actually got him after the draft. */
+export function applyDraftOwners(picks: DraftPick[], after: Map<string, string>, known: Set<string>): DraftPick[] {
+  return picks.map((p) => {
+    const real = after.get(p.playerId);
+    return real && known.has(real) && real !== p.teamId ? { ...p, teamId: real, boardTeamId: p.teamId } : p;
+  });
+}
+
 export async function loadSleeperLeague(leagueId: string): Promise<SyncedLeague> {
   const base = 'https://api.sleeper.app/v1';
   const [league, rosters, users, drafts] = await Promise.all([
@@ -244,7 +280,23 @@ export async function loadSleeperLeague(leagueId: string): Promise<SyncedLeague>
     ]);
     const rosterByOwner = new Map<string | undefined, string>();
     for (const t of teams) for (const o of t.ownerIds) rosterByOwner.set(o, t.id);
-    picks = assignPicks(raw, detail.slot_to_roster_id, traded, rosterByOwner, new Set(teams.map((t) => t.id)));
+    const known = new Set(teams.map((t) => t.id));
+    picks = assignPicks(raw, detail.slot_to_roster_id, traded, rosterByOwner, known);
+    // Follow every transaction since the draft to see who really got each player.
+    const draftEnd = (detail as SleeperDraft & { last_picked?: number }).last_picked ?? 0;
+    if (draftEnd) {
+      const weeks = await Promise.all(
+        Array.from({ length: 19 }, (_, w) => getJson<SleeperTx[]>(`${base}/league/${leagueId}/transactions/${w}`).catch(() => [] as SleeperTx[])),
+      );
+      const current = new Map<string, string>();
+      for (const t of teams) for (const p of t.playerIds) current.set(p, t.id);
+      picks = applyDraftOwners(picks, ownersAfterDraft(current, weeks.flat(), draftEnd), known);
+    }
+    // Draft slot of each team, as on Sleeper's draft board ("Team 11").
+    for (const [slot, roster] of Object.entries(detail.slot_to_roster_id ?? {})) {
+      const t = teams.find((x) => x.id === String(roster));
+      if (t && slot) (t as { draftSlot?: number }).draftSlot = Number(slot);
+    }
     draftDate = detail.start_time ?? chosen.start_time ?? null;
   }
   return {
