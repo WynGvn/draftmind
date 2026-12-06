@@ -4,46 +4,21 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - name: Probe
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Build sports data
+        run: LIVE_SITE=https://wyngvn.github.io/draftmind node --experimental-strip-types scripts/build-sports.mts out .data-cache
+      - name: Summaries
         run: |
-          set +e
-          mkdir out
-          probe() { code=$(curl -sL -A 'FantasyScout data builder (github.com)' -o "out/$1" -w '%{http_code}' --max-time 40 "$2"); echo "$1 $code $(wc -c < out/$1)"; }
-          probe lead_esp.json 'https://sports.core.api.espn.com/v2/sports/soccer/leagues/esp.1/seasons/2026/types/1/leaders?limit=1000'
-          probe ath_stats.json 'https://sports.core.api.espn.com/v2/sports/soccer/leagues/esp.1/seasons/2026/types/1/athletes/131634/statistics'
-          probe ath_stats2.json 'https://sports.core.api.espn.com/v2/sports/soccer/leagues/esp.1/seasons/2026/types/1/athletes/253989/statistics/0'
-          probe roster_stats.json 'https://site.web.api.espn.com/apis/site/v2/sports/soccer/esp.1/teams/83/roster?enable=stats'
-          probe team_stats.json 'https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/teams/83/statistics'
-          probe wnba_all.json 'https://site.web.api.espn.com/apis/common/v3/sports/basketball/wnba/statistics/byathlete?limit=500&season=2026&isqualified=false'
-          probe nba_all.json 'https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/statistics/byathlete?limit=1000&isqualified=false'
-          probe nba_score_day.json 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=20261207'
-          probe esp_score_day.json 'https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/scoreboard?dates=20261207'
-          probe esp_score_range.json 'https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/scoreboard?dates=20261205-20261215&limit=100'
-          probe nhl_inj.json 'https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/injuries'
-          probe nhl_recent.json 'https://api.nhle.com/stats/rest/en/skater/summary?limit=3&cayenneExp=gameDate%3E%3D%222026-11-22%22%20and%20gameTypeId=2%20and%20seasonId=20262027'
-          probe nhl_week.json 'https://api-web.nhle.com/v1/schedule/2026-12-07'
-          probe fotmob.json 'https://www.fotmob.com/api/leagues?id=87'
-          probe sofifa.json 'https://api.sofascore.com/api/v1/unique-tournament/8/season/77559/statistics?limit=20'
-          probe ul.html 'https://understat.com/league/La_liga'
-          cd out
-          python3 - <<'PY'
-          import json,glob
-          for f in sorted(glob.glob('*.json')):
-              try: d=json.load(open(f))
-              except Exception as e:
-                  print('==',f,'NOT JSON', open(f,errors='ignore').read(200).replace('\n',' ')); continue
-              def shape(x,depth=0):
-                  if depth>4: return '…'
-                  if isinstance(x,dict): return {k:shape(v,depth+1) for k,v in list(x.items())[:25]}
-                  if isinstance(x,list): return [shape(x[0],depth+1), f'len={len(x)}'] if x else []
-                  if isinstance(x,str): return x[:60]
-                  return x
-              print('==',f, json.dumps(shape(d))[:3500])
-              if f in ('lead_esp.json',): print('CATS', [(c['name'], len(c['leaders'])) for c in d.get('categories',[])])
-              if f=='lead_esp.json': print('LEADER0', json.dumps(d['categories'][0]['leaders'][0])[:800])
-              if f=='wnba_all.json' or f=='nba_all.json': print('COUNT', d.get('pagination'), len(d.get('athletes',[])), json.dumps(d['categories'])[:1500], json.dumps(d['athletes'][0]['categories'])[:600])
-          PY
-          for f in *.xml; do echo "== $f"; head -c 300 "$f" | tr '\n' ' '; echo; done
+          cd out/sports && ls -la && for f in *.json; do node -e "
+            const d=require('./$f'); if(!d.players){console.log('$f',JSON.stringify(d));process.exit(0)}
+            console.log('== $f', d.season, d.phase, 'left', d.gamesLeft, 'players', d.players.length, 'news', d.news.length, JSON.stringify(d.sources));
+            for (const p of d.players.slice(0,6)) console.log('  ', p.rank, p.name, p.team, p.pos, 'gp', p.gp, 'fppg', p.fppg, 'recent', p.recent, 'proj/g', p.projPerGame, 'wk', JSON.stringify(p.week), 'ros', p.ros, p.status||'');
+            const inj=d.players.filter(p=>p.status).slice(0,3); for(const p of inj) console.log('   inj', p.name, p.status, p.injury, p.availability);
+            console.log('   news0', d.news[0]&&d.news[0].title, d.news.filter(n=>n.playerIds.length).length, 'matched');
+            console.log('   sample', JSON.stringify(d.players[0]).slice(0,700));
+          "; done
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: probe, path: out }
+        with: { name: sports, path: out }

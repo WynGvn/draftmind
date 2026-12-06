@@ -1,0 +1,922 @@
+/**
+ * Builds Fantasy Scout's data for every sport except the NFL (which build-data.mts
+ * handles): players, stats, injuries, this week's schedule, projections and news.
+ * Writes <out>/sports/<sport>.json. Each sport is independent: one failing source
+ * never stops the others.
+ *
+ *   node --experimental-strip-types scripts/build-sports.mts public/data .data-cache
+ */
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { normalizeText, parseFeed } from '../src/lib/newsParse.ts';
+import { projectPlayers, type RawSPlayer } from '../src/lib/multi/project.ts';
+import type { SNews, SportData } from '../src/lib/multi/types.ts';
+import { fantasyPoints, SPORTS, type SportId } from '../src/lib/sports.ts';
+
+const OUT = join(process.argv[2] ?? 'public/data', 'sports');
+const CACHE = process.argv[3] ?? '.data-cache';
+const UA = { 'user-agent': 'Fantasy Scout data builder (github.com)', accept: '*/*' };
+const ONLY = process.env.SPORTS?.split(',') as SportId[] | undefined;
+
+async function get(url: string, timeoutMs = 30_000): Promise<Response> {
+  const res = await fetch(url, { headers: UA, signal: AbortSignal.timeout(timeoutMs) });
+  if (!res.ok) throw new Error(`${res.status} ${url}`);
+  return res;
+}
+const json = async <T,>(url: string, timeoutMs?: number) => (await (await get(url, timeoutMs)).json()) as T;
+const text = async (url: string) => (await get(url, 15_000)).text();
+
+async function soft<T>(label: string, fallback: T, fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (err) {
+    console.warn(`  ! ${label}: ${err instanceof Error ? err.message : err}`);
+    return fallback;
+  }
+}
+
+/** Runs fn over items, n at a time. */
+async function pool<T, R>(items: T[], n: number, fn: (t: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length);
+  let i = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(n, items.length) }, async () => {
+      while (i < items.length) {
+        const k = i++;
+        out[k] = await fn(items[k]);
+      }
+    }),
+  );
+  return out;
+}
+
+/** JSON from the cache when younger than maxAgeMs, otherwise fetched and cached. */
+async function cached<T>(key: string, maxAgeMs: number, fn: () => Promise<T>): Promise<T> {
+  const file = join(CACHE, `sports-${key}.json`);
+  try {
+    const saved = JSON.parse(await readFile(file, 'utf8')) as { at: number; data: T };
+    if (Date.now() - saved.at < maxAgeMs) return saved.data;
+  } catch {
+    // not cached yet
+  }
+  const data = await fn();
+  await mkdir(CACHE, { recursive: true });
+  await writeFile(file, JSON.stringify({ at: Date.now(), data }));
+  return data;
+}
+
+const now = new Date();
+const today = now.toISOString().slice(0, 10);
+const inDays = (d: number) => new Date(now.getTime() + d * 86_400_000).toISOString().slice(0, 10);
+const ymd = (iso: string) => iso.replace(/-/g, '');
+const month = now.getUTCMonth() + 1;
+const year = now.getUTCFullYear();
+
+interface Built {
+  season: string;
+  phase: SportData['phase'];
+  seasonGames: number;
+  teamGames: Record<string, number>;
+  week: Record<string, string[]>;
+  raw: RawSPlayer[];
+  news: { espn: string; rss: { name: string; url: string }[]; shared?: boolean };
+  sources: SportData['sources'];
+}
+
+// ---------- Shared: ESPN injuries and news ----------
+
+interface EspnInjuryGroup {
+  injuries?: { status?: string; shortComment?: string; details?: { type?: string }; athlete?: { displayName?: string } }[];
+}
+
+async function espnInjuries(path: string): Promise<Map<string, { status: string; injury: string | null }>> {
+  const data = await json<{ injuries?: EspnInjuryGroup[] }>(`https://site.api.espn.com/apis/site/v2/sports/${path}/injuries`);
+  const map = new Map<string, { status: string; injury: string | null }>();
+  for (const g of data.injuries ?? []) {
+    for (const i of g.injuries ?? []) {
+      const name = i.athlete?.displayName;
+      if (name && i.status) map.set(normalizeText(name), { status: i.status, injury: i.details?.type ?? null });
+    }
+  }
+  return map;
+}
+
+function teamGamesFrom(raw: RawSPlayer[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const p of raw) if (p.team) out[p.team] = Math.max(out[p.team] ?? 0, p.gp);
+  return out;
+}
+
+// ---------- NBA: Sleeper ----------
+
+interface SleeperNbaPlayer {
+  player_id: string;
+  full_name?: string;
+  first_name?: string;
+  last_name?: string;
+  team?: string | null;
+  position?: string | null;
+  fantasy_positions?: string[] | null;
+  injury_status?: string | null;
+  injury_body_part?: string | null;
+  age?: number | null;
+  active?: boolean;
+  status?: string;
+}
+interface SleeperRow {
+  player_id: string;
+  date?: string | null;
+  opponent?: string | null;
+  team?: string | null;
+  week?: number | null;
+  stats: Record<string, number>;
+}
+
+const NBA_KEYS = ['pts', 'reb', 'ast', 'stl', 'blk', 'to', 'tpm', 'fgm', 'fga', 'ftm', 'fta'];
+function nbaLine(stats: Record<string, number>): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const k of NBA_KEYS) if (typeof stats[k] === 'number') out[k] = stats[k];
+  const min = typeof stats.min === 'number' ? stats.min : typeof stats.sp === 'number' ? stats.sp / 60 : undefined;
+  if (min != null) out.min = min;
+  return out;
+}
+
+async function nba(): Promise<Built> {
+  const sport = SPORTS.nba;
+  const state = await json<{ season: string; week: number; season_type: string }>('https://api.sleeper.app/v1/state/nba');
+  const [players, season, wk, wkPrev, proj, projNext, adds, drops] = await Promise.all([
+    json<Record<string, SleeperNbaPlayer>>('https://api.sleeper.app/v1/players/nba', 90_000),
+    json<SleeperRow[]>(`https://api.sleeper.com/stats/nba/${state.season}?season_type=regular`, 90_000),
+    soft('nba week stats', [] as SleeperRow[], () => json<SleeperRow[]>(`https://api.sleeper.com/stats/nba/${state.season}/${state.week}?season_type=regular`)),
+    soft('nba last week stats', [] as SleeperRow[], () => json<SleeperRow[]>(`https://api.sleeper.com/stats/nba/${state.season}/${Math.max(1, state.week - 1)}?season_type=regular`)),
+    soft('nba projections', [] as SleeperRow[], () => json<SleeperRow[]>(`https://api.sleeper.com/projections/nba/${state.season}/${state.week}?season_type=regular`)),
+    soft('nba next projections', [] as SleeperRow[], () => json<SleeperRow[]>(`https://api.sleeper.com/projections/nba/${state.season}/${state.week + 1}?season_type=regular`)),
+    soft('nba adds', [] as { player_id: string; count: number }[], () => json('https://api.sleeper.app/v1/players/nba/trending/add?lookback_hours=24&limit=40')),
+    soft('nba drops', [] as { player_id: string; count: number }[], () => json('https://api.sleeper.app/v1/players/nba/trending/drop?lookback_hours=24&limit=40')),
+  ]);
+
+  // The next seven days of games, from Sleeper's per-game projections.
+  const end = inDays(7);
+  const games = [...proj, ...projNext].filter((r) => r.date && r.date >= today && r.date < end);
+  const week: Record<string, string[]> = {};
+  const seenGame = new Set<string>();
+  const outside = new Map<string, number>();
+  for (const r of games) {
+    const team = r.team ?? players[r.player_id]?.team;
+    if (team && r.opponent && !seenGame.has(`${team}|${r.date}`)) {
+      seenGame.add(`${team}|${r.date}`);
+      (week[team] ??= []).push(r.opponent);
+    }
+    const p = players[r.player_id];
+    if (p) outside.set(r.player_id, (outside.get(r.player_id) ?? 0) + fantasyPoints(nbaLine(r.stats), p.position ?? 'SF', sport));
+  }
+
+  // Last two weeks of form.
+  const recentPts = new Map<string, { pts: number; gp: number }>();
+  for (const r of [...wk, ...wkPrev]) {
+    const p = players[r.player_id];
+    if (!p || !r.stats?.gp) continue;
+    const cur = recentPts.get(r.player_id) ?? { pts: 0, gp: 0 };
+    cur.pts += fantasyPoints(nbaLine(r.stats), p.position ?? 'SF', sport);
+    cur.gp += r.stats.gp;
+    recentPts.set(r.player_id, cur);
+  }
+
+  const addMap = new Map(adds.map((a) => [a.player_id, a.count]));
+  const dropMap = new Map(drops.map((a) => [a.player_id, a.count]));
+  const raw: RawSPlayer[] = [];
+  for (const row of season) {
+    const p = players[row.player_id];
+    if (!p?.team || !row.stats) continue;
+    const gp = row.stats.gp ?? 0;
+    const positions = (p.fantasy_positions ?? [p.position ?? '']).filter((x) => sport.positions.includes(x));
+    if (!positions.length) continue;
+    const pos = positions.includes(p.position ?? '') ? p.position! : positions[0];
+    const rec = recentPts.get(row.player_id);
+    const totals = nbaLine(row.stats);
+    if (!gp && !outside.has(row.player_id)) continue;
+    raw.push({
+      id: row.player_id,
+      name: p.full_name ?? `${p.first_name ?? ''} ${p.last_name ?? ''}`.trim(),
+      team: p.team,
+      pos,
+      positions,
+      status: p.injury_status ?? null,
+      injury: p.injury_body_part ?? null,
+      photo: `https://sleepercdn.com/content/nba/players/${row.player_id}.jpg`,
+      age: p.age ?? null,
+      gp,
+      totals,
+      display: {
+        fgPct: totals.fga ? Math.round((totals.fgm / totals.fga) * 1000) / 10 : 0,
+        ftPct: totals.fta ? Math.round((totals.ftm / totals.fta) * 1000) / 10 : 0,
+      },
+      recent: rec && rec.gp >= 2 ? rec.pts / rec.gp : null,
+      outsideWeek: outside.get(row.player_id) ?? null,
+      adds: addMap.get(row.player_id),
+      drops: dropMap.get(row.player_id),
+    });
+  }
+  const phase = state.season_type === 'regular' || state.season_type === 'post' ? 'in season' : state.season_type === 'pre' ? 'preseason' : 'offseason';
+  return {
+    season: `${state.season}-${String(Number(state.season) + 1).slice(2)}`,
+    phase,
+    seasonGames: 82,
+    teamGames: teamGamesFrom(raw),
+    week,
+    raw,
+    news: {
+      espn: 'basketball/nba',
+      rss: [
+        { name: 'CBS Sports', url: 'https://www.cbssports.com/rss/headlines/nba/' },
+        { name: 'Yahoo Sports', url: 'https://sports.yahoo.com/nba/rss/' },
+        { name: 'RotoWire', url: 'https://www.rotowire.com/rss/news.php?sport=NBA' },
+      ],
+    },
+    sources: [{ name: 'Sleeper', ok: true, items: raw.length }],
+  };
+}
+
+// ---------- ESPN season stats (WNBA, and as a model for others) ----------
+
+interface EspnByAthlete {
+  athletes: {
+    athlete: {
+      id: string;
+      displayName: string;
+      age?: number;
+      teamShortName?: string;
+      headshot?: { href?: string };
+      position?: { abbreviation?: string };
+      status?: { type?: string; name?: string };
+    };
+    categories: { name: string; values: (number | null)[] }[];
+  }[];
+  categories: { name: string; names: string[] }[];
+  currentSeason?: { type?: { name?: string } };
+  requestedSeason?: { year?: number };
+}
+
+const BASKETBALL_NAMES: Record<string, string> = {
+  points: 'pts', rebounds: 'reb', assists: 'ast', steals: 'stl', blocks: 'blk', turnovers: 'to',
+  threepointfieldgoalsmade: 'tpm', minutes: 'min', fieldgoalsmade: 'fgm', fieldgoalsattempted: 'fga', freethrowsmade: 'ftm', freethrowsattempted: 'fta',
+};
+
+async function wnba(): Promise<Built> {
+  const sport = SPORTS.wnba;
+  const offseason = month < 5 || month > 9;
+  const seasonYear = month < 5 ? year - 1 : year;
+  const data = await json<EspnByAthlete>(
+    `https://site.web.api.espn.com/apis/common/v3/sports/basketball/wnba/statistics/byathlete?limit=500&season=${seasonYear}&isqualified=false`,
+    60_000,
+  );
+  const injuries = await soft('wnba injuries', new Map(), () => espnInjuries('basketball/wnba'));
+  const raw: RawSPlayer[] = [];
+  for (const a of data.athletes) {
+    const totals: Record<string, number> = {};
+    let gp = 0;
+    a.categories.forEach((cat) => {
+      const names = data.categories.find((c) => c.name === cat.name)?.names ?? [];
+      names.forEach((n, i) => {
+        const v = cat.values[i];
+        if (v == null) return;
+        if (n === 'gamesPlayed') gp = v;
+      });
+    });
+    a.categories.forEach((cat) => {
+      const names = data.categories.find((c) => c.name === cat.name)?.names ?? [];
+      names.forEach((n, i) => {
+        const v = cat.values[i];
+        if (v == null) return;
+        const avg = n.startsWith('avg');
+        const key = BASKETBALL_NAMES[(avg ? n.slice(3) : n).toLowerCase()];
+        if (!key) return;
+        if (avg) totals[key] ??= v * gp;
+        else totals[key] = v;
+      });
+    });
+    const posRaw = (a.athlete.position?.abbreviation ?? 'F').toUpperCase();
+    const pos = posRaw.startsWith('G') ? 'G' : posRaw.startsWith('C') ? 'C' : 'F';
+    const positions = [...new Set(posRaw.split(/[-/]/).map((x) => (x.startsWith('G') ? 'G' : x.startsWith('C') ? 'C' : 'F')))];
+    const inj = injuries.get(normalizeText(a.athlete.displayName));
+    raw.push({
+      id: a.athlete.id,
+      name: a.athlete.displayName,
+      team: a.athlete.teamShortName ?? null,
+      pos,
+      positions,
+      status: inj?.status ?? null,
+      injury: inj?.injury ?? null,
+      photo: a.athlete.headshot?.href ?? null,
+      age: a.athlete.age ?? null,
+      gp,
+      totals,
+    });
+  }
+  void sport;
+  return {
+    season: String(seasonYear),
+    phase: offseason ? 'offseason' : 'in season',
+    seasonGames: 44,
+    teamGames: teamGamesFrom(raw),
+    week: {},
+    raw,
+    news: {
+      espn: 'basketball/wnba',
+      rss: [{ name: 'Yahoo Sports', url: 'https://sports.yahoo.com/wnba/rss/' }],
+    },
+    sources: [{ name: 'ESPN', ok: true, items: raw.length }],
+  };
+}
+
+// ---------- NHL: the NHL's own stats API ----------
+
+interface NhlSkater {
+  playerId: number;
+  skaterFullName: string;
+  teamAbbrevs: string;
+  positionCode: string;
+  gamesPlayed: number;
+  goals: number;
+  assists: number;
+  ppPoints: number;
+  shots: number;
+  plusMinus: number;
+  penaltyMinutes: number;
+}
+interface NhlRealtime {
+  playerId: number;
+  hits: number;
+  blockedShots: number;
+}
+interface NhlGoalie {
+  playerId: number;
+  goalieFullName: string;
+  teamAbbrevs: string;
+  gamesPlayed: number;
+  gamesStarted: number;
+  wins: number;
+  saves: number;
+  goalsAgainst: number;
+  shutouts: number;
+  savePct: number | null;
+}
+
+async function nhl(): Promise<Built> {
+  const sport = SPORTS.nhl;
+  const startYear = month >= 8 ? year : year - 1;
+  const seasonId = `${startYear}${startYear + 1}`;
+  const base = 'https://api.nhle.com/stats/rest/en';
+  const q = (extra = '') => `limit=-1&cayenneExp=seasonId=${seasonId}%20and%20gameTypeId=2${extra}`;
+  const since = encodeURIComponent(`"${inDays(-14)}"`);
+  const recentQ = `%20and%20gameDate%3E%3D${since}`;
+  const [skaters, realtime, goalies, recentSk, recentRt, recentG, sched, injuries] = await Promise.all([
+    json<{ data: NhlSkater[] }>(`${base}/skater/summary?${q()}`),
+    soft('nhl realtime', { data: [] as NhlRealtime[] }, () => json<{ data: NhlRealtime[] }>(`${base}/skater/realtime?${q()}`)),
+    json<{ data: NhlGoalie[] }>(`${base}/goalie/summary?${q()}`),
+    soft('nhl recent', { data: [] as NhlSkater[] }, () => json<{ data: NhlSkater[] }>(`${base}/skater/summary?${q(recentQ)}`)),
+    soft('nhl recent realtime', { data: [] as NhlRealtime[] }, () => json<{ data: NhlRealtime[] }>(`${base}/skater/realtime?${q(recentQ)}`)),
+    soft('nhl recent goalies', { data: [] as NhlGoalie[] }, () => json<{ data: NhlGoalie[] }>(`${base}/goalie/summary?${q(recentQ)}`)),
+    soft('nhl schedule', { gameWeek: [] as { date: string; games: { awayTeam: { abbrev: string }; homeTeam: { abbrev: string }; gameType: number }[] }[] }, () =>
+      json(`https://api-web.nhle.com/v1/schedule/${today}`),
+    ),
+    soft('nhl injuries', new Map(), () => espnInjuries('hockey/nhl')),
+  ]);
+  const week: Record<string, string[]> = {};
+  for (const day of sched.gameWeek ?? []) {
+    for (const g of day.games ?? []) {
+      if (g.gameType !== 2) continue;
+      (week[g.awayTeam.abbrev] ??= []).push(`@${g.homeTeam.abbrev}`);
+      (week[g.homeTeam.abbrev] ??= []).push(g.awayTeam.abbrev);
+    }
+  }
+  const rt = new Map(realtime.data.map((r) => [r.playerId, r]));
+  const recentRtMap = new Map(recentRt.data.map((r) => [r.playerId, r]));
+  const lastTeam = (t: string) => t.split(',').pop()?.trim() ?? t;
+  const skaterLine = (s: NhlSkater, r?: NhlRealtime) => ({
+    goals: s.goals, assists: s.assists, ppp: s.ppPoints, shots: s.shots, plusMinus: s.plusMinus, pim: s.penaltyMinutes,
+    hits: r?.hits ?? 0, blocks: r?.blockedShots ?? 0,
+  });
+  const recentSkMap = new Map(recentSk.data.map((s) => [s.playerId, s]));
+  const recentGMap = new Map(recentG.data.map((g) => [g.playerId, g]));
+  const raw: RawSPlayer[] = [];
+  for (const s of skaters.data) {
+    const team = lastTeam(s.teamAbbrevs);
+    const pos = s.positionCode === 'L' ? 'LW' : s.positionCode === 'R' ? 'RW' : s.positionCode;
+    const r = recentSkMap.get(s.playerId);
+    const inj = injuries.get(normalizeText(s.skaterFullName));
+    raw.push({
+      id: String(s.playerId),
+      name: s.skaterFullName,
+      team,
+      pos,
+      status: inj?.status ?? null,
+      injury: inj?.injury ?? null,
+      photo: `https://assets.nhle.com/mugs/nhl/${seasonId}/${team}/${s.playerId}.png`,
+      gp: s.gamesPlayed,
+      totals: { gp: s.gamesPlayed, ...skaterLine(s, rt.get(s.playerId)) },
+      recent: r && r.gamesPlayed >= 2 ? fantasyPoints(skaterLine(r, recentRtMap.get(s.playerId)), pos, sport) / r.gamesPlayed : null,
+    });
+  }
+  for (const g of goalies.data) {
+    const team = lastTeam(g.teamAbbrevs);
+    const r = recentGMap.get(g.playerId);
+    const line = (x: NhlGoalie) => ({ wins: x.wins, saves: x.saves, goalsAgainst: x.goalsAgainst, shutouts: x.shutouts });
+    const inj = injuries.get(normalizeText(g.goalieFullName));
+    raw.push({
+      id: String(g.playerId),
+      name: g.goalieFullName,
+      team,
+      pos: 'G',
+      status: inj?.status ?? null,
+      injury: inj?.injury ?? null,
+      photo: `https://assets.nhle.com/mugs/nhl/${seasonId}/${team}/${g.playerId}.png`,
+      gp: g.gamesPlayed,
+      totals: { gp: g.gamesPlayed, ...line(g) },
+      display: { savePct: g.savePct != null ? Math.round(g.savePct * 1000) / 1000 : 0 },
+      recent: r && r.gamesPlayed >= 2 ? fantasyPoints(line(r), 'G', sport) / r.gamesPlayed : null,
+    });
+  }
+  // Team games: the most any skater on the team has played.
+  const teamGames: Record<string, number> = {};
+  for (const p of raw) if (p.team && p.pos !== 'G') teamGames[p.team] = Math.max(teamGames[p.team] ?? 0, p.gp);
+  const games = Object.values(teamGames);
+  const offseason = !games.length || (month >= 5 && month <= 8 && Object.keys(week).length === 0);
+  return {
+    season: `${startYear}-${String(startYear + 1).slice(2)}`,
+    phase: offseason ? 'offseason' : 'in season',
+    seasonGames: 82,
+    teamGames,
+    week,
+    raw,
+    news: {
+      espn: 'hockey/nhl',
+      rss: [
+        { name: 'CBS Sports', url: 'https://www.cbssports.com/rss/headlines/nhl/' },
+        { name: 'Yahoo Sports', url: 'https://sports.yahoo.com/nhl/rss/' },
+        { name: 'RotoWire', url: 'https://www.rotowire.com/rss/news.php?sport=NHL' },
+      ],
+    },
+    sources: [{ name: 'NHL', ok: true, items: raw.length }],
+  };
+}
+
+// ---------- MLB: MLB's stats API ----------
+
+interface MlbSplit {
+  player: { id: number; fullName: string };
+  team?: { id: number };
+  position?: { abbreviation?: string };
+  stat: Record<string, number | string>;
+}
+
+const num = (v: unknown) => (typeof v === 'number' ? v : typeof v === 'string' ? Number(v) || 0 : 0);
+const ipToOuts = (ip: unknown) => {
+  const [whole, part] = String(ip ?? '0').split('.');
+  return Number(whole) * 3 + Number(part ?? 0);
+};
+
+async function mlb(): Promise<Built> {
+  const offseason = month < 3 || month > 10;
+  const season = month < 3 ? year - 1 : year;
+  const base = 'https://statsapi.mlb.com/api/v1';
+  const stats = (group: string) =>
+    json<{ stats: { splits: MlbSplit[] }[] }>(`${base}/stats?stats=season&group=${group}&season=${season}&sportId=1&limit=3000&playerPool=ALL`, 60_000);
+  const [hitting, pitching, teams, injuries] = await Promise.all([
+    stats('hitting'),
+    stats('pitching'),
+    json<{ teams: { id: number; abbreviation: string }[] }>(`${base}/teams?sportId=1&season=${season}`),
+    offseason ? Promise.resolve(new Map()) : soft('mlb injuries', new Map(), () => espnInjuries('baseball/mlb')),
+  ]);
+  const abbr = new Map(teams.teams.map((t) => [t.id, t.abbreviation]));
+  const photo = (id: number) => `https://img.mlbstatic.com/mlb-photos/image/upload/d_people:generic:headshot:67:current.png/w_120,q_auto:best/v1/people/${id}/headshot/67/current`;
+  const raw: RawSPlayer[] = [];
+  const hitterIds = new Set<number>();
+  for (const s of hitting.stats[0]?.splits ?? []) {
+    const st = s.stat;
+    const gp = num(st.gamesPlayed);
+    if (gp < 10 || num(st.plateAppearances) < 30) continue;
+    const posAb = s.position?.abbreviation ?? 'DH';
+    if (posAb === 'P') continue;
+    hitterIds.add(s.player.id);
+    const pos = ['LF', 'CF', 'RF', 'OF'].includes(posAb) ? 'OF' : posAb === 'TWP' ? 'DH' : posAb;
+    const hits = num(st.hits);
+    const totals = {
+      gp, singles: hits - num(st.doubles) - num(st.triples) - num(st.homeRuns), doubles: num(st.doubles), triples: num(st.triples),
+      hr: num(st.homeRuns), runs: num(st.runs), rbi: num(st.rbi), bb: num(st.baseOnBalls), sb: num(st.stolenBases), so: num(st.strikeOuts), hits,
+    };
+    const inj = injuries.get(normalizeText(s.player.fullName));
+    raw.push({
+      id: String(s.player.id),
+      name: s.player.fullName,
+      team: (s.team && abbr.get(s.team.id)) ?? null,
+      pos: SPORTS.mlb.positions.includes(pos) ? pos : 'DH',
+      positions: pos === 'DH' ? ['DH'] : [pos],
+      status: inj?.status ?? null,
+      injury: inj?.injury ?? null,
+      photo: photo(s.player.id),
+      gp,
+      totals,
+      display: { avg: num(st.avg), ops: num(st.ops) },
+    });
+  }
+  for (const s of pitching.stats[0]?.splits ?? []) {
+    const st = s.stat;
+    const outs = ipToOuts(st.inningsPitched);
+    if (outs < 30) continue;
+    const gp = num(st.gamesPlayed);
+    const pos = num(st.gamesStarted) >= gp * 0.5 ? 'SP' : 'RP';
+    const inj = injuries.get(normalizeText(s.player.fullName));
+    raw.push({
+      id: hitterIds.has(s.player.id) ? `p${s.player.id}` : String(s.player.id),
+      name: s.player.fullName,
+      team: (s.team && abbr.get(s.team.id)) ?? null,
+      pos,
+      positions: [pos],
+      status: inj?.status ?? null,
+      injury: inj?.injury ?? null,
+      photo: photo(s.player.id),
+      gp,
+      totals: { gp, outs, k: num(st.strikeOuts), w: num(st.wins), sv: num(st.saves), er: num(st.earnedRuns), ha: num(st.hits), bba: num(st.baseOnBalls) },
+      display: { ip: outs / 3, era: num(st.era), whip: num(st.whip) },
+    });
+  }
+  // Starters pitch every fifth day; their "games" are starts.
+  return {
+    season: String(season),
+    phase: offseason ? 'offseason' : 'in season',
+    seasonGames: 162,
+    teamGames: offseason ? {} : teamGamesFrom(raw.filter((p) => !['SP', 'RP'].includes(p.pos))),
+    week: {},
+    raw: raw.map((p) => (p.pos === 'SP' ? { ...p } : p)),
+    news: {
+      espn: 'baseball/mlb',
+      rss: [
+        { name: 'CBS Sports', url: 'https://www.cbssports.com/rss/headlines/mlb/' },
+        { name: 'Yahoo Sports', url: 'https://sports.yahoo.com/mlb/rss/' },
+        { name: 'RotoWire', url: 'https://www.rotowire.com/rss/news.php?sport=MLB' },
+      ],
+    },
+    sources: [{ name: 'MLB', ok: true, items: raw.length }],
+  };
+}
+
+// ---------- Premier League: the official Fantasy Premier League API ----------
+
+interface FplElement {
+  id: number;
+  code: number;
+  web_name: string;
+  first_name: string;
+  second_name: string;
+  team: number;
+  element_type: number;
+  status: string;
+  news: string;
+  chance_of_playing_next_round: number | null;
+  minutes: number;
+  goals_scored: number;
+  assists: number;
+  clean_sheets: number;
+  goals_conceded: number;
+  saves: number;
+  yellow_cards: number;
+  red_cards: number;
+  starts: number;
+  form: string;
+  selected_by_percent: string;
+  transfers_in_event: number;
+  transfers_out_event: number;
+  total_points: number;
+  threat?: string;
+}
+interface FplFixture {
+  event: number | null;
+  team_h: number;
+  team_a: number;
+  finished: boolean;
+  kickoff_time: string | null;
+}
+
+const FPL_POS: Record<number, string> = { 1: 'GK', 2: 'DEF', 3: 'MID', 4: 'FWD' };
+const FPL_STATUS: Record<string, string | null> = { a: null, d: 'Doubtful', i: 'Out', s: 'Suspended', u: 'Unavailable', n: 'Unavailable' };
+
+async function epl(): Promise<Built> {
+  const [boot, fixtures] = await Promise.all([
+    json<{ elements: FplElement[]; teams: { id: number; short_name: string }[]; events: { id: number; is_next: boolean; is_current: boolean; finished: boolean }[] }>(
+      'https://fantasy.premierleague.com/api/bootstrap-static/',
+      60_000,
+    ),
+    json<FplFixture[]>('https://fantasy.premierleague.com/api/fixtures/'),
+  ]);
+  const team = new Map(boot.teams.map((t) => [t.id, t.short_name]));
+  const teamGames: Record<string, number> = {};
+  for (const f of fixtures) {
+    if (!f.finished) continue;
+    for (const id of [f.team_h, f.team_a]) teamGames[team.get(id)!] = (teamGames[team.get(id)!] ?? 0) + 1;
+  }
+  const next = boot.events.find((e) => e.is_next);
+  const week: Record<string, string[]> = {};
+  for (const f of fixtures) {
+    if (!next || f.event !== next.id) continue;
+    (week[team.get(f.team_h)!] ??= []).push(team.get(f.team_a)!);
+    (week[team.get(f.team_a)!] ??= []).push(`@${team.get(f.team_h)!}`);
+  }
+  const raw: RawSPlayer[] = boot.elements
+    .filter((e) => e.status !== 'u' || e.minutes > 0)
+    .map((e) => {
+      const pos = FPL_POS[e.element_type] ?? 'MID';
+      const apps = Math.max(e.starts, Math.ceil(e.minutes / 90));
+      return {
+        id: String(e.id),
+        name: `${e.first_name} ${e.second_name}`.trim(),
+        team: team.get(e.team) ?? null,
+        pos,
+        status: FPL_STATUS[e.status] ?? null,
+        injury: e.news || null,
+        photo: `https://resources.premierleague.com/premierleague25/photos/players/110x140/${e.code}.png`,
+        gp: apps,
+        totals: {
+          app: apps, min: e.minutes, min60: Math.min(e.starts, apps), goals: e.goals_scored, assists: e.assists,
+          cleanSheets: e.clean_sheets, goalsConceded: e.goals_conceded, saves: e.saves, saves3: Math.floor(e.saves / 3),
+          yellow: e.yellow_cards, red: e.red_cards,
+        },
+        recent: e.minutes > 0 ? Number(e.form) || 0 : null,
+        chance: e.chance_of_playing_next_round != null ? e.chance_of_playing_next_round / 100 : e.status === 'a' ? 1 : null,
+        owned: Number(e.selected_by_percent) || 0,
+        adds: e.transfers_in_event || undefined,
+        drops: e.transfers_out_event || undefined,
+      };
+    });
+  return {
+    season: `${month >= 7 ? year : year - 1}-${String((month >= 7 ? year : year - 1) + 1).slice(2)}`,
+    phase: next ? 'in season' : 'offseason',
+    seasonGames: 38,
+    teamGames,
+    week,
+    raw,
+    news: {
+      espn: 'soccer/eng.1',
+      rss: [
+        { name: 'BBC Sport', url: 'https://feeds.bbci.co.uk/sport/football/premier-league/rss.xml' },
+        { name: 'The Guardian', url: 'https://www.theguardian.com/football/premierleague/rss' },
+        { name: 'RotoWire', url: 'https://www.rotowire.com/rss/news.php?sport=SOCCER' },
+      ],
+    },
+    sources: [{ name: 'Fantasy Premier League', ok: true, items: raw.length }],
+  };
+}
+
+// ---------- Other soccer leagues: ESPN ----------
+
+interface EspnRosterAthlete {
+  id: string;
+  displayName: string;
+  age?: number;
+  position?: { abbreviation?: string };
+  headshot?: { href?: string };
+  injuries?: { status?: string; type?: { description?: string }; details?: { type?: string } }[];
+}
+interface EspnScheduleEvent {
+  date: string;
+  competitions: {
+    status?: { type?: { completed?: boolean } };
+    competitors: { homeAway: string; team: { id: string; abbreviation: string }; score?: { value?: number } | string }[];
+  }[];
+}
+interface EspnLeaders {
+  categories: { name: string; leaders: { value: number; shortDisplayValue?: string; athlete: { $ref: string } }[] }[];
+}
+
+const SOCCER_LEAGUES: Partial<Record<SportId, { code: string; games: number; rss: { name: string; url: string }[] }>> = {
+  laliga: { code: 'esp.1', games: 38, rss: [{ name: 'The Guardian', url: 'https://www.theguardian.com/football/laligafootball/rss' }] },
+  seriea: { code: 'ita.1', games: 38, rss: [{ name: 'The Guardian', url: 'https://www.theguardian.com/football/serieafootball/rss' }] },
+  bundesliga: { code: 'ger.1', games: 34, rss: [{ name: 'The Guardian', url: 'https://www.theguardian.com/football/bundesligafootball/rss' }] },
+  ligue1: { code: 'fra.1', games: 34, rss: [{ name: 'The Guardian', url: 'https://www.theguardian.com/football/ligue1football/rss' }] },
+  mls: { code: 'usa.1', games: 34, rss: [{ name: 'The Guardian', url: 'https://www.theguardian.com/football/mls/rss' }] },
+};
+
+const SOCCER_POS: Record<string, string> = { G: 'GK', GK: 'GK', D: 'DEF', CD: 'DEF', LB: 'DEF', RB: 'DEF', M: 'MID', CM: 'MID', AM: 'MID', DM: 'MID', F: 'FWD', ST: 'FWD', CF: 'FWD', LW: 'FWD', RW: 'FWD' };
+const scoreOf = (s: { value?: number } | string | undefined) => (typeof s === 'string' ? Number(s) : (s?.value ?? NaN));
+
+async function espnSoccer(id: SportId): Promise<Built> {
+  const league = SOCCER_LEAGUES[id]!;
+  const site = `https://site.api.espn.com/apis/site/v2/sports/soccer/${league.code}`;
+  const teamsRes = await json<{ sports: { leagues: { teams: { team: { id: string; abbreviation: string } }[] }[] }[] }>(`${site}/teams`);
+  const teams = teamsRes.sports[0]?.leagues[0]?.teams.map((t) => t.team) ?? [];
+  // Rosters and results change at most daily; keep them for three hours.
+  const perTeam = await cached(`${id}-teams`, 3 * 3600_000, () =>
+    pool(teams, 6, async (t) => {
+      const [roster, schedule] = await Promise.all([
+        soft(`${id} roster ${t.abbreviation}`, { athletes: [] as EspnRosterAthlete[], season: { year: 0 } }, () =>
+          json<{ athletes: EspnRosterAthlete[]; season: { year: number } }>(`${site}/teams/${t.id}/roster`),
+        ),
+        soft(`${id} schedule ${t.abbreviation}`, { events: [] as EspnScheduleEvent[] }, () => json<{ events: EspnScheduleEvent[] }>(`${site}/teams/${t.id}/schedule`)),
+      ]);
+      return { team: t, roster: roster.athletes ?? [], seasonYear: roster.season?.year ?? 0, events: schedule.events ?? [] };
+    }),
+  );
+  const seasonYear = perTeam.find((t) => t.seasonYear)?.seasonYear ?? (id === 'mls' ? year : month >= 7 ? year : year - 1);
+  const leaders = await cached(`${id}-leaders-${seasonYear}`, 3 * 3600_000, async () => {
+    const data = await json<EspnLeaders>(`https://sports.core.api.espn.com/v2/sports/soccer/leagues/${league.code}/seasons/${seasonYear}/types/1/leaders?limit=1000`, 90_000);
+    // Keep only what we use: athlete id → value per category, plus matches played.
+    const out: Record<string, Record<string, number>> = {};
+    for (const c of data.categories) {
+      for (const l of c.leaders) {
+        const aid = l.athlete.$ref.match(/athletes\/(\d+)/)?.[1];
+        if (!aid) continue;
+        const row = (out[aid] ??= {});
+        row[c.name] = l.value;
+        const m = l.shortDisplayValue?.match(/M:\s*(\d+)/);
+        if (m) row.matches = Math.max(row.matches ?? 0, Number(m[1]));
+      }
+    }
+    return out;
+  });
+
+  // Team results: matches played, clean sheets, goals against; and the next seven days.
+  const teamGames: Record<string, number> = {};
+  const cleanSheets: Record<string, number> = {};
+  const against: Record<string, number> = {};
+  const week: Record<string, string[]> = {};
+  const end = inDays(7);
+  let upcoming = 0;
+  for (const { team, events } of perTeam) {
+    for (const e of events) {
+      const c = e.competitions[0];
+      if (!c) continue;
+      const me = c.competitors.find((x) => x.team.id === team.id);
+      const them = c.competitors.find((x) => x.team.id !== team.id);
+      if (!me || !them) continue;
+      if (c.status?.type?.completed) {
+        teamGames[team.abbreviation] = (teamGames[team.abbreviation] ?? 0) + 1;
+        const conceded = scoreOf(them.score);
+        if (conceded === 0) cleanSheets[team.abbreviation] = (cleanSheets[team.abbreviation] ?? 0) + 1;
+        if (Number.isFinite(conceded)) against[team.abbreviation] = (against[team.abbreviation] ?? 0) + conceded;
+      } else {
+        const day = e.date.slice(0, 10);
+        if (day >= today && day < inDays(30)) upcoming++;
+        if (day >= today && day < end) (week[team.abbreviation] ??= []).push(me.homeAway === 'home' ? them.team.abbreviation : `@${them.team.abbreviation}`);
+      }
+    }
+  }
+
+  const raw: RawSPlayer[] = [];
+  for (const { team, roster } of perTeam) {
+    for (const a of roster) {
+      const l = leaders[a.id] ?? {};
+      const apps = l.matches ?? 0;
+      const pos = SOCCER_POS[(a.position?.abbreviation ?? 'M').toUpperCase()] ?? 'MID';
+      const played = teamGames[team.abbreviation] ?? 0;
+      const share = played ? Math.min(1, apps / played) : 0;
+      const cs = Math.round((cleanSheets[team.abbreviation] ?? 0) * share);
+      const inj = a.injuries?.[0];
+      raw.push({
+        id: a.id,
+        name: a.displayName,
+        team: team.abbreviation,
+        pos,
+        status: inj?.status ?? null,
+        injury: inj?.details?.type ?? inj?.type?.description ?? null,
+        photo: a.headshot?.href ?? null,
+        age: a.age ?? null,
+        gp: apps,
+        totals: {
+          app: apps,
+          // ESPN gives no minutes: assume most appearances reach the hour mark.
+          min60: Math.round(apps * 0.75),
+          goals: l.goals ?? l.goalsLeaders ?? 0,
+          assists: l.assists ?? l.assistsLeaders ?? 0,
+          shots: l.totalShots ?? 0,
+          shotsOnTarget: l.shotsOnTarget ?? 0,
+          saves: l.saves ?? 0,
+          saves3: Math.floor((l.saves ?? 0) / 3),
+          cleanSheets: pos === 'FWD' ? 0 : cs,
+          goalsConceded: Math.round((against[team.abbreviation] ?? 0) * share),
+          yellow: l.yellowCards ?? 0,
+          red: l.redCards ?? 0,
+        },
+      });
+    }
+  }
+  return {
+    season: id === 'mls' ? String(seasonYear) : `${seasonYear}-${String(seasonYear + 1).slice(2)}`,
+    phase: upcoming ? 'in season' : 'offseason',
+    seasonGames: league.games,
+    teamGames,
+    week,
+    raw,
+    news: { espn: `soccer/${league.code}`, rss: league.rss },
+    sources: [{ name: 'ESPN', ok: raw.length > 0, items: raw.length }],
+  };
+}
+
+// ---------- News ----------
+
+interface EspnNews {
+  articles?: { headline: string; description?: string; published?: string; links?: { web?: { href?: string } }; byline?: string }[];
+}
+
+async function sportNews(b: Built, players: { id: string; name: string; team: string | null }[]): Promise<{ items: SNews[]; sources: SportData['sources'] }> {
+  const sources: SportData['sources'] = [];
+  const items: SNews[] = [];
+  const espn = await soft(`espn news ${b.news.espn}`, null, () => json<EspnNews>(`https://site.api.espn.com/apis/site/v2/sports/${b.news.espn}/news?limit=50`));
+  sources.push({ name: 'ESPN', ok: !!espn, items: espn?.articles?.length ?? 0 });
+  for (const a of espn?.articles ?? []) {
+    const url = a.links?.web?.href;
+    if (!url) continue;
+    items.push({ id: url, source: 'ESPN', title: a.headline, summary: a.description ?? '', url, at: a.published ? Date.parse(a.published) : 0, playerIds: [] });
+  }
+  for (const feed of b.news.rss) {
+    const parsed = await soft(`${feed.name} ${feed.url}`, null, async () => parseFeed(await text(feed.url), feed.name, feed.name));
+    sources.push({ name: feed.name, ok: !!parsed, items: parsed?.length ?? 0 });
+    for (const p of parsed ?? []) items.push({ id: p.url, source: feed.name, title: p.title, summary: p.summary.slice(0, 400), url: p.url, at: p.publishedAt, playerIds: [] });
+  }
+  // Match full names only; last names alone hit too many wrong players.
+  const names = new Map<string, string>();
+  for (const p of players) {
+    const key = normalizeText(p.name).replace(/ (jr|sr|ii|iii|iv|v) $/, ' ');
+    if (key.trim().split(' ').length >= 2 && !names.has(key)) names.set(key, p.id);
+  }
+  const seen = new Set<string>();
+  const out: SNews[] = [];
+  for (const it of items.sort((a, b2) => b2.at - a.at)) {
+    const key = normalizeText(it.title);
+    if (seen.has(it.url) || seen.has(key)) continue;
+    seen.add(it.url);
+    seen.add(key);
+    const hay = normalizeText(`${it.title} ${it.summary}`);
+    for (const [n, id] of names) if (hay.includes(n)) it.playerIds.push(id);
+    out.push(it);
+  }
+  return { items: out.slice(0, 120), sources };
+}
+
+// ---------- Main ----------
+
+const BUILDERS: Record<Exclude<SportId, 'nfl'>, () => Promise<Built>> = {
+  nba,
+  wnba,
+  nhl,
+  mlb,
+  epl,
+  laliga: () => espnSoccer('laliga'),
+  seriea: () => espnSoccer('seriea'),
+  bundesliga: () => espnSoccer('bundesliga'),
+  ligue1: () => espnSoccer('ligue1'),
+  mls: () => espnSoccer('mls'),
+};
+
+async function buildOne(id: Exclude<SportId, 'nfl'>) {
+  const started = Date.now();
+  const b = await BUILDERS[id]();
+  const sport = SPORTS[id];
+  const offseason = b.phase !== 'in season';
+  const players = projectPlayers(b.raw, { sport, offseason, seasonGames: b.seasonGames, teamGames: b.teamGames, week: b.week })
+    // Keep the pool to players who matter in fantasy.
+    .filter((p, i) => i < 700 && (p.gp > 0 || p.week.proj > 0));
+  const news = await sportNews(b, players);
+  const played = Object.values(b.teamGames).sort((a, c) => a - c);
+  const median = played.length ? played[Math.floor(played.length / 2)] : 0;
+  const data: SportData = {
+    sport: id,
+    generatedAt: new Date().toISOString(),
+    season: b.season,
+    phase: b.phase,
+    periodLabel: sport.periodLabel,
+    gamesLeft: offseason ? b.seasonGames : Math.max(0, b.seasonGames - median),
+    players,
+    news: news.items,
+    sources: [...b.sources, ...news.sources],
+  };
+  await writeFile(join(OUT, `${id}.json`), JSON.stringify(data));
+  console.log(`  ${id}: ${players.length} players, ${news.items.length} news, ${b.phase}, ${Object.keys(b.week).length} teams playing this week (${((Date.now() - started) / 1000).toFixed(1)}s)`);
+}
+
+async function main() {
+  await mkdir(OUT, { recursive: true });
+  console.log('Building Fantasy Scout data for other sports…');
+  const ids = (Object.keys(BUILDERS) as Exclude<SportId, 'nfl'>[]).filter((id) => !ONLY || ONLY.includes(id));
+  const failed: string[] = [];
+  await pool(ids, 4, async (id) => {
+    try {
+      await buildOne(id);
+    } catch (err) {
+      failed.push(id);
+      console.warn(`  ! ${id} failed: ${err instanceof Error ? err.stack : err}`);
+      // Keep what the site already has rather than leaving the sport empty.
+      const live = process.env.LIVE_SITE;
+      if (live) {
+        await soft(`${id} keep live copy`, null, async () => {
+          const body = await text(`${live}/data/sports/${id}.json`);
+          await writeFile(join(OUT, `${id}.json`), body);
+          console.log(`  ${id}: kept the live copy`);
+        });
+      }
+    }
+  });
+  await writeFile(join(OUT, 'index.json'), JSON.stringify({ generatedAt: new Date().toISOString(), failed }));
+  if (failed.length === ids.length) process.exit(1);
+}
+
+main();

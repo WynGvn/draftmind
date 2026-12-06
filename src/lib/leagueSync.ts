@@ -9,11 +9,13 @@ import type { LeagueSettings, Player, Slot } from './types.ts';
 
 export interface SyncedLeague {
   source: 'sleeper' | 'espn';
+  /** Set when this came from a draft link: the teams are the rosters as drafted. */
+  draftOnly?: boolean;
   leagueId: string;
   season: string;
   name: string;
   settings: LeagueSettings;
-  teams: (LeagueTeam & { ownerId?: string })[];
+  teams: (LeagueTeam & { ownerId?: string; ownerIds?: string[] })[];
   picks: DraftPick[];
   /** When the draft started (ms), so the report can say which draft it used. */
   draftDate?: number | null;
@@ -40,6 +42,7 @@ interface SleeperLeagueRaw {
 interface SleeperRoster {
   roster_id: number;
   owner_id: string | null;
+  co_owners?: string[] | null;
   players: string[] | null;
 }
 interface SleeperUserRaw {
@@ -61,7 +64,13 @@ interface SleeperDraft {
   start_time?: number | null;
   season?: string;
   /** Draft slot ("1".."12") → roster that owns that slot. */
-  slot_to_roster_id?: Record<string, number> | null;
+  slot_to_roster_id?: Record<string, number | null> | null;
+  league_id?: string | null;
+  type?: string;
+  sport?: string;
+  draft_order?: Record<string, number> | null;
+  settings?: { teams?: number; rounds?: number } & Record<string, number | undefined>;
+  metadata?: { name?: string; scoring_type?: string };
 }
 interface SleeperTradedPick {
   round: number;
@@ -72,27 +81,133 @@ interface SleeperTradedPick {
 }
 
 /**
- * Which roster made each pick. Sleeper's draft order (slot → roster), adjusted for
- * traded picks, is the reliable source; a pick's own roster_id can refer to the slot's
- * original roster instead of the team that drafted.
+ * Which roster made each pick. Sleeper records the roster that owned the pick on the
+ * pick itself (traded picks included); the draft order (slot → roster, adjusted for
+ * traded picks) and the user who clicked are fallbacks for older drafts.
  */
 export function assignPicks(
   raw: SleeperDraftPick[],
-  slotToRoster: Record<string, number> | null | undefined,
+  slotToRoster: Record<string, number | null> | null | undefined,
   traded: SleeperTradedPick[],
   rosterByOwner: Map<string | undefined, string>,
+  knownTeams?: Set<string>,
 ): DraftPick[] {
   const tradedTo = new Map(traded.map((t) => [`${t.round}|${t.roster_id}`, t.owner_id]));
   return raw
     .map((p) => {
       let teamId: string | undefined;
+      const own = p.roster_id != null && p.roster_id !== '' ? String(p.roster_id) : undefined;
+      if (own && (!knownTeams || knownTeams.has(own))) teamId = own;
       const slotRoster = p.draft_slot != null ? slotToRoster?.[String(p.draft_slot)] : undefined;
-      if (slotRoster != null) teamId = String(tradedTo.get(`${p.round}|${slotRoster}`) ?? slotRoster);
+      if (!teamId && slotRoster != null) teamId = String(tradedTo.get(`${p.round}|${slotRoster}`) ?? slotRoster);
       teamId ??= rosterByOwner.get(p.picked_by);
-      teamId ??= p.roster_id != null ? String(p.roster_id) : undefined;
+      teamId ??= own;
       return { playerId: p.player_id, teamId: teamId ?? '', round: p.round, pickNo: p.pick_no };
     })
-    .filter((p) => p.teamId);
+    .filter((p) => p.teamId && p.playerId);
+}
+
+/** Every user who manages a roster: the owner and any co-owners. */
+function ownersOf(r: SleeperRoster): string[] {
+  return [r.owner_id, ...(r.co_owners ?? [])].filter((x): x is string => !!x);
+}
+
+/** Lineup slots from a draft's settings (slots_qb, slots_flex, …). */
+function slotsFromDraft(settings: SleeperDraft['settings']): Partial<Record<Slot, number>> {
+  const map: Record<string, Slot> = { qb: 'QB', rb: 'RB', wr: 'WR', te: 'TE', k: 'K', def: 'DEF', flex: 'FLEX', super_flex: 'SUPER_FLEX', bn: 'BN' };
+  const slots: Partial<Record<Slot, number>> = {};
+  for (const [k, slot] of Object.entries(map)) {
+    const n = settings?.[`slots_${k}`];
+    if (n) slots[slot] = n;
+  }
+  return Object.keys(slots).length ? slots : { QB: 1, RB: 2, WR: 2, TE: 1, FLEX: 1, K: 1, DEF: 1, BN: 6 };
+}
+
+/** Pulls the draft ID out of a Sleeper draft link (sleeper.com/draft/nfl/123…) or a bare ID. */
+export function sleeperDraftId(input: string): string | null {
+  const fromUrl = input.match(/draft\/[a-z]+\/(\d{6,})/i);
+  if (fromUrl) return fromUrl[1];
+  const digits = input.trim().match(/^\d{6,}$/);
+  return digits ? digits[0] : null;
+}
+
+/**
+ * Loads one Sleeper draft from its link, league draft or mock draft. Each team is the
+ * roster exactly as drafted, so the grade is about the draft, not later trades.
+ */
+export async function loadSleeperDraft(input: string): Promise<SyncedLeague> {
+  const draftId = sleeperDraftId(input);
+  if (!draftId) throw new SyncError('Paste your Sleeper draft link, like sleeper.com/draft/nfl/1234567890.');
+  const base = 'https://api.sleeper.app/v1';
+  const [draft, raw, traded] = await Promise.all([
+    getJson<SleeperDraft>(`${base}/draft/${draftId}`).catch(() => {
+      throw new SyncError("Sleeper couldn't find that draft. Check the link.");
+    }),
+    getJson<SleeperDraftPick[]>(`${base}/draft/${draftId}/picks`).catch(() => []),
+    getJson<SleeperTradedPick[]>(`${base}/draft/${draftId}/traded_picks`).catch(() => []),
+  ]);
+  if (!raw.length) throw new SyncError('That draft has no picks yet.');
+
+  let league: SleeperLeagueRaw | null = null;
+  let rosters: SleeperRoster[] = [];
+  let users: SleeperUserRaw[] = [];
+  if (draft.league_id && draft.league_id !== '0') {
+    [league, rosters, users] = await Promise.all([
+      getJson<SleeperLeagueRaw>(`${base}/league/${draft.league_id}`).catch(() => null),
+      getJson<SleeperRoster[]>(`${base}/league/${draft.league_id}/rosters`).catch(() => []),
+      getJson<SleeperUserRaw[]>(`${base}/league/${draft.league_id}/users`).catch(() => []),
+    ]);
+  }
+  const userById = new Map(users.map((u) => [u.user_id, u]));
+  const nameOf = (userId?: string | null) => {
+    const u = userId ? userById.get(userId) : undefined;
+    return u?.metadata?.team_name || u?.display_name;
+  };
+
+  let picks: DraftPick[];
+  const teamMeta = new Map<string, { name: string; ownerIds: string[] }>();
+  if (rosters.length) {
+    const known = new Set(rosters.map((r) => String(r.roster_id)));
+    const rosterByOwner = new Map<string | undefined, string>();
+    for (const r of rosters) for (const o of ownersOf(r)) rosterByOwner.set(o, String(r.roster_id));
+    picks = assignPicks(raw, draft.slot_to_roster_id, traded, rosterByOwner, known);
+    for (const r of rosters) teamMeta.set(String(r.roster_id), { name: nameOf(r.owner_id) ?? `Team ${r.roster_id}`, ownerIds: ownersOf(r) });
+  } else {
+    // Mock draft: one team per draft slot.
+    picks = raw.map((p) => ({ playerId: p.player_id, teamId: String(p.draft_slot ?? ''), round: p.round, pickNo: p.pick_no })).filter((p) => p.teamId && p.playerId);
+    const slotOwner = new Map(Object.entries(draft.draft_order ?? {}).map(([u, slot]) => [String(slot), u]));
+    for (const id of new Set(picks.map((p) => p.teamId))) {
+      const by = slotOwner.get(id) ?? raw.find((p) => String(p.draft_slot) === id)?.picked_by;
+      teamMeta.set(id, { name: `Slot ${id}`, ownerIds: by ? [by] : [] });
+    }
+  }
+  const teamIds = [...new Set(picks.map((p) => p.teamId))].sort((a, b) => Number(a) - Number(b));
+  const teams = teamIds.map((id) => ({
+    id,
+    name: teamMeta.get(id)?.name ?? `Team ${id}`,
+    ownerId: teamMeta.get(id)?.ownerIds[0],
+    ownerIds: teamMeta.get(id)?.ownerIds ?? [],
+    playerIds: picks.filter((p) => p.teamId === id).sort((a, b) => a.pickNo - b.pickNo).map((p) => p.playerId),
+  }));
+  const name = draft.metadata?.name || league?.name || 'Sleeper draft';
+  return {
+    source: 'sleeper',
+    draftOnly: true,
+    leagueId: draft.league_id ?? draftId,
+    season: draft.season ?? league?.season ?? '',
+    name,
+    settings: {
+      name,
+      leagueId: draft.league_id ?? null,
+      teams: draft.settings?.teams ?? teams.length,
+      slots: league?.roster_positions?.length ? slotsFromRosterPositions(league.roster_positions) : slotsFromDraft(draft.settings),
+      scoringPreset: league ? presetFromRec(league.scoring_settings?.rec) : draft.metadata?.scoring_type === 'std' ? 'std' : draft.metadata?.scoring_type?.includes('half') ? 'half' : 'ppr',
+      customScoring: league?.scoring_settings ?? null,
+    },
+    teams,
+    picks,
+    draftDate: draft.start_time ?? null,
+  };
 }
 
 export async function loadSleeperLeague(leagueId: string): Promise<SyncedLeague> {
@@ -109,6 +224,7 @@ export async function loadSleeperLeague(leagueId: string): Promise<SyncedLeague>
     return {
       id: String(r.roster_id),
       ownerId: r.owner_id ?? undefined,
+      ownerIds: ownersOf(r),
       name: u?.metadata?.team_name || u?.display_name || `Team ${r.roster_id}`,
       playerIds: r.players ?? [],
     };
@@ -125,8 +241,9 @@ export async function loadSleeperLeague(leagueId: string): Promise<SyncedLeague>
       getJson<SleeperDraftPick[]>(`${base}/draft/${chosen.draft_id}/picks`).catch(() => []),
       getJson<SleeperTradedPick[]>(`${base}/draft/${chosen.draft_id}/traded_picks`).catch(() => []),
     ]);
-    const rosterByOwner = new Map(teams.map((t) => [t.ownerId, t.id]));
-    picks = assignPicks(raw, detail.slot_to_roster_id, traded, rosterByOwner);
+    const rosterByOwner = new Map<string | undefined, string>();
+    for (const t of teams) for (const o of t.ownerIds) rosterByOwner.set(o, t.id);
+    picks = assignPicks(raw, detail.slot_to_roster_id, traded, rosterByOwner, new Set(teams.map((t) => t.id)));
     draftDate = detail.start_time ?? chosen.start_time ?? null;
   }
   return {

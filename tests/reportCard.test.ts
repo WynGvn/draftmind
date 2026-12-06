@@ -99,18 +99,34 @@ test('pasted rosters from any app match players, including defenses', () => {
   assert.equal(espnLeagueId('hello'), null);
 });
 
-import { assignPicks } from '../src/lib/leagueSync.ts';
+import { assignPicks, sleeperDraftId } from '../src/lib/leagueSync.ts';
 
-test('draft picks are assigned by draft slot, following traded picks', () => {
-  // Slot 1 belongs to roster 7, slot 2 to roster 3. The pick's own roster_id is wrong (slot number).
+test('draft picks go to the roster that owned the pick (real Giggity Gang draft)', () => {
+  // From Sleeper draft 1311999035774636032: slot 10 belongs to roster 10, but its round-5
+  // pick was traded to roster 6 and its round-7 pick to roster 4. Slot 11 is roster 11.
   const raw = [
-    { player_id: 'p1', roster_id: 1, picked_by: 'u7', round: 1, pick_no: 1, draft_slot: 1 },
-    { player_id: 'p2', roster_id: 2, picked_by: 'u3', round: 1, pick_no: 2, draft_slot: 2 },
-    { player_id: 'p3', roster_id: 2, picked_by: 'u7', round: 2, pick_no: 3, draft_slot: 2 },
+    { player_id: 'cook', roster_id: 11, picked_by: 'khalil', round: 1, pick_no: 11, draft_slot: 11 },
+    { player_id: 'achane', roster_id: 11, picked_by: 'khalil', round: 2, pick_no: 14, draft_slot: 11 },
+    { player_id: 'jefferson', roster_id: 10, picked_by: 'fent', round: 1, pick_no: 10, draft_slot: 10 },
+    { player_id: 'evans', roster_id: 6, picked_by: 'himothy', round: 5, pick_no: 58, draft_slot: 10 },
+    { player_id: 'dowdle', roster_id: 4, picked_by: 'gavin', round: 7, pick_no: 82, draft_slot: 10 },
+    { player_id: 'gibbs', roster_id: 2, picked_by: 'raine', round: 1, pick_no: 2, draft_slot: 2 },
   ];
-  const owners = new Map<string | undefined, string>([['u7', '7'], ['u3', '3']]);
-  const picks = assignPicks(raw, { '1': 7, '2': 3 }, [{ round: 2, roster_id: 3, owner_id: 7 }], owners);
-  assert.deepEqual(picks.map((p) => p.teamId), ['7', '3', '7']);
-  // Without draft order, fall back to who made the pick.
-  assert.deepEqual(assignPicks(raw, null, [], owners).map((p) => p.teamId), ['7', '3', '7']);
+  const owners = new Map<string | undefined, string>([['khalil', '11'], ['fent', '10'], ['himothy', '6'], ['gavin', '4'], ['raine', '2']]);
+  const slots = { '2': 12, '10': 10, '11': 11 };
+  // Round 1 of roster 12 went to roster 6 first and then on to roster 2: chained trades.
+  const traded = [{ round: 5, roster_id: 10, owner_id: 6 }, { round: 7, roster_id: 10, owner_id: 4 }, { round: 1, roster_id: 12, owner_id: 2 }];
+  const known = new Set(['2', '4', '6', '10', '11', '12']);
+  const picks = assignPicks(raw, slots, traded, owners, known);
+  assert.deepEqual(picks.map((p) => p.teamId), ['11', '11', '10', '6', '4', '2']);
+  // Older drafts without roster_id: draft order plus traded picks.
+  const noRoster = raw.map((r) => ({ ...r, roster_id: null }));
+  assert.deepEqual(assignPicks(noRoster, slots, traded, owners, known).map((p) => p.teamId), ['11', '11', '10', '6', '4', '2']);
+});
+
+test('Sleeper draft links', () => {
+  assert.equal(sleeperDraftId('https://sleeper.app/draft/nfl/1311999035774636032'), '1311999035774636032');
+  assert.equal(sleeperDraftId('sleeper.com/draft/nba/1311999035774636032?x=1'), '1311999035774636032');
+  assert.equal(sleeperDraftId('1311999035774636032'), '1311999035774636032');
+  assert.equal(sleeperDraftId('hello'), null);
 });

@@ -7,7 +7,7 @@ import { Headshot } from '@/components/Headshot';
 import { PlayerPicker } from '@/components/PlayerPicker';
 import { Button, Card, Chip, colors, H2, Screen, styles } from '@/components/ui';
 import { findNextManUp } from '@/lib/insights';
-import { loadEspnLeague, loadSleeperLeague, matchRosterText, SyncError, type SyncedLeague } from '@/lib/leagueSync';
+import { loadEspnLeague, loadSleeperDraft, loadSleeperLeague, matchRosterText, SyncError, type SyncedLeague } from '@/lib/leagueSync';
 import { gradeTeam, type GroupGrade, type Letter, type PickReview } from '@/lib/reportCard';
 import { formatLabel } from '@/lib/scoring';
 import { findUser, getUserLeagues, type SleeperLeague } from '@/lib/sleeper';
@@ -18,12 +18,17 @@ import { useTradeValues } from '@/lib/useTradeValues';
 const MY_TEAM_KEY = 'my-team-v1';
 
 interface MyTeam {
-  source: 'sleeper' | 'espn' | 'manual';
+  /** 'draft' grades one Sleeper draft from its link; leagueId holds the link. */
+  source: 'sleeper' | 'espn' | 'manual' | 'draft';
   leagueId?: string;
   season?: string;
   teamId?: string;
   teamName?: string;
   playerIds?: string[];
+}
+
+function isMine(t: { ownerId?: string; ownerIds?: string[] }, userId: string | null) {
+  return !!userId && (t.ownerId === userId || !!t.ownerIds?.includes(userId));
 }
 
 const GRADE_COLOR: Record<Letter, string> = {
@@ -56,7 +61,8 @@ export function ReportView() {
 
 function Setup({ onDone }: { onDone: (t: MyTeam) => void }) {
   const { players, nfl } = useData();
-  const [source, setSource] = useState<'sleeper' | 'espn' | 'manual'>('sleeper');
+  const [source, setSource] = useState<'sleeper' | 'espn' | 'manual' | 'draft'>('sleeper');
+  const [draftLink, setDraftLink] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Sleeper
@@ -108,6 +114,7 @@ function Setup({ onDone }: { onDone: (t: MyTeam) => void }) {
       <View style={[styles.row, { flexWrap: 'wrap' }]}>
         <Chip label="Sleeper" active={source === 'sleeper'} onPress={() => { setSource('sleeper'); setLeague(null); setError(null); }} />
         <Chip label="ESPN" active={source === 'espn'} onPress={() => { setSource('espn'); setLeague(null); setError(null); }} />
+        <Chip label="Draft link" active={source === 'draft'} onPress={() => { setSource('draft'); setLeague(null); setError(null); }} />
         <Chip label="Yahoo, NFL, CBS or other" active={source === 'manual'} onPress={() => { setSource('manual'); setLeague(null); setError(null); }} />
       </View>
 
@@ -142,27 +149,59 @@ function Setup({ onDone }: { onDone: (t: MyTeam) => void }) {
         </Card>
       )}
 
+      {source === 'draft' && !league && (
+        <Card>
+          <Text style={[styles.text, { fontWeight: '700', marginBottom: 4 }]}>Sleeper draft link</Text>
+          <Text style={[styles.muted, { marginBottom: 8 }]}>
+            Open your draft board in Sleeper, tap Share or copy the web address, and paste it here. Works for league drafts and mock drafts,
+            and grades every team exactly as drafted.
+          </Text>
+          <TextInput value={draftLink} onChangeText={setDraftLink} placeholder="sleeper.com/draft/nfl/…" placeholderTextColor={colors.muted} autoCapitalize="none" autoCorrect={false} style={[styles.input, { marginBottom: 10 }]} />
+          <Button label="Load draft" onPress={() => run(async () => setLeague(await loadSleeperDraft(draftLink)))} loading={busy} disabled={!draftLink.trim()} />
+        </Card>
+      )}
+
       {league && (
         <Card>
           <H2>{league.name}</H2>
-          <Text style={[styles.muted, { marginBottom: 6 }]}>Which team is yours?</Text>
+          <Text style={[styles.muted, { marginBottom: 6 }]}>Which team is yours? Each team shows its first picks in your draft.</Text>
           {[...league.teams]
-            .sort((a, b) => Number(b.ownerId === sleeperUserId) - Number(a.ownerId === sleeperUserId))
-            .map((t) => (
-              <Pressable
-                key={t.id}
-                onPress={() => onDone({ source: league.source, leagueId: league.leagueId, season: league.season, teamId: t.id, teamName: t.name })}
-                accessibilityRole="button"
-                style={({ pressed }) => [styles.row, { paddingVertical: 12, borderTopWidth: 1, borderTopColor: colors.border, opacity: pressed ? 0.6 : 1 }]}
-              >
-                <Ionicons name={t.ownerId && t.ownerId === sleeperUserId ? 'person-circle' : 'shield-outline'} size={22} color={colors.accent} />
-                <Text style={[styles.text, { flex: 1, marginLeft: 10, fontWeight: t.ownerId === sleeperUserId ? '800' : '500' }]}>
-                  {t.name}
-                  {t.ownerId && t.ownerId === sleeperUserId ? '  (you)' : ''}
-                </Text>
-                <Text style={styles.muted}>{t.playerIds.length} players</Text>
-              </Pressable>
-            ))}
+            .sort((a, b) => Number(isMine(b, sleeperUserId)) - Number(isMine(a, sleeperUserId)))
+            .map((t) => {
+              const mine = isMine(t, sleeperUserId);
+              const first = league.picks
+                .filter((p) => p.teamId === t.id)
+                .sort((a, b) => a.pickNo - b.pickNo)
+                .slice(0, 3)
+                .map((p) => players[p.playerId]?.name)
+                .filter(Boolean);
+              return (
+                <Pressable
+                  key={t.id}
+                  onPress={() =>
+                    onDone({
+                      source: league.draftOnly ? 'draft' : league.source,
+                      leagueId: league.draftOnly ? draftLink : league.leagueId,
+                      season: league.season,
+                      teamId: t.id,
+                      teamName: t.name,
+                    })
+                  }
+                  accessibilityRole="button"
+                  style={({ pressed }) => [styles.row, { paddingVertical: 10, borderTopWidth: 1, borderTopColor: colors.border, opacity: pressed ? 0.6 : 1 }]}
+                >
+                  <Ionicons name={mine ? 'person-circle' : 'shield-outline'} size={22} color={colors.accent} />
+                  <View style={{ flex: 1, marginLeft: 10 }}>
+                    <Text style={[styles.text, { fontWeight: mine ? '800' : '600' }]}>
+                      {t.name}
+                      {mine ? '  (you)' : ''}
+                    </Text>
+                    {first.length > 0 && <Text style={styles.muted} numberOfLines={1}>Drafted {first.join(', ')}</Text>}
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+                </Pressable>
+              );
+            })}
         </Card>
       )}
 
@@ -241,7 +280,12 @@ function Report({ team, onChange }: { team: MyTeam; onChange: () => void }) {
     setBusy(true);
     setError(null);
     try {
-      const l = team.source === 'sleeper' ? await loadSleeperLeague(team.leagueId!) : await loadEspnLeague(team.leagueId!, team.season!, players);
+      const l =
+        team.source === 'draft'
+          ? await loadSleeperDraft(team.leagueId!)
+          : team.source === 'sleeper'
+            ? await loadSleeperLeague(team.leagueId!)
+            : await loadEspnLeague(team.leagueId!, team.season!, players);
       setLeague(l);
     } catch (e) {
       setError(e instanceof SyncError || e instanceof Error ? e.message : "Couldn't load your league.");
@@ -330,7 +374,7 @@ function Report({ team, onChange }: { team: MyTeam; onChange: () => void }) {
             <View style={{ flex: 1 }}>
               <H2>Draft grade</H2>
               <Text style={styles.muted}>
-                How your draft looks now: {card.draft.rank} of {card.draft.of} by the current value of the players each team drafted.
+                {card.draft.rank} of {card.draft.of} teams by the rest-of-season value of the players each team drafted.
                 {league?.draftDate ? ` From your ${league.source === 'espn' ? 'ESPN' : 'Sleeper'} draft on ${new Date(league.draftDate).toLocaleDateString()}.` : ''}
               </Text>
             </View>
@@ -352,6 +396,9 @@ function Report({ team, onChange }: { team: MyTeam; onChange: () => void }) {
       <Button label="Refresh" kind="secondary" onPress={load} />
       <View style={{ height: 10 }} />
       <Button label="Connect a different team" kind="secondary" onPress={onChange} />
+      {league?.draftOnly && (
+        <Text style={[styles.muted, { marginTop: 12 }]}>This report grades every team's roster exactly as drafted. Connect your league with Sleeper to grade your current roster.</Text>
+      )}
       <Text style={[styles.muted, { marginTop: 12 }]}>
         Grades compare rest-of-season DraftMind projections: each position group's starters, and your five most valuable bench players.
         {team.source === 'manual' ? ' Without your league synced, you are compared with a typical team in your format.' : ''}
