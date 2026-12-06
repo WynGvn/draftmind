@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { FlatList, Image, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Silhouette } from '@/components/Silhouette';
 import { Button, Chip, colors, ErrorState, LoadingState, styles } from '@/components/ui';
 import { valuePlayers, type Valued } from '@/lib/multi/engine';
 import type { SPlayer, SportData } from '@/lib/multi/types';
@@ -26,12 +27,6 @@ export function posColor(sport: SportConfig, pos: string): string {
 export function SPhoto({ player, sport, size = 44 }: { player: SPlayer; sport: SportConfig; size?: number }) {
   const [failed, setFailed] = useState(false);
   const c = posColor(sport, player.pos);
-  const initials = player.name
-    .split(' ')
-    .map((w) => w[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase();
   return (
     <View
       style={{
@@ -42,7 +37,7 @@ export function SPhoto({ player, sport, size = 44 }: { player: SPlayer; sport: S
       {player.photo && !failed ? (
         <Image source={{ uri: player.photo }} onError={() => setFailed(true)} style={{ width: size, height: size }} resizeMode="cover" accessibilityLabel={player.name} />
       ) : (
-        <Text style={{ color: c, fontWeight: '800', fontSize: size * 0.34 }}>{initials}</Text>
+        <Silhouette size={size} />
       )}
     </View>
   );

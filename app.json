@@ -17,7 +17,7 @@
     "android": {
       "package": "com.draftmind.app",
       "adaptiveIcon": {
-        "backgroundColor": "#0F3D2E",
+        "backgroundColor": "#0B1F3A",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -29,7 +29,7 @@
       "output": "single",
       "name": "Fantasy Scout",
       "shortName": "Fantasy Scout",
-      "themeColor": "#0F3D2E",
+      "themeColor": "#0B1F3A",
       "backgroundColor": "#F3F5FA"
     },
     "plugins": [

@@ -99,7 +99,7 @@ export function SportHome() {
       >
         <AppHeader
           sport={sport.id}
-          bg={sport.color}
+          bg={colors.brand}
           subtitle={data ? `${sport.name} ${data.season} · ${data.phase === 'in season' ? 'in season' : 'offseason'} · updated ${timeAgo(Date.parse(data.generatedAt))}` : sport.name}
           onSearch={() => router.push('/players')}
         />

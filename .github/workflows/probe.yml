@@ -4,14 +4,8 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - run: |
-          set +e
-          curl -s 'https://www.thesportsdb.com/api/v1/json/3/search_all_teams.php?l=Spanish%20La%20Liga' | head -c 600; echo
-          id=$(curl -s 'https://www.thesportsdb.com/api/v1/json/3/search_all_teams.php?l=Spanish%20La%20Liga' | python3 -c "import json,sys;d=json.load(sys.stdin);print(d['teams'][0]['idTeam'], len(d['teams']))"); echo "TEAM $id"
-          tid=${id%% *}
-          curl -s "https://www.thesportsdb.com/api/v1/json/3/lookup_all_players.php?id=$tid" | python3 -c "
-          import json,sys;d=json.load(sys.stdin);ps=d.get('player') or []
-          print('players',len(ps)); [print(p['strPlayer'],p.get('strTeam'),(p.get('strCutout') or '')[:80],(p.get('strThumb') or '')[:80]) for p in ps[:5]]
-          print('with cutout',sum(1 for p in ps if p.get('strCutout')),'thumb',sum(1 for p in ps if p.get('strThumb')))"
-          for l in 'Italian%20Serie%20A' 'German%20Bundesliga' 'French%20Ligue%201' 'American%20Major%20League%20Soccer' 'WNBA'; do curl -s "https://www.thesportsdb.com/api/v1/json/3/search_all_teams.php?l=$l" | python3 -c "import json,sys;d=json.load(sys.stdin);print('$l', len(d.get('teams') or []))"; done
-          for i in $(seq 1 35); do printf "%s " $(curl -s -o /dev/null -w '%{http_code}' "https://www.thesportsdb.com/api/v1/json/3/lookup_all_players.php?id=$tid"); done; echo
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: SPORTS=laliga,wnba node --experimental-strip-types scripts/build-sports.mts out .cache
+      - run: node -e "for (const s of ['laliga','wnba']) { const d=require('./out/sports/'+s+'.json'); const w=d.players.filter(p=>p.photo); console.log(s, d.players.length, 'with photo', w.length, w.slice(0,3).map(p=>p.name+' '+p.photo).join(' | ')); }"

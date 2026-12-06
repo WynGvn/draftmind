@@ -3,17 +3,17 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, t
 import type { Position } from '@/lib/types';
 
 export const colors = {
-  bg: '#F3F5FA',
+  bg: '#F1F4F9',
   card: '#FFFFFF',
-  cardAlt: '#EEF2FA',
+  cardAlt: '#EAF0FA',
   border: '#E1E6F0',
   text: '#121826',
   muted: '#667085',
-  /** Field green: buttons, active tabs, highlights. */
-  accent: '#0E7C4A',
-  accentDim: '#CDEBDC',
-  /** Turf header and its yard lines. */
-  brand: '#0F3D2E',
+  /** Bright blue: buttons, active tabs, highlights. */
+  accent: '#1E5BD6',
+  accentDim: '#DCE6FA',
+  /** Dark navy: headers and the start screen. */
+  brand: '#0B1F3A',
   brandLine: 'rgba(255,255,255,0.10)',
   gold: '#E8B931',
   /** Dark featured cards on Home. */

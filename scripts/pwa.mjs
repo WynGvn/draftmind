@@ -17,7 +17,7 @@ const manifest = {
   scope: `${base}/`,
   display: 'standalone',
   background_color: '#F3F5FA',
-  theme_color: '#0F3D2E',
+  theme_color: '#0B1F3A',
   icons: [{ src: `${base}/icon-512.png`, sizes: '1024x1024', type: 'image/png', purpose: 'any' }],
 };
 await writeFile(join(dist, 'manifest.webmanifest'), JSON.stringify(manifest, null, 2));
@@ -35,7 +35,7 @@ const tags = [
   '<meta name="mobile-web-app-capable" content="yes">',
   '<meta name="apple-mobile-web-app-status-bar-style" content="default">',
   '<meta name="apple-mobile-web-app-title" content="Fantasy Scout">',
-  '<meta name="theme-color" content="#0F3D2E">',
+  '<meta name="theme-color" content="#0B1F3A">',
 ].join('\n    ');
 if (!html.includes('apple-mobile-web-app-capable')) html = html.replace('</head>', `    ${tags}\n  </head>`);
 await writeFile(join(dist, 'index.html'), html);

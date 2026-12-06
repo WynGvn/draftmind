@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { Headshot } from '@/components/Headshot';
+import { Segmented } from '@/components/Segmented';
 import { PlayerPicker } from '@/components/PlayerPicker';
 import { Button, Card, colors, H2, Screen, styles } from '@/components/ui';
 import { findNextManUp } from '@/lib/insights';
@@ -354,6 +355,21 @@ function Report({ team, onChange, onSwitch }: { team: MyTeam; onChange: () => vo
   const settings = league?.settings ?? appSettings;
   const { values, gamesLeft } = useTradeValues(league?.settings);
 
+  const hasDraft = !!league?.picks.some((p) => p.teamId === team.teamId);
+  const [mode, setMode] = useState<'draft' | 'roster'>('draft');
+  const draftTeams = useMemo(
+    () =>
+      (league?.teams ?? []).map((t) => ({
+        ...t,
+        playerIds: league!.picks.filter((p) => p.teamId === t.id).sort((a, b) => a.pickNo - b.pickNo).map((p) => p.playerId),
+      })),
+    [league],
+  );
+  const myPicks = useMemo(
+    () => (league ? league.picks.filter((p) => p.teamId === team.teamId).sort((a, b) => a.pickNo - b.pickNo) : []),
+    [league, team.teamId],
+  );
+
   const card = useMemo(() => {
     if (!values.size) return null;
     if (team.source === 'manual') {
@@ -361,8 +377,10 @@ function Report({ team, onChange, onSwitch }: { team: MyTeam; onChange: () => vo
       return gradeTeam({ myTeamId: 'me', teams: [{ id: 'me', name: 'My team', playerIds: ids }], players, values, settings, leagueKnown: false });
     }
     if (!league) return null;
-    return gradeTeam({ myTeamId: team.teamId!, teams: league.teams, players, values, settings, picks: league.picks, leagueKnown: true });
-  }, [team, league, players, values, settings]);
+    // "My draft": every team exactly as it drafted. "Current roster": after trades and pickups.
+    const teams = mode === 'draft' && hasDraft ? draftTeams : league.teams;
+    return gradeTeam({ myTeamId: team.teamId!, teams, players, values, settings, picks: league.picks, leagueKnown: true });
+  }, [team, league, players, values, settings, mode, hasDraft, draftTeams]);
 
   const pickups = useMemo(() => {
     if (!card || card.waiverTargets.length || !card.weakPositions.length) return [];
@@ -386,8 +404,46 @@ function Report({ team, onChange, onSwitch }: { team: MyTeam; onChange: () => vo
 
   return (
     <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 40 }}>
+      {hasDraft && (
+        <View style={{ marginHorizontal: -14, marginTop: -10, marginBottom: 8 }}>
+          <Segmented
+            value={mode}
+            onChange={setMode}
+            options={[
+              { value: 'draft', label: 'My draft' },
+              { value: 'roster', label: 'Current roster' },
+            ]}
+          />
+        </View>
+      )}
+      {hasDraft && mode === 'draft' && (
+        <Card>
+          <H2>Your draft</H2>
+          <Text style={[styles.muted, { marginBottom: 6 }]}>
+            The {myPicks.length} players you drafted{league?.draftDate ? ` on ${new Date(league.draftDate).toLocaleDateString()}` : ''}, graded against every other team's draft.
+          </Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+            {myPicks.map((p) => {
+              const pl = players[p.playerId];
+              return (
+                <Pressable
+                  key={p.pickNo}
+                  onPress={() => pl && router.push({ pathname: '/player/[id]', params: { id: pl.id } })}
+                  accessibilityRole="button"
+                  style={[styles.row, { backgroundColor: colors.cardAlt, borderRadius: 999, paddingLeft: 3, paddingRight: 10, paddingVertical: 3 }]}
+                >
+                  {pl && <Headshot player={pl} size={24} />}
+                  <Text style={{ marginLeft: 6, fontWeight: '600', color: colors.text, fontSize: 13 }}>
+                    {pl?.name ?? 'Unknown player'} <Text style={styles.muted}>R{p.round}</Text>
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </Card>
+      )}
       <Card style={{ alignItems: 'center', borderColor: GRADE_COLOR[o.grade], borderWidth: 2 }}>
-        <Text style={styles.muted}>{league ? `${league.name} · ` : ''}{formatLabel(settings)}</Text>
+        <Text style={styles.muted}>{league ? `${league.name} · ` : ''}{formatLabel(settings)}{hasDraft ? (mode === 'draft' ? ' · as drafted' : ' · current roster') : ''}</Text>
         <Text style={[styles.h2, { marginTop: 4 }]}>{name}</Text>
         <Text style={{ fontSize: 64, fontWeight: '900', color: GRADE_COLOR[o.grade], lineHeight: 72 }}>{o.grade}</Text>
         <Text style={[styles.text, { textAlign: 'center' }]}>
@@ -435,9 +491,9 @@ function Report({ team, onChange, onSwitch }: { team: MyTeam; onChange: () => vo
       <Section title="Strengths" icon="trending-up" color={colors.good} items={card.strengths} />
       <Section title="Weaknesses" icon="trending-down" color={colors.danger} items={card.weaknesses} />
       {card.alerts.length > 0 && <Section title="Watch out" icon="alert-circle" color={colors.warn} items={card.alerts} />}
-      {card.tradeIdeas.length > 0 && <Section title="Trade ideas" icon="swap-horizontal" color="#7A3FC4" items={card.tradeIdeas} />}
+      {card.tradeIdeas.length > 0 && !(hasDraft && mode === 'draft') && <Section title="Trade ideas" icon="swap-horizontal" color="#7A3FC4" items={card.tradeIdeas} />}
 
-      {(card.waiverTargets.length > 0 || pickups.length > 0) && (
+      {(card.waiverTargets.length > 0 || pickups.length > 0) && !(hasDraft && mode === 'draft') && (
         <Card>
           <H2>{card.waiverTargets.length ? 'Free agents to grab' : 'Pickup ideas'}</H2>
           <Text style={[styles.muted, { marginBottom: 6 }]}>

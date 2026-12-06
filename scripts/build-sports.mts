@@ -833,6 +833,83 @@ async function espnSoccer(id: SportId): Promise<Built> {
   };
 }
 
+// ---------- Photos from Wikipedia ----------
+
+/**
+ * ESPN has few soccer (and some WNBA) headshots. Wikipedia has free photos for most
+ * professionals: look up to 50 names per request, keep a photo only when the page
+ * describes the right kind of athlete, and remember answers between runs.
+ */
+async function wikiPhotos(names: string[], sportWords: RegExp, key: string): Promise<Map<string, string>> {
+  const file = join(CACHE, `sports-photos-${key}.json`);
+  let known: Record<string, { url: string | null; at: number }> = {};
+  try {
+    known = JSON.parse(await readFile(file, 'utf8'));
+  } catch {
+    // first run
+  }
+  const WEEK = 7 * 86_400_000;
+  const todo = [...new Set(names)].filter((n) => !known[n] || (!known[n].url && Date.now() - known[n].at > WEEK)).slice(0, 1500);
+  const ask = async (titles: string[]) => {
+    const url = `https://en.wikipedia.org/w/api.php?action=query&format=json&prop=pageimages%7Cdescription&piprop=thumbnail&pithumbsize=240&redirects=1&titles=${encodeURIComponent(titles.join('|'))}`;
+    const data = await json<{
+      query?: {
+        normalized?: { from: string; to: string }[];
+        redirects?: { from: string; to: string }[];
+        pages?: Record<string, { title: string; description?: string; thumbnail?: { source: string } }>;
+      };
+    }>(url);
+    const back = new Map<string, string>();
+    for (const t of titles) back.set(t, t);
+    const follow = (list?: { from: string; to: string }[]) => {
+      for (const r of list ?? []) for (const [orig, cur] of back) if (cur === r.from) back.set(orig, r.to);
+    };
+    follow(data.query?.normalized);
+    follow(data.query?.redirects);
+    const byTitle = new Map(Object.values(data.query?.pages ?? {}).map((p) => [p.title, p]));
+    const found = new Map<string, string>();
+    for (const [orig, cur] of back) {
+      const page = byTitle.get(cur);
+      if (page?.thumbnail?.source && page.description && sportWords.test(page.description)) found.set(orig, page.thumbnail.source);
+    }
+    return found;
+  };
+  for (let i = 0; i < todo.length; i += 50) {
+    const batch = todo.slice(i, i + 50);
+    const found = await soft('wikipedia photos', new Map<string, string>(), () => ask(batch));
+    // Common names often need the "(footballer)" page.
+    const missing = batch.filter((n) => !found.has(n));
+    if (missing.length && sportWords.source.includes('football')) {
+      const alt = await soft('wikipedia photos', new Map<string, string>(), () => ask(missing.map((n) => `${n} (footballer)`)));
+      for (const n of missing) {
+        const u = alt.get(`${n} (footballer)`);
+        if (u) found.set(n, u);
+      }
+    }
+    for (const n of batch) known[n] = { url: found.get(n) ?? null, at: Date.now() };
+  }
+  await mkdir(CACHE, { recursive: true });
+  await writeFile(file, JSON.stringify(known));
+  const out = new Map<string, string>();
+  for (const [n, v] of Object.entries(known)) if (v.url) out.set(n, v.url);
+  return out;
+}
+
+async function fillPhotos(raw: RawSPlayer[], sportWords: RegExp, key: string) {
+  const need = raw.filter((p) => !p.photo && p.gp > 0);
+  if (!need.length) return;
+  const photos = await wikiPhotos(need.map((p) => p.name), sportWords, key);
+  let n = 0;
+  for (const p of need) {
+    const u = photos.get(p.name);
+    if (u) {
+      p.photo = u;
+      n++;
+    }
+  }
+  console.log(`  photos from Wikipedia: ${n} of ${need.length}`);
+}
+
 // ---------- News ----------
 
 interface EspnNews {
@@ -894,6 +971,8 @@ async function buildOne(id: Exclude<SportId, 'nfl'>) {
   const b = await BUILDERS[id]();
   const sport = SPORTS[id];
   const offseason = b.phase !== 'in season';
+  // Photos for players the main source has none for; the app shows a silhouette otherwise.
+  await fillPhotos(b.raw, sport.group === 'Soccer' ? /football|soccer/i : sport.group === 'Basketball' ? /basketball/i : sport.group === 'Hockey' ? /hockey/i : /baseball/i, id);
   const players = projectPlayers(b.raw, { sport, offseason, seasonGames: b.seasonGames, teamGames: b.teamGames, week: b.week })
     // Keep the pool to players who matter in fantasy.
     .filter((p, i) => i < 700 && (p.gp > 0 || p.week.proj > 0));

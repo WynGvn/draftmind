@@ -114,7 +114,7 @@ const BASKETBALL_COLUMNS: [string, string][] = [
 
 export const SPORTS: Record<SportId, SportConfig> = {
   nfl: {
-    id: 'nfl', name: 'NFL', short: 'NFL', group: 'Football', icon: 'football', color: '#0E7C4A',
+    id: 'nfl', name: 'NFL', short: 'NFL', group: 'Football', icon: 'football', color: '#013369',
     positions: ['QB', 'RB', 'WR', 'TE', 'K', 'DEF'], slots: [], bench: 6, teams: 12, scoring: [], periodLabel: 'game', statColumns: [],
   },
   nba: {
