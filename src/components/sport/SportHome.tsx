@@ -3,12 +3,12 @@ import { router, useFocusEffect, type Href } from 'expo-router';
 import { setStatusBarStyle } from 'expo-status-bar';
 import { useCallback, useMemo } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppHeader } from '@/components/AppHeader';
 import { colors, styles } from '@/components/ui';
 import { weekValue } from '@/lib/multi/engine';
 import type { SPlayer } from '@/lib/multi/types';
 import { timeAgo } from '@/lib/newsParse';
-import { pts, SportGate, SportIcon, SPhoto, useSportBundle } from './common';
+import { pts, SportGate, SPhoto, useSportBundle } from './common';
 import { SNewsCard } from './SNewsCard';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -34,7 +34,6 @@ interface Edge {
 }
 
 export function SportHome() {
-  const insets = useSafeAreaInsets();
   const { sport, data, error, refresh, loading, teams, byId } = useSportBundle();
 
   useFocusEffect(
@@ -98,37 +97,12 @@ export function SportHome() {
         contentContainerStyle={{ paddingBottom: 30 }}
         refreshControl={<RefreshControl refreshing={loading && !!data} onRefresh={() => refresh(true)} tintColor="#FFFFFF" />}
       >
-        <View style={{ backgroundColor: sport.color, paddingTop: insets.top + 14, paddingHorizontal: 16, paddingBottom: 54, overflow: 'hidden' }}>
-          {[0, 1, 2, 3, 4, 5].map((i) => (
-            <View key={i} style={{ position: 'absolute', top: 0, bottom: 0, left: 24 + i * 72, width: 1, backgroundColor: 'rgba(255,255,255,0.08)' }} />
-          ))}
-          <View style={[styles.row, { justifyContent: 'space-between' }]}>
-            <View style={styles.row}>
-              <SportIcon sport={sport} size={26} color={colors.gold} />
-              <Text style={{ color: '#FFFFFF', fontSize: 24, fontWeight: '900', marginLeft: 8 }}>Fantasy Scout</Text>
-            </View>
-            <Pressable
-              onPress={() => router.push('/start')}
-              accessibilityRole="button"
-              accessibilityLabel="Switch sport"
-              style={{ flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.5)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 }}
-            >
-              <Text style={{ color: '#FFFFFF', fontWeight: '700', marginRight: 4 }}>{sport.short}</Text>
-              <Ionicons name="swap-horizontal" size={16} color="#FFFFFF" />
-            </Pressable>
-          </View>
-          <Text style={{ color: 'rgba(255,255,255,0.85)', marginTop: 6 }}>
-            {data ? `${sport.name} ${data.season} · ${data.phase === 'in season' ? 'in season' : 'offseason: next season prep'} · updated ${timeAgo(Date.parse(data.generatedAt))}` : sport.name}
-          </Text>
-          <Pressable
-            onPress={() => router.push('/players')}
-            accessibilityRole="search"
-            style={{ marginTop: 14, backgroundColor: '#FFFFFF', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, flexDirection: 'row', alignItems: 'center' }}
-          >
-            <Ionicons name="search" size={18} color={colors.muted} />
-            <Text style={{ color: colors.muted, marginLeft: 8, fontSize: 15 }}>Find a player, stats or news</Text>
-          </Pressable>
-        </View>
+        <AppHeader
+          sport={sport.id}
+          bg={sport.color}
+          subtitle={data ? `${sport.name} ${data.season} · ${data.phase === 'in season' ? 'in season' : 'offseason'} · updated ${timeAgo(Date.parse(data.generatedAt))}` : sport.name}
+          onSearch={() => router.push('/players')}
+        />
 
         <View style={{ marginTop: -40, paddingHorizontal: 14 }}>
           <SportGate data={data} error={error} refresh={() => refresh(true)}>

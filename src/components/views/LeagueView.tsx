@@ -1,24 +1,31 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { Button, Card, Chip, colors, H2, Screen, styles } from '@/components/ui';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useEffect, useState } from 'react';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Card, Chip, colors, H2, Screen, styles } from '@/components/ui';
 import {
-  formatLabel, isSuperflex, presetFromRec, PRESET_LABELS, slotsFromRosterPositions, STANDARD_SLOTS, SUPERFLEX_SLOTS,
+  formatLabel, isSuperflex, PRESET_LABELS, STANDARD_SLOTS, SUPERFLEX_SLOTS,
 } from '@/lib/scoring';
-import { findUser, getUserLeagues, type SleeperLeague } from '@/lib/sleeper';
 import { useData } from '@/lib/store';
 import type { ScoringPreset } from '@/lib/types';
 
 const TEAM_COUNTS = [8, 10, 12, 14, 16];
 
 export function LeagueView() {
-  const { settings, setSettings, nfl, newsStatus } = useData();
-  const [username, setUsername] = useState('');
-  const [leagues, setLeagues] = useState<SleeperLeague[] | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { settings, setSettings, newsStatus } = useData();
 
   const manual = settings.leagueId === null;
+  const [connected, setConnected] = useState<string | null>(null);
+  useEffect(() => {
+    AsyncStorage.getItem('my-team-v1')
+      .then((raw) => {
+        const t = raw ? (JSON.parse(raw) as { source: string; teamName?: string; platform?: string }) : null;
+        if (!t) return setConnected(null);
+        const where = { sleeper: 'Sleeper', espn: 'ESPN', fantrax: 'Fantrax', draft: 'Sleeper draft' }[t.source] ?? 'Pasted roster';
+        setConnected(`${t.teamName ?? 'My team'} · ${where}`);
+      })
+      .catch(() => setConnected(null));
+  }, []);
 
   const setPreset = (scoringPreset: ScoringPreset) =>
     setSettings({ ...settings, scoringPreset, customScoring: null, leagueId: null, name: 'Custom setup' });
@@ -32,36 +39,7 @@ export function LeagueView() {
       name: 'Custom setup',
     });
 
-  async function lookUp() {
-    if (!username.trim()) return;
-    setBusy(true);
-    setError(null);
-    setLeagues(null);
-    try {
-      const user = await findUser(username);
-      const seasons = [...new Set([nfl?.league_season, nfl?.season].filter((s): s is string => !!s))];
-      if (seasons.length === 0) seasons.push(String(new Date().getFullYear()));
-      const all = (await Promise.all(seasons.map((s) => getUserLeagues(user.user_id, s)))).flat();
-      const unique = [...new Map(all.map((l) => [l.league_id, l])).values()];
-      setLeagues(unique);
-      if (unique.length === 0) setError(`No ${seasons.join(' or ')} leagues found for ${user.display_name}.`);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Lookup failed.');
-    } finally {
-      setBusy(false);
-    }
-  }
 
-  function importLeague(l: SleeperLeague) {
-    setSettings({
-      name: l.name,
-      leagueId: l.league_id,
-      teams: l.total_rosters || 12,
-      slots: slotsFromRosterPositions(l.roster_positions ?? []),
-      scoringPreset: presetFromRec(l.scoring_settings?.rec),
-      customScoring: l.scoring_settings ?? null,
-    });
-  }
 
   return (
     <Screen>
@@ -80,54 +58,20 @@ export function LeagueView() {
           </Text>
         </Card>
 
-        <Card>
-          <H2>Import from Sleeper</H2>
-          <Text style={[styles.muted, { marginBottom: 10 }]}>
-            Uses your league's exact scoring, roster spots and team count. No password needed.
-          </Text>
-          <TextInput
-            value={username}
-            onChangeText={setUsername}
-            placeholder="Sleeper username"
-            placeholderTextColor={colors.muted}
-            autoCapitalize="none"
-            autoCorrect={false}
-            onSubmitEditing={lookUp}
-            returnKeyType="search"
-            style={[styles.input, { marginBottom: 10 }]}
-          />
-          <Button label="Find my leagues" onPress={lookUp} loading={busy} disabled={!username.trim()} />
-          {error && <Text style={[styles.muted, { color: colors.danger, marginTop: 10 }]}>{error}</Text>}
-          {leagues?.map((l) => {
-            const active = settings.leagueId === l.league_id;
-            return (
-              <Pressable
-                key={l.league_id}
-                onPress={() => importLeague(l)}
-                accessibilityRole="button"
-                style={{
-                  marginTop: 10,
-                  padding: 12,
-                  borderRadius: 12,
-                  borderWidth: 1,
-                  borderColor: active ? colors.accent : colors.border,
-                  backgroundColor: colors.cardAlt,
-                }}
-              >
-                <Text style={[styles.text, { fontWeight: '700' }]}>{l.name}</Text>
-                <Text style={styles.muted}>
-                  {l.season} · {l.total_rosters} teams · {PRESET_LABELS[presetFromRec(l.scoring_settings?.rec)]}
-                  {l.roster_positions?.includes('SUPER_FLEX') ? ' · Superflex' : ''}
-                  {active ? '  ✓ In use' : ''}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </Card>
+        <Pressable onPress={() => router.navigate({ pathname: '/team', params: { view: 'report', t: String(Date.now()) } })} accessibilityRole="button">
+          <Card style={{ borderColor: colors.accent, borderWidth: 1.5 }}>
+            <H2>{connected ? 'Your league' : 'Connect your league'}</H2>
+            <Text style={styles.muted}>
+              {connected
+                ? `${connected}. Tap to see your report card or switch leagues.`
+                : 'Sleeper, ESPN, Fantrax, Yahoo, NFL Fantasy, CBS, Fleaflicker, MyFantasyLeague and more. Your scoring, roster spots and team come with it.'}
+            </Text>
+          </Card>
+        </Pressable>
 
         <Card>
           <H2>Or set it up yourself</H2>
-          <Text style={[styles.muted, { marginBottom: 8 }]}>For ESPN, Yahoo or any other league.</Text>
+          <Text style={[styles.muted, { marginBottom: 8 }]}>If your league isn't connected, pick its format here.</Text>
           <Text style={[styles.text, { marginBottom: 8 }]}>Scoring</Text>
           <View style={[styles.row, { flexWrap: 'wrap' }]}>
             {(Object.keys(PRESET_LABELS) as ScoringPreset[]).map((p) => (
@@ -146,17 +90,6 @@ export function LeagueView() {
             <Chip label="Superflex" active={manual && isSuperflex(settings)} onPress={() => setSuperflex(true)} />
           </View>
         </Card>
-
-        <Text style={[styles.muted, { textAlign: 'center', marginVertical: 8 }]}>
-          ESPN and Yahoo league import are coming in a later version.
-        </Text>
-
-        <Pressable onPress={() => router.navigate({ pathname: '/team', params: { view: 'report', t: String(Date.now()) } })} accessibilityRole="button">
-          <Card style={{ borderColor: colors.accentDim }}>
-            <H2>Report Card</H2>
-            <Text style={styles.muted}>Sync your team from Sleeper or ESPN, or paste your roster from Yahoo, NFL, CBS or any site, and get graded.</Text>
-          </Card>
-        </Pressable>
 
         <Card>
           <H2>News sources</H2>

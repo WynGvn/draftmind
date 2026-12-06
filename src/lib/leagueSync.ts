@@ -4,11 +4,12 @@
  */
 import { normalizeText } from './newsParse.ts';
 import type { DraftPick, LeagueTeam } from './reportCard.ts';
+import { loadFantrax, makeMatcher, type RemoteLeague } from './platforms.ts';
 import { presetFromRec, slotsFromRosterPositions } from './scoring.ts';
 import type { LeagueSettings, Player, Slot } from './types.ts';
 
 export interface SyncedLeague {
-  source: 'sleeper' | 'espn';
+  source: 'sleeper' | 'espn' | 'fantrax';
   /** Set when this came from a draft link: the teams are the rosters as drafted. */
   draftOnly?: boolean;
   leagueId: string;
@@ -410,4 +411,37 @@ export function matchRosterText(text: string, players: Record<string, Player>): 
     else if (!id) unmatched.push(line.trim());
   }
   return { ids, unmatched };
+}
+
+// ---------- Fantrax (and any names-based league) ----------
+
+/** Turns a league read by player names into our NFL player ids. */
+export function remoteToSynced(r: RemoteLeague, players: Record<string, Player>): SyncedLeague {
+  const pool = Object.values(players).filter((p) => p.pos !== 'DEF');
+  const match = makeMatcher(pool.map((p) => ({ id: p.id, name: p.name, team: p.team, rank: p.rank })));
+  const teams = r.teams.map((t) => ({ id: t.id, name: t.name, playerIds: t.players.map(match).filter((id): id is string => !!id) }));
+  const picks: DraftPick[] = r.picks
+    .map((p) => ({ playerId: match(p.player) ?? '', teamId: p.teamId, round: p.round, pickNo: p.pickNo }))
+    .filter((p) => p.playerId);
+  return {
+    source: r.platform === 'fantrax' ? 'fantrax' : 'espn',
+    leagueId: r.leagueId,
+    season: r.season,
+    name: r.name,
+    settings: {
+      name: r.name,
+      leagueId: null,
+      teams: r.size,
+      slots: { QB: 1, RB: 2, WR: 2, TE: 1, FLEX: 1, K: 1, DEF: 1, BN: 6 },
+      scoringPreset: 'ppr',
+      customScoring: null,
+    },
+    teams,
+    picks,
+    draftDate: r.draftDate ?? null,
+  };
+}
+
+export async function loadFantraxNfl(input: string, players: Record<string, Player>): Promise<SyncedLeague> {
+  return remoteToSynced(await loadFantrax('nfl', input), players);
 }

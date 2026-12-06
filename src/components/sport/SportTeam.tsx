@@ -6,13 +6,16 @@ import { Button, Card, Chip, colors, H2, styles } from '@/components/ui';
 import { analyzeTrade, gradeTeam, type Letter, type STeam } from '@/lib/multi/engine';
 import type { SPlayer } from '@/lib/multi/types';
 import { normalizeText } from '@/lib/newsParse';
-import { starterSlots } from '@/lib/sports';
+import { platformsFor, loadEspnAny, loadFantrax, makeMatcher, type PlatformId, type RemoteLeague } from '@/lib/platforms';
+import { starterSlots, type SportId } from '@/lib/sports';
 import { pts, SPlayerPicker, SPlayerRow, SportGate, useSportBundle } from './common';
 
 const GRADE_COLOR: Record<Letter, string> = { 'A+': '#0E7C4A', A: '#0E7C4A', B: '#5A9E2F', C: '#8A8F9C', D: '#D98B0B', F: '#DC3B30' };
 
 interface SavedTeam {
-  source: 'sleeper' | 'manual';
+  source: 'sleeper' | 'espn' | 'fantrax' | 'manual';
+  platform?: PlatformId;
+  userId?: string;
   leagueId?: string;
   leagueName?: string;
   teamId?: string;
@@ -48,6 +51,21 @@ async function sleeperRosters(leagueId: string): Promise<(STeam & { ownerIds: st
       ownerIds: [r.owner_id, ...(r.co_owners ?? [])].filter((x): x is string => !!x),
     };
   });
+}
+
+type LoadedTeam = STeam & { ownerIds: string[] };
+
+function fromRemote(r: RemoteLeague, players: SPlayer[]): LoadedTeam[] {
+  const match = makeMatcher(players);
+  return r.teams.map((t) => ({ id: t.id, name: t.name, ownerIds: [], playerIds: t.players.map(match).filter((x): x is string => !!x) }));
+}
+
+/** Rosters of the saved league, from whichever platform it lives on. */
+async function loadTeams(saved: SavedTeam, sport: SportId, season: string, players: SPlayer[]): Promise<LoadedTeam[]> {
+  if (saved.source === 'sleeper') return sleeperRosters(saved.leagueId!);
+  if (saved.source === 'espn') return fromRemote(await loadEspnAny(sport, saved.leagueId!, season), players);
+  if (saved.source === 'fantrax') return fromRemote(await loadFantrax(sport, saved.leagueId!), players);
+  return [];
 }
 
 /** Matches pasted lines ("LeBron James LAL SF") to players by full name. */
@@ -87,22 +105,27 @@ export function SportReport() {
     <SportGate data={data} error={error} refresh={() => refresh(true)}>
       {() =>
         saved === undefined ? null : saved ? (
-          <Report saved={saved} onChange={() => save(null)} />
+          <Report saved={saved} onChange={() => save(null)} onSwitch={save} />
         ) : (
-          <Setup onDone={save} sleeperSport={sportId === 'nba' ? 'nba' : null} season={data!.season.slice(0, 4)} players={data!.players} sportName={sport.name} teams={teams} />
+          <Setup onDone={save} sportId={sportId} season={data!.season} players={data!.players} sportName={sport.name} teams={teams} />
         )
       }
     </SportGate>
   );
 }
 
-function Setup({ onDone, sleeperSport, season, players, sportName, teams }: { onDone: (t: SavedTeam) => void; sleeperSport: string | null; season: string; players: SPlayer[]; sportName: string; teams: number }) {
+function Setup({ onDone, sportId, season, players, sportName, teams }: { onDone: (t: SavedTeam) => void; sportId: SportId; season: string; players: SPlayer[]; sportName: string; teams: number }) {
   const { sport } = useSportBundle();
-  const [source, setSource] = useState<'sleeper' | 'manual'>(sleeperSport ? 'sleeper' : 'manual');
+  const platforms = platformsFor(sportId);
+  const [source, setSource] = useState<PlatformId>(platforms[0]?.id ?? 'other');
+  const platform = platforms.find((p) => p.id === source);
+  const syncs = !!platform?.sync.includes(sportId);
+  const [link, setLink] = useState('');
+  const sleeperSport = sportId === 'nba' ? 'nba' : null;
   const [username, setUsername] = useState('');
   const [userId, setUserId] = useState<string | null>(null);
   const [leagues, setLeagues] = useState<SleeperLeagueLite[] | null>(null);
-  const [league, setLeague] = useState<{ id: string; name: string; teams: (STeam & { ownerIds: string[] })[] } | null>(null);
+  const [league, setLeague] = useState<{ id: string; name: string; teams: LoadedTeam[] } | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [paste, setPaste] = useState('');
@@ -126,13 +149,51 @@ function Setup({ onDone, sleeperSport, season, players, sportName, teams }: { on
   return (
     <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
       <Card>
-        <H2>Grade your {sportName} team</H2>
-        <Text style={styles.muted}>See how your team stacks up, position by position, with strengths, weaknesses, injury alerts and pickups.</Text>
+        <H2>Connect your {sportName} league</H2>
+        <Text style={styles.muted}>Connect once and Fantasy Scout remembers your team: report card, weak spots, injury alerts and free agents to grab.</Text>
       </Card>
-      <View style={[styles.row, { flexWrap: 'wrap' }]}>
-        {sleeperSport && <Chip label="Sleeper" active={source === 'sleeper'} onPress={() => setSource('sleeper')} />}
-        <Chip label={sleeperSport ? 'Any other site' : 'Enter my roster'} active={source === 'manual'} onPress={() => setSource('manual')} />
+      <Text style={[styles.muted, { fontWeight: '700', marginBottom: 6 }]}>Where is your league?</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+        {platforms.map((p) => {
+          const active = source === p.id;
+          const auto = p.sync.includes(sportId);
+          return (
+            <Pressable
+              key={p.id}
+              onPress={() => {
+                setSource(p.id);
+                setLeague(null);
+                setErr(null);
+              }}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+              style={{ width: '48%', flexGrow: 1, padding: 10, borderRadius: 12, borderWidth: 1.5, borderColor: active ? colors.accent : colors.border, backgroundColor: active ? colors.accentDim : colors.card }}
+            >
+              <Text style={{ fontWeight: '800', color: colors.text }}>{p.name}</Text>
+              <Text style={{ fontSize: 12, color: auto ? colors.accent : colors.muted }}>{auto ? 'Syncs automatically' : 'Paste your roster'}</Text>
+            </Pressable>
+          );
+        })}
       </View>
+
+      {(source === 'espn' || source === 'fantrax') && syncs && !league && (
+        <Card>
+          <Text style={[styles.text, { fontWeight: '700', marginBottom: 4 }]}>{platform?.name} league link</Text>
+          <Text style={[styles.muted, { marginBottom: 8 }]}>{platform?.help}</Text>
+          <TextInput value={link} onChangeText={setLink} placeholder={source === 'espn' ? 'fantasy.espn.com/…?leagueId=…' : 'fantrax.com/fantasy/league/…'} placeholderTextColor={colors.muted} autoCapitalize="none" autoCorrect={false} style={[styles.input, { marginBottom: 10 }]} />
+          <Button
+            label="Load league"
+            loading={busy}
+            disabled={!link.trim()}
+            onPress={() =>
+              run(async () => {
+                const r = source === 'espn' ? await loadEspnAny(sportId, link, season) : await loadFantrax(sportId, link);
+                setLeague({ id: link.trim(), name: r.name, teams: fromRemote(r, players) });
+              })
+            }
+          />
+        </Card>
+      )}
 
       {source === 'sleeper' && !league && (
         <Card>
@@ -147,7 +208,7 @@ function Setup({ onDone, sleeperSport, season, players, sportName, teams }: { on
                 const u = await getJson<{ user_id: string } | null>(`https://api.sleeper.app/v1/user/${encodeURIComponent(username.trim())}`);
                 if (!u) throw new Error('No Sleeper user with that name.');
                 setUserId(u.user_id);
-                const list = await getJson<SleeperLeagueLite[]>(`https://api.sleeper.app/v1/user/${u.user_id}/leagues/${sleeperSport}/${season}`);
+                const list = await getJson<SleeperLeagueLite[]>(`https://api.sleeper.app/v1/user/${u.user_id}/leagues/${sleeperSport}/${season.slice(0, 4)}`);
                 if (!list.length) throw new Error(`No ${season} ${sportName} leagues found.`);
                 setLeagues(list);
               })
@@ -179,7 +240,7 @@ function Setup({ onDone, sleeperSport, season, players, sportName, teams }: { on
               return (
                 <Pressable
                   key={t.id}
-                  onPress={() => onDone({ source: 'sleeper', leagueId: league.id, leagueName: league.name, teamId: t.id, teamName: t.name })}
+                  onPress={() => onDone({ source: source === 'sleeper' ? 'sleeper' : source === 'espn' ? 'espn' : 'fantrax', leagueId: league.id, leagueName: league.name, teamId: t.id, teamName: t.name, userId: userId ?? undefined })}
                   accessibilityRole="button"
                   style={({ pressed }) => [styles.row, { paddingVertical: 10, borderTopWidth: 1, borderTopColor: colors.border, opacity: pressed ? 0.6 : 1 }]}
                 >
@@ -195,10 +256,10 @@ function Setup({ onDone, sleeperSport, season, players, sportName, teams }: { on
         </Card>
       )}
 
-      {source === 'manual' && (
+      {!syncs && (
         <Card>
-          <Text style={[styles.text, { fontWeight: '700', marginBottom: 4 }]}>Paste your roster</Text>
-          <Text style={[styles.muted, { marginBottom: 8 }]}>Copy your roster from ESPN, Yahoo, Fantrax, FPL or any app and paste it here; one player per line works best. Or add players one by one.</Text>
+          <Text style={[styles.text, { fontWeight: '700', marginBottom: 4 }]}>Paste your {platform?.name ?? ''} roster</Text>
+          <Text style={[styles.muted, { marginBottom: 8 }]}>{platform?.help} Or add players one by one.</Text>
           <TextInput value={paste} onChangeText={setPaste} placeholder="Paste your roster here" placeholderTextColor={colors.muted} multiline autoCorrect={false} style={[styles.input, { minHeight: 110, textAlignVertical: 'top', marginBottom: 10 }]} />
           <Button
             label="Find these players"
@@ -223,7 +284,7 @@ function Setup({ onDone, sleeperSport, season, players, sportName, teams }: { on
             <Ionicons name="add" size={20} color={colors.accent} />
             <Text style={{ color: colors.accent, fontWeight: '700', marginLeft: 4 }}>Add a player</Text>
           </Pressable>
-          <Button label={`Grade my team (${ids.length} players)`} disabled={ids.length < Math.min(5, starterSlots(sport))} onPress={() => onDone({ source: 'manual', playerIds: ids })} />
+          <Button label={`Grade my team (${ids.length} players)`} disabled={ids.length < Math.min(5, starterSlots(sport))} onPress={() => onDone({ source: 'manual', platform: source, playerIds: ids })} />
           <Text style={[styles.muted, { marginTop: 8 }]}>Compared with a typical team in a {teams}-team league. Change league size in League.</Text>
         </Card>
       )}
@@ -233,23 +294,24 @@ function Setup({ onDone, sleeperSport, season, players, sportName, teams }: { on
   );
 }
 
-function Report({ saved, onChange }: { saved: SavedTeam; onChange: () => void }) {
-  const { sport, data, teams, byId } = useSportBundle();
-  const [league, setLeague] = useState<STeam[] | null>(null);
+function Report({ saved, onChange, onSwitch }: { saved: SavedTeam; onChange: () => void; onSwitch: (t: SavedTeam) => void }) {
+  const { sport, sportId, data, teams, byId } = useSportBundle();
+  const [switching, setSwitching] = useState(false);
+  const [league, setLeague] = useState<LoadedTeam[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [busy, setBusy] = useState(saved.source === 'sleeper');
+  const [busy, setBusy] = useState(saved.source !== 'manual');
   const load = useCallback(async () => {
-    if (saved.source !== 'sleeper' || !saved.leagueId) return;
+    if (saved.source === 'manual' || !saved.leagueId || !data) return;
     setBusy(true);
     setErr(null);
     try {
-      setLeague(await sleeperRosters(saved.leagueId));
+      setLeague(await loadTeams(saved, sportId, data.season, data.players));
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Couldn't load your league.");
     } finally {
       setBusy(false);
     }
-  }, [saved]);
+  }, [saved, sportId, data]);
   useEffect(() => {
     load();
   }, [load]);
@@ -287,6 +349,33 @@ function Report({ saved, onChange }: { saved: SavedTeam; onChange: () => void })
         </Text>
         <Text style={styles.muted}>{report.rank ? 'League' : 'Typical team'} average: {report.average.toLocaleString()}</Text>
       </Card>
+      {league && (
+        <Pressable onPress={() => setSwitching(!switching)} accessibilityRole="button" style={[styles.row, { justifyContent: 'center', marginTop: -4, marginBottom: 12 }]}>
+          <Ionicons name="swap-horizontal" size={16} color={colors.accent} />
+          <Text style={{ color: colors.accent, fontWeight: '700', marginLeft: 4 }}>{switching ? 'Close' : 'Not your team? Switch team'}</Text>
+        </Pressable>
+      )}
+      {league && switching && (
+        <Card>
+          {league.map((t) => (
+            <Pressable
+              key={t.id}
+              onPress={() => {
+                setSwitching(false);
+                onSwitch({ ...saved, teamId: t.id, teamName: t.name });
+              }}
+              accessibilityRole="button"
+              style={[styles.row, { paddingVertical: 10, borderTopWidth: 1, borderTopColor: colors.border }]}
+            >
+              <Ionicons name={t.id === saved.teamId ? 'checkmark-circle' : saved.userId && t.ownerIds.includes(saved.userId) ? 'person-circle' : 'shield-outline'} size={20} color={colors.accent} />
+              <View style={{ flex: 1, marginLeft: 8 }}>
+                <Text style={[styles.text, { fontWeight: t.id === saved.teamId ? '800' : '600' }]}>{t.name}</Text>
+                <Text style={styles.muted} numberOfLines={1}>{t.playerIds.map((id) => byId.get(id)).filter((p): p is SPlayer => !!p).sort((a, b) => a.rank - b.rank).slice(0, 3).map((p) => p.name).join(', ')}</Text>
+              </View>
+            </Pressable>
+          ))}
+        </Card>
+      )}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
         {report.groups.map((g) => (
           <View key={g.pos} style={{ flexGrow: 1, minWidth: 70, backgroundColor: colors.card, borderRadius: 12, borderWidth: 1, borderColor: colors.border, padding: 10, alignItems: 'center' }}>
@@ -316,9 +405,9 @@ function Report({ saved, onChange }: { saved: SavedTeam; onChange: () => void })
           <SPlayerRow key={p.id} player={p} sport={sport} sub="Bench" right={p.ros.toLocaleString()} />
         ))}
       </Card>
-      {saved.source === 'sleeper' && <Button label="Refresh" kind="secondary" onPress={load} />}
+      {saved.source !== 'manual' && <Button label="Refresh" kind="secondary" onPress={load} />}
       <View style={{ height: 10 }} />
-      <Button label="Connect a different team" kind="secondary" onPress={onChange} />
+      <Button label="Connect a different league" kind="secondary" onPress={onChange} />
       <Text style={[styles.muted, { marginTop: 12 }]}>Grades compare each team's best lineup by Fantasy Scout projections.</Text>
     </ScrollView>
   );

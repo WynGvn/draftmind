@@ -5,8 +5,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect, type Href } from 'expo-router';
 import { setStatusBarStyle } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, Text, useWindowDimensions, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { AppHeader } from '@/components/AppHeader';
 import { Headshot } from '@/components/Headshot';
 import { NewsCard } from '@/components/NewsCard';
 import { colors, styles } from '@/components/ui';
@@ -41,8 +41,6 @@ interface Edge {
 }
 
 function HomeScreen() {
-  const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
   const { players, ranked, settings, nfl, model, healthyModel, weekPoints, news, newsLoading, refreshNews, refresh, loading, dataUpdatedAt } = useData();
   const [adds, setAdds] = useState<TrendingEntry[]>([]);
 
@@ -102,7 +100,7 @@ function HomeScreen() {
 
   const subtitle = [
     inSeason ? `Week ${nfl?.week}` : nfl ? `${nfl.league_season || nfl.season} season` : null,
-    settings.leagueId ? settings.name : null,
+    settings.leagueId ? settings.name : formatLabel(settings),
     dataUpdatedAt ? `Updated ${timeAgo(dataUpdatedAt)}` : null,
   ]
     .filter(Boolean)
@@ -124,44 +122,12 @@ function HomeScreen() {
         />
       }
     >
-      {/* Turf header with yard lines */}
-      <View style={{ backgroundColor: colors.brand, paddingTop: insets.top + 12, paddingHorizontal: 18, paddingBottom: 54, overflow: 'hidden' }}>
-        <YardLines width={width} />
-        <View style={[styles.row, { justifyContent: 'space-between' }]}>
-          <Pressable onPress={() => router.push('/start')} accessibilityRole="button" accessibilityLabel="Fantasy Scout, NFL. Switch sport" style={styles.row}>
-            <Ionicons name="american-football" size={24} color={colors.gold} />
-            <Text style={{ color: '#FFFFFF', fontSize: 22, fontWeight: '900', marginLeft: 8, letterSpacing: -0.5 }}>Fantasy Scout</Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center', marginLeft: 8, backgroundColor: 'rgba(255,255,255,0.15)', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 }}>
-              <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 12, marginRight: 3 }}>NFL</Text>
-              <Ionicons name="swap-horizontal" size={13} color="#FFFFFF" />
-            </View>
-          </Pressable>
-          <Pressable
-            onPress={() => router.push('/league')}
-            accessibilityRole="button"
-            accessibilityLabel={`League format ${formatLabel(settings)}. Change`}
-            style={{ flexDirection: 'row', alignItems: 'center', borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.55)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 }}
-          >
-            <Text style={{ color: '#FFFFFF', fontWeight: '700', marginRight: 4 }}>{formatLabel(settings)}</Text>
-            <Ionicons name="chevron-down" size={14} color="#FFFFFF" />
-          </Pressable>
-        </View>
-        {!!subtitle && <Text style={{ color: 'rgba(255,255,255,0.75)', marginTop: 6, fontSize: 15 }}>{subtitle}</Text>}
-        {!settings.leagueId && (
-          <Pressable onPress={() => router.push('/league')} accessibilityRole="link" style={{ marginTop: 6 }}>
-            <Text style={{ color: colors.gold, fontWeight: '700', fontSize: 15 }}>Import your Sleeper league →</Text>
-          </Pressable>
-        )}
-
-        <Pressable
-          onPress={() => router.navigate(withStamp({ pathname: '/players', params: { focus: '1' } }))}
-          accessibilityRole="search"
-          style={{ marginTop: 16, backgroundColor: '#FFFFFF', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 13, flexDirection: 'row', alignItems: 'center' }}
-        >
-          <Ionicons name="search" size={20} color={colors.muted} />
-          <Text style={{ color: colors.muted, fontSize: 16, marginLeft: 10 }}>Find a player, stats or news</Text>
-        </Pressable>
-      </View>
+      <AppHeader
+        sport="nfl"
+        bg={colors.brand}
+        subtitle={subtitle}
+        onSearch={() => router.navigate(withStamp({ pathname: '/players', params: { focus: '1' } }))}
+      />
 
       {/* This week's edge */}
       <View style={{ marginTop: -34, marginHorizontal: 16, backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.border, paddingTop: 14, shadowColor: '#0F3D2E', shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 4 }}>
@@ -247,25 +213,6 @@ function HomeScreen() {
 }
 
 /** Faint yard lines and numbers across the header, like a field seen from above. */
-function YardLines({ width }: { width: number }) {
-  const gap = 56;
-  const count = Math.ceil(width / gap) + 1;
-  return (
-    <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 }}>
-      {Array.from({ length: count }, (_, i) => (
-        <View key={i} style={{ position: 'absolute', top: 0, bottom: 0, left: 12 + i * gap, width: i % 2 ? 1 : 2, backgroundColor: colors.brandLine }} />
-      ))}
-      {Array.from({ length: Math.floor(count / 2) }, (_, i) => (
-        <Text
-          key={`n${i}`}
-          style={{ position: 'absolute', bottom: 8, left: 12 + i * 2 * gap - 9, color: 'rgba(255,255,255,0.14)', fontWeight: '900', fontSize: 14 }}
-        >
-          {[10, 20, 30, 40, 50, 40, 30, 20, 10][i] ?? ''}
-        </Text>
-      ))}
-    </View>
-  );
-}
 
 /** Home: the NFL version, or the same screen for the chosen sport. */
 export default function Tab() {
