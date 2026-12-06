@@ -1,0 +1,179 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { RefreshControl, ScrollView, Text, View } from 'react-native';
+import { NewsCard } from '@/components/NewsCard';
+import { PlayerRow } from '@/components/PlayerRow';
+import { Card, Chip, colors, H2, Screen, styles } from '@/components/ui';
+import { findNextManUp } from '@/lib/insights';
+import { getTrending, type TrendingEntry } from '@/lib/sleeper';
+import { useData } from '@/lib/store';
+
+type Tab = 'headlines' | 'adds' | 'drops' | 'injuries' | 'opportunity';
+
+/**
+ * Version 1 "news": what fantasy managers are doing (Sleeper trending adds/drops) and the
+ * current injury report. Written news articles need a licensed news feed (see README).
+ */
+export default function NewsScreen() {
+  const { players, ranked, model, healthyModel, settings, news, newsLoading, refreshNews, newsStatus } = useData();
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const [tab, setTab] = useState<Tab>('headlines');
+  // Opened from a Home shortcut: jump to that list.
+  useEffect(() => {
+    const wanted = params.tab as Tab | undefined;
+    if (wanted && ['headlines', 'adds', 'drops', 'injuries', 'opportunity'].includes(wanted)) setTab(wanted);
+  }, [params.tab]);
+  const [playersOnly, setPlayersOnly] = useState(true);
+  const [adds, setAdds] = useState<TrendingEntry[]>([]);
+  const [drops, setDrops] = useState<TrendingEntry[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async (force = false) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [a, d] = await Promise.all([getTrending('add', force), getTrending('drop', force)]);
+      setAdds(a);
+      setDrops(d);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not load trending players.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const injuries = useMemo(
+    () => ranked.filter((p) => p.injury && p.pos !== 'DEF').slice(0, 60),
+    [ranked],
+  );
+
+  // Players whose role grows because a teammate is hurt (from the DraftMind model).
+  const nextUp = useMemo(() => findNextManUp(players, model, healthyModel, settings), [players, model, healthyModel, settings]);
+
+  const trending = tab === 'adds' ? adds : drops;
+  const listTab = tab === 'adds' || tab === 'drops';
+
+  return (
+    <Screen>
+      <ScrollView
+        refreshControl={
+          <RefreshControl
+            refreshing={tab === 'headlines' ? newsLoading : loading}
+            onRefresh={() => (tab === 'headlines' ? refreshNews(true) : load(true))}
+            tintColor={colors.accent}
+          />
+        }
+      >
+        <View style={{ padding: 14, paddingBottom: 4 }}>
+          <View style={[styles.row, { flexWrap: 'wrap' }]}>
+            <Chip label="📰 Headlines" active={tab === 'headlines'} onPress={() => setTab('headlines')} />
+            <Chip label="🔥 Most added" active={tab === 'adds'} onPress={() => setTab('adds')} />
+            <Chip label="📉 Most dropped" active={tab === 'drops'} onPress={() => setTab('drops')} />
+            <Chip label="🩹 Injuries" active={tab === 'injuries'} onPress={() => setTab('injuries')} />
+            <Chip label="Next man up" active={tab === 'opportunity'} onPress={() => setTab('opportunity')} />
+          </View>
+          {listTab && (
+            <Text style={styles.muted}>
+              Last 24 hours across Sleeper leagues. Trending data provided by Sleeper.
+            </Text>
+          )}
+          {tab === 'injuries' && (
+            <Text style={styles.muted}>Current injury designations for fantasy-relevant players.</Text>
+          )}
+          {tab === 'headlines' && (
+            <View>
+              <Text style={styles.muted}>
+                Latest from {newsStatus.filter((x) => x.ok).map((x) => x.source.name).join(', ') || 'news sources'}. Tap a story to read it on the
+                publisher's site.
+              </Text>
+              <View style={[styles.row, { marginTop: 8 }]}>
+                <Chip label="Fantasy players only" active={playersOnly} onPress={() => setPlayersOnly(true)} />
+                <Chip label="All NFL" active={!playersOnly} onPress={() => setPlayersOnly(false)} />
+              </View>
+            </View>
+          )}
+          {tab === 'opportunity' && (
+            <Text style={styles.muted}>
+              Players projected to score more this week because a teammate is out. "Pts gained" compares this week's
+              projection with the same team fully healthy.
+            </Text>
+          )}
+          {error && listTab && (
+            <Card style={{ marginTop: 12 }}>
+              <H2>Couldn't load trends</H2>
+              <Text style={styles.muted}>{error} Pull down to retry.</Text>
+            </Card>
+          )}
+        </View>
+
+        {tab === 'headlines' &&
+          news
+            .filter((n) => !playersOnly || n.playerIds.length > 0)
+            .slice(0, 100)
+            .map((item) => <NewsCard key={item.id} item={item} players={players} />)}
+        {tab === 'headlines' && news.length === 0 && (
+          <Text style={[styles.muted, { padding: 20, textAlign: 'center' }]}>
+            {newsLoading ? 'Loading headlines…' : 'No headlines right now. Pull down to try again.'}
+          </Text>
+        )}
+
+        {tab === 'opportunity' &&
+          nextUp.map((o) => (
+            <View key={o.player.id}>
+              <PlayerRow
+                player={o.player}
+                secondary={{ label: 'proj', value: o.pts.toFixed(1) }}
+                primary={{ label: 'pts gained', value: `+${o.gain.toFixed(1)}` }}
+                onPress={() => router.push({ pathname: '/player/[id]', params: { id: o.player.id } })}
+              />
+              <Text style={[styles.muted, { paddingHorizontal: 14, paddingBottom: 10, marginTop: -4 }]}>
+                <Text style={{ color: colors.text, fontWeight: '600' }}>
+                  Filling in for {o.causes.map((c) => `${c.name} (${c.injury})`).join(' and ')}.{' '}
+                </Text>
+                {o.notes.join(' ')}
+              </Text>
+            </View>
+          ))}
+        {tab === 'opportunity' && nextUp.length === 0 && (
+          <Text style={[styles.muted, { padding: 20, textAlign: 'center' }]}>
+            {model.size === 0 ? 'Projections are still loading.' : 'No big injury-driven role changes this week.'}
+          </Text>
+        )}
+
+        {listTab &&
+          trending.map((t, i) => {
+            const p = players[t.player_id];
+            if (!p) return null;
+            return (
+              <PlayerRow
+                key={t.player_id}
+                player={p}
+                index={i + 1}
+                primary={{ label: tab === 'adds' ? 'adds' : 'drops', value: t.count.toLocaleString() }}
+                onPress={() => router.push({ pathname: '/player/[id]', params: { id: p.id } })}
+              />
+            );
+          })}
+
+        {tab === 'injuries' &&
+          injuries.map((p) => (
+            <View key={p.id}>
+              <PlayerRow
+                player={p}
+                primary={{ label: 'proj', value: p.proj.toFixed(0) }}
+                onPress={() => router.push({ pathname: '/player/[id]', params: { id: p.id } })}
+              />
+              {p.injuryNotes && (
+                <Text style={[styles.muted, { paddingHorizontal: 14, paddingBottom: 8, marginTop: -4 }]}>{p.injuryNotes}</Text>
+              )}
+            </View>
+          ))}
+      </ScrollView>
+    </Screen>
+  );
+}

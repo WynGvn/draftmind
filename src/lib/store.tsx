@@ -1,0 +1,259 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { getAdp, type AdpEntry } from './adp';
+import { getAllNews, type SourceStatus } from './news';
+import { buildNameIndex, byPlayer, organize, type NewsItem } from './newsParse';
+import { rankPlayers } from './draftEngine';
+import { projectAll, type GameLog, type PlayerProjection } from './projectionEngine';
+import { STATIC_WEB, staticJson } from './staticData';
+import { defaultSettings, pointsFor } from './scoring';
+import {
+  getGameLogs, getNflState, getPlayers, getProjections, getSeasonStats, type NflState, type SeasonData,
+} from './sleeper';
+import { POSITIONS, type LeagueSettings, type Player, type Position, type RankedPlayer } from './types';
+
+const SETTINGS_KEY = 'league-settings-v1';
+const SEASON_GAMES = 17;
+
+/** Rough top-of-position season points, used only when no projections are available. */
+const FALLBACK_TOP: Record<Position, number> = { QB: 360, RB: 290, WR: 290, TE: 210, K: 150, DEF: 140 };
+
+export type ProjectionSource = 'model' | 'sleeper' | 'estimate';
+
+interface DataState {
+  settings: LeagueSettings;
+  setSettings: (s: LeagueSettings) => void;
+  nfl: NflState | null;
+  players: Record<string, Player>;
+  /** Sleeper's own season projections, shown for comparison. */
+  sleeperProjections: SeasonData | null;
+  stats: SeasonData | null;
+  /** DraftMind model projections by player id. */
+  model: Map<string, PlayerProjection>;
+  /** The same projections as if every player were healthy, to measure injury effects. */
+  healthyModel: Map<string, PlayerProjection>;
+  /** Progress of downloading game logs for the model, or null when done. */
+  modelProgress: { done: number; total: number } | null;
+  projectionSource: ProjectionSource;
+  adpYear: number | null;
+  /** Players ranked for the current league settings (draft board order). */
+  ranked: RankedPlayer[];
+  byId: Map<string, RankedPlayer>;
+  seasonPoints: (id: string) => number;
+  weekPoints: (id: string) => number | null;
+  /** All articles, newest first, with the players each one mentions. */
+  news: NewsItem[];
+  newsByPlayer: Map<string, NewsItem[]>;
+  newsStatus: SourceStatus[];
+  newsLoading: boolean;
+  refreshNews: (force?: boolean) => Promise<void>;
+  loading: boolean;
+  error: string | null;
+  refresh: (force?: boolean) => Promise<void>;
+}
+
+const DataContext = createContext<DataState | null>(null);
+
+export function DataProvider({ children }: { children: ReactNode }) {
+  const [settings, setSettingsState] = useState<LeagueSettings>(defaultSettings);
+  const [nfl, setNfl] = useState<NflState | null>(null);
+  const [players, setPlayers] = useState<Record<string, Player>>({});
+  const [sleeperProjections, setSleeperProjections] = useState<SeasonData | null>(null);
+  const [stats, setStats] = useState<SeasonData | null>(null);
+  const [logs, setLogs] = useState<GameLog[]>([]);
+  const [modelProgress, setModelProgress] = useState<{ done: number; total: number } | null>(null);
+  const [adp, setAdp] = useState<{ year: number; entries: Map<string, AdpEntry> } | null>(null);
+  const [rawNews, setRawNews] = useState<NewsItem[]>([]);
+  const [newsStatus, setNewsStatus] = useState<SourceStatus[]>([]);
+  const [newsLoading, setNewsLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  /** Website only: projections computed by the hourly data workflow. */
+  const [hosted, setHosted] = useState<{ model: Map<string, PlayerProjection>; healthy: Map<string, PlayerProjection> } | null>(null);
+
+  useEffect(() => {
+    AsyncStorage.getItem(SETTINGS_KEY)
+      .then((raw) => raw && setSettingsState(JSON.parse(raw) as LeagueSettings))
+      .catch(() => {});
+  }, []);
+
+  const setSettings = useCallback((s: LeagueSettings) => {
+    setSettingsState(s);
+    AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(s)).catch(() => {});
+  }, []);
+
+  const refresh = useCallback(async (force = false) => {
+    setLoading(true);
+    setError(null);
+    let state: NflState;
+    try {
+      state = await getNflState(force);
+      setNfl(state);
+      const [p, proj, st] = await Promise.all([
+        getPlayers(force),
+        getProjections(state, force).catch(() => null),
+        getSeasonStats(state, force).catch(() => null),
+      ]);
+      setPlayers(p);
+      setSleeperProjections(proj);
+      setStats(st);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not load player data.');
+      setLoading(false);
+      return;
+    }
+    setLoading(false);
+
+    if (STATIC_WEB) {
+      try {
+        setHosted(await loadHostedModel());
+      } catch {
+        setHosted(null);
+      }
+      return;
+    }
+
+    // Game logs for the projection model load in the background; the app is usable meanwhile.
+    setModelProgress({ done: 0, total: 1 });
+    try {
+      // Finished weeks are cached for good; recent weeks refresh on their own every 12 hours.
+      const loaded = await getGameLogs(state, (done, total) => setModelProgress({ done, total }));
+      setLogs(loaded.logs);
+    } finally {
+      setModelProgress(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    refresh();
+  }, [refresh]);
+
+  // Real-draft ADP for the current format; reloads when the format changes.
+  const adpFormatKey = `${settings.scoringPreset}-${settings.teams}-${settings.slots.SUPER_FLEX ?? 0}`;
+  useEffect(() => {
+    if (!nfl || Object.keys(players).length === 0) return;
+    let cancelled = false;
+    const seasons = [...new Set([nfl.league_season, nfl.season, nfl.previous_season].filter(Boolean))];
+    getAdp(settings, seasons, players)
+      .then((result) => !cancelled && setAdp(result))
+      .catch(() => !cancelled && setAdp(null));
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [adpFormatKey, nfl, players]);
+
+  const refreshNews = useCallback(async (force = false) => {
+    setNewsLoading(true);
+    try {
+      const { items, status } = await getAllNews(force);
+      setRawNews(items);
+      setNewsStatus(status);
+    } finally {
+      setNewsLoading(false);
+    }
+  }, []);
+
+  // News: load once players are known, then every 15 minutes while the app is open.
+  const havePlayers = Object.keys(players).length > 0;
+  useEffect(() => {
+    if (!havePlayers) return;
+    refreshNews();
+    const timer = setInterval(() => refreshNews(), 15 * 60 * 1000);
+    return () => clearInterval(timer);
+  }, [havePlayers, refreshNews]);
+
+  const { news, newsByPlayer } = useMemo(() => {
+    const organized = organize(rawNews, buildNameIndex(players));
+    return { news: organized, newsByPlayer: byPlayer(organized) };
+  }, [rawNews, players]);
+
+  const computedModel = useMemo(
+    () => (logs.length && Object.keys(players).length ? projectAll(players, logs, { seasonGames: SEASON_GAMES }) : new Map<string, PlayerProjection>()),
+    [players, logs],
+  );
+  const model = hosted?.model ?? computedModel;
+
+  const computedHealthy = useMemo(() => {
+    if (STATIC_WEB || !logs.length || Object.keys(players).length === 0) return new Map<string, PlayerProjection>();
+    const healthy: Record<string, Player> = {};
+    for (const [id, p] of Object.entries(players)) healthy[id] = p.injury ? { ...p, injury: null } : p;
+    return projectAll(healthy, logs, { seasonGames: SEASON_GAMES });
+  }, [players, logs]);
+  const healthyModel = hosted?.healthy ?? computedHealthy;
+
+  const projectionSource: ProjectionSource =
+    model.size >= 100 ? 'model' : sleeperProjections && Object.keys(sleeperProjections.lines).length > 0 ? 'sleeper' : 'estimate';
+
+  const { ranked, byId } = useMemo(() => {
+    const pool = Object.values(players);
+    let projOf: (id: string) => number;
+    let draftable: Player[];
+
+    if (projectionSource === 'model') {
+      projOf = (id) => pointsFor(model.get(id)?.season, settings);
+      draftable = pool.filter((p) => projOf(p.id) > 0);
+    } else if (projectionSource === 'sleeper' && sleeperProjections) {
+      projOf = (id) => pointsFor(sleeperProjections.lines[id], settings);
+      draftable = pool.filter((p) => projOf(p.id) > 0);
+    } else {
+      // No projections: estimate from Sleeper's rank order within each position.
+      const est = new Map<string, number>();
+      for (const pos of POSITIONS) {
+        pool
+          .filter((p) => p.pos === pos && p.rank < 9_999_999)
+          .sort((a, b) => a.rank - b.rank)
+          .slice(0, 80)
+          .forEach((p, i) => est.set(p.id, Math.round(FALLBACK_TOP[pos] * Math.pow(0.965, i))));
+      }
+      projOf = (id) => est.get(id) ?? 0;
+      draftable = pool.filter((p) => est.has(p.id));
+    }
+
+    const list = rankPlayers(draftable, projOf, settings, (id) => adp?.entries.get(id));
+    return { ranked: list, byId: new Map(list.map((p) => [p.id, p])) };
+  }, [players, model, sleeperProjections, settings, projectionSource, adp]);
+
+  const seasonPoints = useCallback((id: string) => pointsFor(stats?.lines[id], settings), [stats, settings]);
+  const weekPoints = useCallback(
+    (id: string) => {
+      const m = model.get(id);
+      return m ? pointsFor(m.week, settings) : null;
+    },
+    [model, settings],
+  );
+
+  const value: DataState = {
+    settings, setSettings, nfl, players, sleeperProjections, stats, model, healthyModel, modelProgress, projectionSource,
+    adpYear: adp?.year ?? null, ranked, byId, seasonPoints, weekPoints,
+    news, newsByPlayer, newsStatus, newsLoading, refreshNews, loading, error, refresh,
+  };
+  return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
+}
+
+export function useData(): DataState {
+  const ctx = useContext(DataContext);
+  if (!ctx) throw new Error('useData must be used inside DataProvider');
+  return ctx;
+}
+
+export function sourceLabel(source: ProjectionSource): string {
+  return source === 'model' ? 'DraftMind projections' : source === 'sleeper' ? 'Sleeper projections' : 'estimated values';
+}
+
+/** Hosted model file: per player, the projection plus this week's line with everyone healthy. */
+interface HostedModel {
+  players: Record<string, PlayerProjection & { healthyWeek: PlayerProjection['week'] }>;
+}
+
+async function loadHostedModel() {
+  const data = await staticJson<HostedModel>('model.json');
+  const model = new Map<string, PlayerProjection>();
+  const healthy = new Map<string, PlayerProjection>();
+  for (const [id, p] of Object.entries(data.players)) {
+    const { healthyWeek, ...proj } = p;
+    model.set(id, proj);
+    healthy.set(id, { ...proj, week: healthyWeek });
+  }
+  return { model, healthy };
+}

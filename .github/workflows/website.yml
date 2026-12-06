@@ -1,0 +1,74 @@
+# Builds and publishes the DraftMind website on GitHub Pages:
+# on every code change, every hour (fresh players, stats, news and projections),
+# and on demand from the Actions tab.
+name: Website
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: website
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # Finished weeks of game logs never change, so keep them between runs.
+      - name: Restore game log cache
+        uses: actions/cache@v4
+        with:
+          path: .data-cache
+          key: game-logs-${{ github.run_id }}
+          restore-keys: game-logs-
+
+      - name: Build data (players, stats, news, ADP, projections)
+        run: node --experimental-strip-types scripts/build-data.mts public/data .data-cache
+
+      - name: Point the app at this site's address
+        run: |
+          node -e "
+            const fs = require('fs');
+            const app = JSON.parse(fs.readFileSync('app.json', 'utf8'));
+            app.expo.experiments = { ...(app.expo.experiments || {}), baseUrl: '/${{ github.event.repository.name }}' };
+            fs.writeFileSync('app.json', JSON.stringify(app, null, 2));
+          "
+
+      - name: Export website
+        run: npx expo export --platform web --output-dir dist
+
+      - name: Make it installable on phones
+        run: node scripts/pwa.mjs dist /${{ github.event.repository.name }}
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,69 @@
+import { memo } from 'react';
+import { Pressable, Text, View } from 'react-native';
+import type { Player } from '@/lib/types';
+import { colors, InjuryTag, PosBadge, styles } from './ui';
+
+interface Props {
+  player: Player;
+  /** Left-side number, such as a rank or pick. */
+  index?: number | string;
+  primary?: { label: string; value: string };
+  secondary?: { label: string; value: string };
+  onPress?: () => void;
+  right?: React.ReactNode;
+  /** Recent articles mentioning the player. */
+  newsCount?: number;
+}
+
+export const PlayerRow = memo(function PlayerRow({ player, index, primary, secondary, onPress, right, newsCount }: Props) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole={onPress ? 'button' : undefined}
+      style={({ pressed }) => [
+        {
+          flexDirection: 'row',
+          alignItems: 'center',
+          paddingVertical: 11,
+          paddingHorizontal: 14,
+          borderBottomWidth: 1,
+          borderBottomColor: colors.border,
+          backgroundColor: pressed ? colors.cardAlt : colors.bg,
+        },
+      ]}
+    >
+      {index !== undefined && (
+        <Text style={{ color: colors.muted, width: 32, fontVariant: ['tabular-nums'], fontSize: 13 }}>{index}</Text>
+      )}
+      <PosBadge pos={player.pos} />
+      <View style={{ flex: 1, marginLeft: 10 }}>
+        <View style={styles.row}>
+          <Text style={[styles.text, { fontWeight: '600', flexShrink: 1 }]} numberOfLines={1}>
+            {player.name}
+          </Text>
+          <InjuryTag status={player.injury} />
+          {!!newsCount && (
+            <Text style={{ color: colors.info, fontSize: 11, fontWeight: '700', marginLeft: 6 }} accessibilityLabel={`${newsCount} recent articles`}>
+              📰 {newsCount}
+            </Text>
+          )}
+        </View>
+        <Text style={styles.muted}>
+          {player.pos === 'DEF' ? 'Team defense' : `${player.team ?? 'FA'}${player.age ? ` · ${player.age} yrs` : ''}`}
+        </Text>
+      </View>
+      {secondary && <Stat {...secondary} dim />}
+      {primary && <Stat {...primary} />}
+      {right}
+    </Pressable>
+  );
+});
+
+function Stat({ label, value, dim }: { label: string; value: string; dim?: boolean }) {
+  return (
+    <View style={{ alignItems: 'flex-end', minWidth: 58 }}>
+      <Text style={{ color: dim ? colors.muted : colors.text, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{value}</Text>
+      <Text style={{ color: colors.muted, fontSize: 10 }}>{label}</Text>
+    </View>
+  );
+}

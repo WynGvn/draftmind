@@ -39,3 +39,11 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# AI server address and secrets
+.env
+
+# Website data built by scripts/build-data.mts
+public/data/
+.data-cache/
+dist/
