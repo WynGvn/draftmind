@@ -1,0 +1,47 @@
+name: Probe sources
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Probe
+        run: |
+          mkdir out
+          probe() { code=$(curl -sL -A 'FantasyScout data builder (github.com)' -o "out/$1" -w '%{http_code}' --max-time 40 "$2"); echo "$1 $code $(wc -c < out/$1)"; }
+          probe espn_nba_stats.json 'https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/statistics/byathlete?limit=50&category=offensive'
+          probe espn_nba_news.json 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/news?limit=50'
+          probe espn_nba_inj.json 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/injuries'
+          probe espn_nba_score.json 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=20261207-20261213&limit=200'
+          probe espn_nba_teams.json 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams'
+          probe espn_nba_roster.json 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/13/roster'
+          probe espn_wnba_stats.json 'https://site.web.api.espn.com/apis/common/v3/sports/basketball/wnba/statistics/byathlete?limit=50'
+          probe espn_nhl_stats.json 'https://site.web.api.espn.com/apis/common/v3/sports/hockey/nhl/statistics/byathlete?limit=50'
+          probe espn_mlb_stats.json 'https://site.web.api.espn.com/apis/common/v3/sports/baseball/mlb/statistics/byathlete?limit=50&season=2026'
+          probe espn_epl_stats.json 'https://site.web.api.espn.com/apis/common/v3/sports/soccer/eng.1/statistics/byathlete?limit=50'
+          probe espn_mls_news.json 'https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/news'
+          probe espn_esp_roster.json 'https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/teams/83/roster'
+          probe sleeper_nba_players.json 'https://api.sleeper.app/v1/players/nba'
+          probe sleeper_nba_trend.json 'https://api.sleeper.app/v1/players/nba/trending/add?lookback_hours=48&limit=50'
+          probe sleeper_nba_stats.json 'https://api.sleeper.com/stats/nba/2026?season_type=regular'
+          probe sleeper_nba_stats25.json 'https://api.sleeper.com/stats/nba/2025?season_type=regular'
+          probe sleeper_nba_proj.json 'https://api.sleeper.com/projections/nba/2026?season_type=regular'
+          probe sleeper_nba_state.json 'https://api.sleeper.app/v1/state/nba'
+          probe nhl_skaters.json 'https://api.nhle.com/stats/rest/en/skater/summary?limit=-1&cayenneExp=seasonId=20262027%20and%20gameTypeId=2'
+          probe nhl_goalies.json 'https://api.nhle.com/stats/rest/en/goalie/summary?limit=-1&cayenneExp=seasonId=20262027%20and%20gameTypeId=2'
+          probe nhl_sched.json 'https://api-web.nhle.com/v1/schedule/now'
+          probe nhl_roster.json 'https://api-web.nhle.com/v1/roster/TOR/current'
+          probe mlb_stats.json 'https://statsapi.mlb.com/api/v1/stats?stats=season&group=hitting&season=2026&sportId=1&limit=2000&playerPool=ALL'
+          probe mlb_people.json 'https://statsapi.mlb.com/api/v1/sports/1/players?season=2026'
+          probe fpl.json 'https://fantasy.premierleague.com/api/bootstrap-static/'
+          probe fpl_fix.json 'https://fantasy.premierleague.com/api/fixtures/?future=1'
+          probe understat_liga.json 'https://understat.com/getLeagueData/La_liga/2026'
+          probe understat_liga25.json 'https://understat.com/getLeagueData/La_liga/2025'
+          probe understat_page.html 'https://understat.com/league/La_liga/2025'
+          probe rotowire_nba.xml 'https://www.rotowire.com/rss/news.php?sport=NBA'
+          probe cbs_nba.xml 'https://www.cbssports.com/rss/headlines/nba/'
+          probe espn_rss_nba.xml 'https://www.espn.com/espn/rss/nba/news'
+          probe yahoo_nba.xml 'https://sports.yahoo.com/nba/rss/'
+          probe nbc_nba.xml 'https://www.nbcsportsedge.com/edge/rss/nba'
+          for f in out/*; do echo "== $f"; head -c 600 "$f"; echo; done
+      - uses: actions/upload-artifact@v4
+        with: { name: probe, path: out }
