@@ -13,7 +13,7 @@ const SEASON_GAMES = 17;
  * position. Pass a league's own settings to value players in that league's format.
  */
 export function useTradeValues(override?: LeagueSettings): { values: Map<string, TradeValue>; gamesLeft: number } {
-  const { ranked, model, healthyModel, settings: appSettings, nfl } = useData();
+  const { ranked, model, healthyModel, stats, settings: appSettings, nfl } = useData();
   const settings = override ?? appSettings;
   const inSeason = nfl?.season_type === 'regular' || nfl?.season_type === 'post';
   const gamesLeft = nfl?.season_type === 'post' ? 1 : inSeason ? Math.max(1, 18 - (nfl?.week ?? 1)) : SEASON_GAMES;
@@ -25,13 +25,21 @@ export function useTradeValues(override?: LeagueSettings): { values: Map<string,
       if (m) {
         // An injured player has no "this role" line while he's out; value him on his
         // healthy per-game line, for the games he's expected to play once back.
-        const per = Object.keys(m.perGame).length ? m.perGame : (healthyModel.get(p.id)?.week ?? {});
-        return pointsFor(per, settings) * expectedGames(p, gamesLeft);
+        const out = !Object.keys(m.perGame).length;
+        let perPts = pointsFor(out ? (healthyModel.get(p.id)?.week ?? {}) : m.perGame, settings);
+        if (out) {
+          // While he's out his depth chart spot drops, so the model can undersell him:
+          // don't value him below most of what he scored per game this season.
+          const line = stats?.lines[p.id];
+          const gp = typeof line?.gp === 'number' ? line.gp : 0;
+          if (gp >= 3) perPts = Math.max(perPts, (pointsFor(line, settings) / gp) * 0.9);
+        }
+        return perPts * expectedGames(p, gamesLeft);
       }
       return ((projById.get(p.id) ?? 0) * gamesLeft) / SEASON_GAMES;
     };
     return computeTradeValues(ranked, ros, settings);
-  }, [ranked, model, healthyModel, settings, gamesLeft]);
+  }, [ranked, model, healthyModel, stats, settings, gamesLeft]);
 
   return { values, gamesLeft };
 }
