@@ -24,16 +24,16 @@ await writeFile(join(dist, 'manifest.webmanifest'), JSON.stringify(manifest, nul
 await copyFile('assets/icon.png', join(dist, 'icon-512.png'));
 await copyFile('assets/icon.png', join(dist, 'apple-touch-icon.png'));
 
+// The page stays below the iPhone status bar and above the home indicator (no
+// viewport-fit=cover, status bar style "default"), so headers and back buttons are
+// never hidden under the clock or the notch.
 let html = await readFile(join(dist, 'index.html'), 'utf8');
-html = html.replace(/<meta name="viewport" content="([^"]*)"/, (m, c) =>
-  c.includes('viewport-fit') ? m : `<meta name="viewport" content="${c}, viewport-fit=cover"`,
-);
 const tags = [
   `<link rel="manifest" href="${base}/manifest.webmanifest">`,
   `<link rel="apple-touch-icon" href="${base}/apple-touch-icon.png">`,
   '<meta name="apple-mobile-web-app-capable" content="yes">',
   '<meta name="mobile-web-app-capable" content="yes">',
-  '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">',
+  '<meta name="apple-mobile-web-app-status-bar-style" content="default">',
   '<meta name="apple-mobile-web-app-title" content="DraftMind">',
   '<meta name="theme-color" content="#0F3D2E">',
 ].join('\n    ');
