@@ -1,0 +1,23 @@
+name: Probe
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          cat > t.mjs <<'JS'
+          const L='1311999035766222848', D='1311999035774636032';
+          const P=await (await fetch('https://api.sleeper.app/v1/players/nfl')).json();
+          const nm=id=>P[id]?.full_name??id;
+          const sutton=Object.values(P).find(p=>p.full_name==='Courtland Sutton'); console.log('Sutton id', sutton?.player_id);
+          for (let w=0; w<=18; w++){ const tx=await (await fetch(`https://api.sleeper.app/v1/league/${L}/transactions/${w}`)).json();
+            for (const t of tx){ if(t.type!=='trade'||!t.roster_ids.includes(11)) continue;
+              console.log(`wk${w} ${new Date(t.created).toISOString()} rosters ${t.roster_ids} status ${t.status}`);
+              for (const [pid,r] of Object.entries(t.adds||{})) console.log(`   ${nm(pid)} -> roster ${r}`);
+              for (const dp of t.draft_picks||[]) console.log('   pick', JSON.stringify(dp)); } }
+          const picks=await (await fetch(`https://api.sleeper.app/v1/draft/${D}/picks`)).json();
+          for (const p of picks.filter(p=>p.draft_slot===11||p.roster_id==11)) console.log(`pick ${p.pick_no} r${p.round} slot${p.draft_slot} roster${p.roster_id} by ${p.picked_by} ${nm(p.player_id)} meta=${JSON.stringify(p.metadata).slice(0,0)} keeper=${p.is_keeper}`);
+          const d=await (await fetch(`https://api.sleeper.app/v1/draft/${D}`)).json(); console.log('draft_order', JSON.stringify(d.draft_order), 'slot_to_roster', JSON.stringify(d.slot_to_roster_id));
+          const rosters=await (await fetch(`https://api.sleeper.app/v1/league/${L}/rosters`)).json(); const r11=rosters.find(r=>r.roster_id===11); console.log('roster11 now', r11.players.map(nm).join(', '));
+          JS
+          node t.mjs
