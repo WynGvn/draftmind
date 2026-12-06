@@ -1,4 +1,4 @@
-import { loadSleeperLeague } from './src/lib/leagueSync.ts';
+import { loadSleeperLeague } from '../src/lib/leagueSync.ts';
 const l = await loadSleeperLeague('1311999035766222848');
 const raw = await (await fetch('https://api.sleeper.app/v1/players/nfl')).json() as Record<string, { full_name?: string; first_name?: string; last_name?: string }>;
 const nm = (id: string) => raw[id]?.full_name ?? `${raw[id]?.first_name ?? ''} ${raw[id]?.last_name ?? id}`;
