@@ -94,10 +94,13 @@ export function projectPlayers(raw: RawSPlayer[], o: ProjectOptions): SPlayer[] 
     // Regress toward a bit below the regular average: unknown players are usually not stars.
     let per = (fppg * gp + baseline * 0.7 * k) / (gp + k);
     if (r.recent != null && gp >= 3) per = per * 0.7 + r.recent * 0.3;
-    const teamGp = (r.team && o.teamGames[r.team]) || gp;
-    // How often he plays when his team plays (rotation players, platoons, benchings).
+    // In the offseason the last season is complete: every team played all its games.
+    const teamGp = o.offseason ? o.seasonGames : (r.team && o.teamGames[r.team]) || gp;
+    // How often he plays when his team plays (rotation players, platoons, benchings,
+    // starting pitchers every fifth day).
     const playRate = teamGp ? Math.min(1, (gp + 1) / (teamGp + 1)) : 1;
-    const steadyRate = o.offseason ? Math.max(playRate, 0.6) : playRate;
+    // Last season's missed games were partly injuries that won't repeat.
+    const steadyRate = o.offseason ? Math.min(1, playRate * 1.12) : playRate;
     const status = r.status ?? null;
     const availability = r.chance ?? availabilityFor(status);
     const opp = (r.team && o.week[r.team]) || [];

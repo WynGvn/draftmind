@@ -171,14 +171,17 @@ async function nba(): Promise<Built> {
     if (p) outside.set(r.player_id, (outside.get(r.player_id) ?? 0) + fantasyPoints(nbaLine(r.stats), p.position ?? 'SF', sport));
   }
 
+  if (wk[0]) console.log(`  nba weekly row sample: ${JSON.stringify(wk.find((r) => r.stats && Object.keys(r.stats).length > 3) ?? wk[0]).slice(0, 300)}`);
   // Last two weeks of form.
   const recentPts = new Map<string, { pts: number; gp: number }>();
   for (const r of [...wk, ...wkPrev]) {
     const p = players[r.player_id];
-    if (!p || !r.stats?.gp) continue;
+    if (!p || !r.stats) continue;
+    const played = r.stats.gp ?? ((r.stats.min ?? r.stats.sp ?? r.stats.pts ?? 0) > 0 ? 1 : 0);
+    if (!played) continue;
     const cur = recentPts.get(r.player_id) ?? { pts: 0, gp: 0 };
     cur.pts += fantasyPoints(nbaLine(r.stats), p.position ?? 'SF', sport);
-    cur.gp += r.stats.gp;
+    cur.gp += played;
     recentPts.set(r.player_id, cur);
   }
 
@@ -367,16 +370,27 @@ async function nhl(): Promise<Built> {
   const startYear = month >= 8 ? year : year - 1;
   const seasonId = `${startYear}${startYear + 1}`;
   const base = 'https://api.nhle.com/stats/rest/en';
-  const q = (extra = '') => `limit=-1&cayenneExp=seasonId=${seasonId}%20and%20gameTypeId=2${extra}`;
+  const sort = encodeURIComponent('[{"property":"playerId","direction":"ASC"}]');
+  const q = (extra = '') => `limit=100&sort=${sort}&cayenneExp=seasonId=${seasonId}%20and%20gameTypeId=2${extra}`;
+  /** The stats API returns 100 rows at a time. */
+  const all = async <T,>(path: string, extra = ''): Promise<{ data: T[] }> => {
+    const rows: T[] = [];
+    for (let start = 0; start < 2000; start += 100) {
+      const page = await json<{ data: T[]; total?: number }>(`${base}/${path}?start=${start}&${q(extra)}`);
+      rows.push(...page.data);
+      if (page.data.length < 100 || (page.total != null && rows.length >= page.total)) break;
+    }
+    return { data: rows };
+  };
   const since = encodeURIComponent(`"${inDays(-14)}"`);
   const recentQ = `%20and%20gameDate%3E%3D${since}`;
   const [skaters, realtime, goalies, recentSk, recentRt, recentG, sched, injuries] = await Promise.all([
-    json<{ data: NhlSkater[] }>(`${base}/skater/summary?${q()}`),
-    soft('nhl realtime', { data: [] as NhlRealtime[] }, () => json<{ data: NhlRealtime[] }>(`${base}/skater/realtime?${q()}`)),
-    json<{ data: NhlGoalie[] }>(`${base}/goalie/summary?${q()}`),
-    soft('nhl recent', { data: [] as NhlSkater[] }, () => json<{ data: NhlSkater[] }>(`${base}/skater/summary?${q(recentQ)}`)),
-    soft('nhl recent realtime', { data: [] as NhlRealtime[] }, () => json<{ data: NhlRealtime[] }>(`${base}/skater/realtime?${q(recentQ)}`)),
-    soft('nhl recent goalies', { data: [] as NhlGoalie[] }, () => json<{ data: NhlGoalie[] }>(`${base}/goalie/summary?${q(recentQ)}`)),
+    all<NhlSkater>('skater/summary'),
+    soft('nhl realtime', { data: [] as NhlRealtime[] }, () => all<NhlRealtime>('skater/realtime')),
+    all<NhlGoalie>('goalie/summary'),
+    soft('nhl recent', { data: [] as NhlSkater[] }, () => all<NhlSkater>('skater/summary', recentQ)),
+    soft('nhl recent realtime', { data: [] as NhlRealtime[] }, () => all<NhlRealtime>('skater/realtime', recentQ)),
+    soft('nhl recent goalies', { data: [] as NhlGoalie[] }, () => all<NhlGoalie>('goalie/summary', recentQ)),
     soft('nhl schedule', { gameWeek: [] as { date: string; games: { awayTeam: { abbrev: string }; homeTeam: { abbrev: string }; gameType: number }[] }[] }, () =>
       json(`https://api-web.nhle.com/v1/schedule/${today}`),
     ),
@@ -705,15 +719,23 @@ async function espnSoccer(id: SportId): Promise<Built> {
   const teamsRes = await json<{ sports: { leagues: { teams: { team: { id: string; abbreviation: string } }[] }[] }[] }>(`${site}/teams`);
   const teams = teamsRes.sports[0]?.leagues[0]?.teams.map((t) => t.team) ?? [];
   // Rosters and results change at most daily; keep them for three hours.
-  const perTeam = await cached(`${id}-teams`, 3 * 3600_000, () =>
+  const perTeam = await cached(`${id}-teams-v2`, 3 * 3600_000, () =>
     pool(teams, 6, async (t) => {
-      const [roster, schedule] = await Promise.all([
+      const [roster, ...schedule] = await Promise.all([
         soft(`${id} roster ${t.abbreviation}`, { athletes: [] as EspnRosterAthlete[], season: { year: 0 } }, () =>
           json<{ athletes: EspnRosterAthlete[]; season: { year: number } }>(`${site}/teams/${t.id}/roster`),
         ),
-        soft(`${id} schedule ${t.abbreviation}`, { events: [] as EspnScheduleEvent[] }, () => json<{ events: EspnScheduleEvent[] }>(`${site}/teams/${t.id}/schedule`)),
+        soft(`${id} results ${t.abbreviation}`, { events: [] as EspnScheduleEvent[] }, () => json<{ events: EspnScheduleEvent[] }>(`${site}/teams/${t.id}/schedule`)),
+        soft(`${id} fixtures ${t.abbreviation}`, { events: [] as EspnScheduleEvent[] }, () => json<{ events: EspnScheduleEvent[] }>(`${site}/teams/${t.id}/schedule?fixture=true`)),
       ]);
-      return { team: t, roster: roster.athletes ?? [], seasonYear: roster.season?.year ?? 0, events: schedule.events ?? [] };
+      const seen = new Set<string>();
+      const events = [...(schedule[0].events ?? []), ...(schedule[1].events ?? [])].filter((e) => {
+        const key = `${e.date}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+      return { team: t, roster: roster.athletes ?? [], seasonYear: roster.season?.year ?? 0, events };
     }),
   );
   const seasonYear = perTeam.find((t) => t.seasonYear)?.seasonYear ?? (id === 'mls' ? year : month >= 7 ? year : year - 1);
