@@ -4,34 +4,7 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - name: Shapes
+      - name: Fantrax sports
         run: |
-          set +e
-          s() { echo "== $1"; curl -sL --max-time 30 "$2" > /tmp/o.json; python3 - "$3" <<'PY'
-          import json,sys
-          try: d=json.load(open('/tmp/o.json'))
-          except Exception as e: print('NOT JSON', open('/tmp/o.json',errors='ignore').read(300)); sys.exit()
-          def shape(x,depth=0):
-              if depth>5: return '…'
-              if isinstance(x,dict): return {k:shape(v,depth+1) for k,v in list(x.items())[:14]}
-              if isinstance(x,list): return [shape(x[0],depth+1), f'len={len(x)}'] if x else []
-              if isinstance(x,str): return x[:50]
-              return x
-          print(json.dumps(shape(d))[:int(sys.argv[1] or 2500)])
-          PY
-          }
-          s fx_info 'https://www.fantrax.com/fxea/general/getLeagueInfo?leagueId=96igs4677sgjk7ol' 3000
-          s fx_rosters 'https://www.fantrax.com/fxea/general/getTeamRosters?leagueId=96igs4677sgjk7ol' 2000
-          s fx_draft 'https://www.fantrax.com/fxea/general/getDraftResults?leagueId=96igs4677sgjk7ol' 1500
-          s fx_ids 'https://www.fantrax.com/fxea/general/getPlayerIds?sport=NHL' 800
-          s fx_ids_nfl 'https://www.fantrax.com/fxea/general/getPlayerIds?sport=NFL' 800
-          s fx_ids_epl 'https://www.fantrax.com/fxea/general/getPlayerIds?sport=EPL' 800
-          s espn26 'https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/2026/segments/0/leagues/42654852?view=mTeam&view=mRoster&view=mSettings&view=mDraftDetail' 2500
-          s espn_fba 'https://lm-api-reads.fantasy.espn.com/apis/v3/games/fba/seasons/2027/segments/0/leagues/42654852?view=mTeam' 600
-          s mfl_league 'https://api.myfantasyleague.com/2026/export?TYPE=league&L=22627&JSON=1' 1500
-          s mfl_rosters 'https://api.myfantasyleague.com/2026/export?TYPE=rosters&L=22627&JSON=1' 800
-          s mfl_draft 'https://api.myfantasyleague.com/2026/export?TYPE=draftResults&L=22627&JSON=1' 800
-          s mfl_players 'https://api.myfantasyleague.com/2026/export?TYPE=players&L=22627&JSON=1&PLAYERS=13604,15237' 800
-          echo MFL_JSONP; curl -sL 'https://api.myfantasyleague.com/2026/export?TYPE=league&L=22627&JSON=1&CALLBACK=cb' | head -c 120; echo
-          echo MFL_CORS; curl -sL -D - -o /dev/null -H 'Origin: https://wyngvn.github.io' 'https://api.myfantasyleague.com/2026/export?TYPE=league&L=22627&JSON=1' | grep -i -E "^HTTP|^location|access-control"
-          echo FLEA_CORS_OPTIONS; curl -s -X OPTIONS -D - -o /dev/null -H 'Origin: https://wyngvn.github.io' -H 'Access-Control-Request-Method: GET' 'https://www.fleaflicker.com/api/FetchLeagueRosters?sport=NFL&league_id=311194' | grep -i -E "^HTTP|access-control"
+          for s in NFL NBA WNBA NHL MLB EPL MLS LALIGA LIGA SERIEA BUNDESLIGA LIGUE1 SOCCER FUTBOL UCL ESP ITA GER FRA; do printf "%s " $s; curl -s --max-time 30 "https://www.fantrax.com/fxea/general/getPlayerIds?sport=$s" | head -c 160; echo; done
+          echo; curl -s "https://www.fantrax.com/fxea/general/getAdp?sport=NFL" | head -c 300; echo
