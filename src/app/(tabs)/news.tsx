@@ -99,8 +99,8 @@ export default function NewsScreen() {
           )}
           {tab === 'opportunity' && (
             <Text style={styles.muted}>
-              Players projected to score more this week because a teammate is out. "Pts gained" compares this week's
-              projection with the same team fully healthy.
+              Backups and handcuffs stepping in for injured starters at their position: pickup options. "Usually" is
+              their projection with the starter healthy.
             </Text>
           )}
           {error && listTab && (
@@ -127,11 +127,12 @@ export default function NewsScreen() {
             <View key={o.player.id}>
               <PlayerRow
                 player={o.player}
-                secondary={{ label: 'proj', value: o.pts.toFixed(1) }}
-                primary={{ label: 'pts gained', value: `+${o.gain.toFixed(1)}` }}
+                secondary={{ label: 'usually', value: o.usual.toFixed(1) }}
+                primary={{ label: 'this week', value: o.pts.toFixed(1) }}
                 onPress={() => router.push({ pathname: '/player/[id]', params: { id: o.player.id } })}
               />
               <Text style={[styles.muted, { paddingHorizontal: 14, paddingBottom: 10, marginTop: -4 }]}>
+                <Text style={{ color: colors.accent, fontWeight: '800' }}>{o.role}. </Text>
                 <Text style={{ color: colors.text, fontWeight: '600' }}>
                   Filling in for {o.causes.map((c) => `${c.name} (${c.injury})`).join(' and ')}.{' '}
                 </Text>
@@ -141,7 +142,7 @@ export default function NewsScreen() {
           ))}
         {tab === 'opportunity' && nextUp.length === 0 && (
           <Text style={[styles.muted, { padding: 20, textAlign: 'center' }]}>
-            {model.size === 0 ? 'Projections are still loading.' : 'No big injury-driven role changes this week.'}
+            {model.size === 0 ? 'Projections are still loading.' : 'No backups are stepping into a big role this week.'}
           </Text>
         )}
 

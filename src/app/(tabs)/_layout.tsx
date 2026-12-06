@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Tabs } from 'expo-router';
-import type { ColorValue } from 'react-native';
+import { Platform, type ColorValue } from 'react-native';
 import { colors } from '@/components/ui';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -10,6 +10,18 @@ const icon = (name: IconName) =>
     return <Ionicons name={name} size={size} color={color as string} />;
   };
 
+/**
+ * Opened from the iPhone home screen, the website runs full screen and the tab bar
+ * would sit on the swipe-up bar. Give it extra room at the bottom there.
+ */
+function homeScreenWebApp(): boolean {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return false;
+  const nav = window.navigator as Navigator & { standalone?: boolean };
+  return nav.standalone === true || window.matchMedia?.('(display-mode: standalone)').matches === true;
+}
+
+const BOTTOM_GAP = homeScreenWebApp() ? 26 : 0;
+
 export default function TabLayout() {
   return (
     <Tabs
@@ -17,7 +29,11 @@ export default function TabLayout() {
         headerStyle: { backgroundColor: colors.bg },
         headerTintColor: colors.text,
         headerShadowVisible: false,
-        tabBarStyle: { backgroundColor: colors.card, borderTopColor: colors.border },
+        tabBarStyle: {
+          backgroundColor: colors.card,
+          borderTopColor: colors.border,
+          ...(BOTTOM_GAP ? { height: 58 + BOTTOM_GAP, paddingBottom: BOTTOM_GAP, paddingTop: 6 } : {}),
+        },
         tabBarLabelStyle: { fontWeight: '600' },
         tabBarActiveTintColor: colors.accent,
         tabBarInactiveTintColor: colors.muted,

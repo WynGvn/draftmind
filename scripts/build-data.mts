@@ -21,6 +21,9 @@ import {
   statsSeason, type NflState, type RawPlayer, type RawStatRow, type RawWeekRow, type WeekLogRow,
 } from '../src/lib/sleeperData.ts';
 import type { Player, StatLine } from '../src/lib/types.ts';
+import {
+  aggregateCoverage, buildMatchups, defenseVsPosition, opponentMap, parseCsv, parseGames, type Defender,
+} from '../src/lib/matchups.ts';
 
 const OUT = process.argv[2] ?? 'public/data';
 const CACHE = process.argv[3] ?? '.data-cache';
@@ -38,6 +41,12 @@ async function text(url: string, timeoutMs = 15_000): Promise<string> {
     headers: { ...UA, accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml' },
     signal: AbortSignal.timeout(timeoutMs),
   });
+  if (!res.ok) throw new Error(`${res.status} ${url}`);
+  return res.text();
+}
+
+async function download(url: string): Promise<string> {
+  const res = await fetch(url, { headers: UA, signal: AbortSignal.timeout(60_000) });
   if (!res.ok) throw new Error(`${res.status} ${url}`);
   return res.text();
 }
@@ -96,12 +105,21 @@ async function gameLogs(state: NflState): Promise<GameLog[]> {
 }
 
 async function news(players: Record<string, Player>) {
-  const status: { id: string; ok: boolean; count: number }[] = [];
+  const status: { id: string; ok: boolean; count: number; error?: string }[] = [];
   const all: NewsItem[] = [];
   await Promise.all(
     NEWS_SOURCES.map(async (s) => {
-      const items = await soft(`news ${s.name}`, [] as NewsItem[], async () => parseFeed(await text(s.url), s.id, s.name));
-      status.push({ id: s.id, ok: items.length > 0, count: items.length });
+      // Record why a source failed (HTTP status, timeout), so a missing source can be diagnosed.
+      let error: string | undefined;
+      const items = await text(s.url)
+        .then((body) => parseFeed(body, s.id, s.name))
+        .catch((err: unknown) => {
+          error = err instanceof Error ? err.message.slice(0, 120) : String(err);
+          console.warn(`  ! news ${s.name}: ${error}`);
+          return [] as NewsItem[];
+        });
+      if (!error && items.length === 0) error = 'feed had no articles';
+      status.push({ id: s.id, ok: items.length > 0, count: items.length, ...(error ? { error } : {}) });
       all.push(...items);
     }),
   );
@@ -123,6 +141,63 @@ async function adp(seasons: string[]) {
     if (formats.ppr.length >= 50) return { year, formats };
   }
   return { year: Number(seasons[0]) || 0, formats: {} };
+}
+
+interface RawSleeperPlayer extends RawPlayer {
+  depth_chart_position?: string | null;
+}
+
+/**
+ * Start/Sit matchups for the current week: schedule and Vegas lines (nflverse), coverage
+ * allowed by each defender (Pro Football Reference via nflverse), defense vs position
+ * (from the game logs) and depth-chart alignment (Sleeper).
+ */
+async function matchups(state: NflState, raw: Record<string, RawSleeperPlayer>, players: Record<string, Player>, logs: GameLog[]) {
+  const season = Number(state.season);
+  const inSeason = state.season_type === 'regular';
+  if (!inSeason) return { available: false, reason: 'Start/Sit returns when the regular season starts.', season, week: state.week, players: {} };
+
+  const gamesCsv = await soft('schedule', '', () =>
+    download('https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv').catch(() =>
+      download('https://github.com/nflverse/nflverse-data/releases/download/schedules/games.csv'),
+    ),
+  );
+  const games = parseGames(parseCsv(gamesCsv), [season, season - 1]);
+
+  const coverageRows: Record<string, string>[] = [];
+  for (const yr of [season, season - 1]) {
+    const csv = await soft(`coverage ${yr}`, '', () =>
+      download(`https://github.com/nflverse/nflverse-data/releases/download/pfr_advstats/advstats_week_def_${yr}.csv`),
+    );
+    coverageRows.push(...parseCsv(csv));
+  }
+  if (!coverageRows.length) {
+    const csv = await soft('coverage (season file)', '', () =>
+      download('https://github.com/nflverse/nflverse-data/releases/download/pfr_advstats/advstats_season_def.csv'),
+    );
+    coverageRows.push(...parseCsv(csv).filter((r) => Number(r.season) >= season - 1));
+  }
+  const coverage = aggregateCoverage(coverageRows, season);
+
+  const defenders: Defender[] = Object.entries(raw)
+    .filter(([, p]) => p.team && ['CB', 'S', 'DB'].includes(p.position ?? ''))
+    .map(([id, p]) => ({
+      id,
+      name: p.full_name ?? `${p.first_name ?? ''} ${p.last_name ?? ''}`.trim(),
+      team: p.team!,
+      pos: p.position!,
+      spot: p.depth_chart_position ?? null,
+      depth: p.depth_chart_order ?? null,
+      injury: p.injury_status ?? null,
+    }));
+  const spots: Record<string, string | null> = {};
+  for (const id of Object.keys(players)) spots[id] = raw[id]?.depth_chart_position ?? null;
+
+  const dvpSeason = logs.some((l) => l.season === season && l.week >= 3) ? season : season - 1;
+  const dvp = defenseVsPosition(logs, players, opponentMap(games), dvpSeason);
+  const result = buildMatchups({ players, spots, defenders, coverage, dvp, games, week: state.week, season });
+  console.log(`  matchups: ${Object.keys(result).length} players, ${coverage.size} defenders with coverage, ${games.length} games`);
+  return { available: Object.keys(result).length > 0, season, week: state.week, players: result };
 }
 
 function compactModel(model: Map<string, PlayerProjection>, healthy: Map<string, PlayerProjection>) {
@@ -147,7 +222,8 @@ async function main() {
   console.log('Building DraftMind data…');
 
   const state = await json<NflState>(`${SLEEPER_V1}/state/nfl`);
-  const players = slimPlayers(await json<Record<string, RawPlayer>>(`${SLEEPER_V1}/players/nfl`));
+  const rawPlayers = await json<Record<string, RawSleeperPlayer>>(`${SLEEPER_V1}/players/nfl`);
+  const players = slimPlayers(rawPlayers);
   console.log(`  ${Object.keys(players).length} players, ${state.season} ${state.season_type} week ${state.week}`);
 
   const [trendAdd, trendDrop, stats, sleeperProj, adpData, newsData, logs] = await Promise.all([
@@ -171,6 +247,7 @@ async function main() {
   for (const [id, p] of Object.entries(players)) healthyPlayers[id] = p.injury ? { ...p, injury: null } : p;
   const healthy = projectAll(healthyPlayers, logs, { seasonGames: SEASON_GAMES });
   console.log(`  projections for ${model.size} players`);
+  const matchupData = await soft('matchups', { available: false, players: {} }, () => matchups(state, rawPlayers, players, logs));
 
   await write('state.json', state);
   await write('players.json', players);
@@ -179,6 +256,7 @@ async function main() {
   await write('sleeper-projections.json', sleeperProj);
   await write('adp.json', adpData);
   await write('news.json', newsData);
+  await write('matchups.json', { generatedAt: new Date().toISOString(), ...matchupData });
   await write('model.json', { generatedAt: new Date().toISOString(), players: compactModel(model, healthy) });
   await write('meta.json', { generatedAt: new Date().toISOString(), newsItems: newsData.items.length, modelPlayers: model.size });
 }

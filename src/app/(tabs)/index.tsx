@@ -19,11 +19,11 @@ const withStamp = (to: Href): Href =>
   typeof to === 'string' ? to : { ...to, params: { ...(to.params ?? {}), t: String(Date.now()) } };
 
 const TOOLS: { title: string; sub: string; icon: IconName; color: string; to: Href }[] = [
+  { title: 'Start / Sit', sub: 'Matchups and who to play', icon: 'checkmark-circle', color: '#167A99', to: '/startsit' },
   { title: 'Mock Draft', sub: 'Draft against real ADP', icon: 'flash', color: '#0E7C4A', to: '/draft' },
   { title: 'Trade Analyzer', sub: 'See who wins a deal', icon: 'swap-horizontal', color: '#7A3FC4', to: '/trade' },
   { title: 'Rankings', sub: 'Value in your format', icon: 'list', color: '#1F6FD1', to: { pathname: '/players', params: { sort: 'value' } } },
-  { title: 'This Week', sub: 'Best projected plays', icon: 'calendar', color: '#167A99', to: { pathname: '/players', params: { sort: 'week' } } },
-  { title: 'Next Man Up', sub: 'Who replaces hurt starters', icon: 'people', color: '#B9740A', to: { pathname: '/news', params: { tab: 'opportunity' } } },
+  { title: 'Next Man Up', sub: 'Handcuffs worth a pickup', icon: 'people', color: '#B9740A', to: { pathname: '/news', params: { tab: 'opportunity' } } },
   { title: 'Injuries', sub: "This week's report", icon: 'medkit', color: '#C8372D', to: { pathname: '/news', params: { tab: 'injuries' } } },
   { title: 'Trending', sub: 'Hot waiver adds', icon: 'trending-up', color: '#16A36A', to: { pathname: '/news', params: { tab: 'adds' } } },
   { title: 'My League', sub: 'Sync Sleeper or set scoring', icon: 'trophy', color: '#A07A00', to: '/league' },
@@ -64,8 +64,8 @@ export default function HomeScreen() {
     const up = findNextManUp(players, model, healthyModel, settings, 1)[0];
     if (up) {
       out.push({
-        key: 'up', label: 'Next man up', icon: 'people', color: '#B9740A', player: up.player,
-        reason: `${up.causes[0].name} is ${up.causes[0].injury}`, value: `+${up.gain.toFixed(1)}`, unit: 'pts gained',
+        key: 'up', label: `Next man up · ${up.role.toLowerCase()}`, icon: 'people', color: '#B9740A', player: up.player,
+        reason: `Filling in for ${up.causes[0].name} (${up.causes[0].injury})`, value: up.pts.toFixed(1), unit: 'proj pts',
       });
     }
     // Each player appears once, so the card always shows four different names.

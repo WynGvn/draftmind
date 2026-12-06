@@ -14,8 +14,12 @@ function basePath(): string {
   return base.replace(/\/$/, '');
 }
 
+/** The published website; the phone app reads data that only the website builds (matchups) from here. */
+export const HOSTED_SITE = 'https://wyngvn.github.io/draftmind';
+
 export async function staticJson<T>(name: string): Promise<T> {
-  const res = await fetch(`${basePath()}/data/${name}`, { cache: 'no-cache' });
+  const base = STATIC_WEB ? basePath() : HOSTED_SITE;
+  const res = await fetch(`${base}/data/${name}`, { cache: 'no-cache' });
   if (!res.ok) throw new Error(`Couldn't load ${name} (${res.status})`);
   return (await res.json()) as T;
 }

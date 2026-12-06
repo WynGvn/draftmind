@@ -1,5 +1,6 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { Pressable, ScrollView, Text, View } from 'react-native';
+import { GradeBadge, VERDICT_COLORS } from '@/components/MatchupBadge';
 import { NewsCard, openArticle } from '@/components/NewsCard';
 import { Card, colors, H2, InjuryTag, PosBadge, Screen, styles } from '@/components/ui';
 import { moreLinks, NEWS_SOURCES } from '@/lib/newsSources';
@@ -29,7 +30,9 @@ const STAT_LABELS: [string, string][] = [
 
 export default function PlayerScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { players, byId, ranked, settings, stats, sleeperProjections, seasonPoints, model, nfl, newsByPlayer, newsStatus, newsLoading } = useData();
+  const { players, byId, ranked, settings, stats, sleeperProjections, seasonPoints, model, nfl, newsByPlayer, newsStatus, newsLoading, matchups, startSitResults } = useData();
+  const matchup = matchups?.available ? matchups.players[id] : undefined;
+  const ss = startSitResults.get(id);
   const articles = newsByPlayer.get(id) ?? [];
   const sourcesWorking = newsStatus.filter((s) => s.ok).length;
   const mine = model.get(id);
@@ -70,6 +73,33 @@ export default function PlayerScreen() {
           </Text>
           {player.injuryNotes && <Text style={[styles.text, { color: colors.warn, marginTop: 8 }]}>Injury: {player.injuryNotes}</Text>}
         </Card>
+
+        {matchup && (
+          <Card>
+            <View style={[styles.row, { marginBottom: 8 }]}>
+              <GradeBadge grade={matchup.grade} />
+              <View style={{ flex: 1, marginLeft: 10 }}>
+                <Text style={[styles.h2, { marginBottom: 0 }]}>
+                  Week {matchups?.week} matchup: {matchup.home ? 'vs' : '@'} {matchup.opp}
+                </Text>
+                {ss && (
+                  <Text style={styles.muted}>
+                    <Text style={{ color: VERDICT_COLORS[ss.verdict], fontWeight: '800' }}>{ss.verdict}</Text>
+                    {ss.adjusted > 0 ? ` · ${ss.adjusted.toFixed(1)} pts after matchup · ${player.pos}${ss.posRank}` : ''}
+                  </Text>
+                )}
+              </View>
+            </View>
+            {matchup.reasons.map((r) => (
+              <Text key={r} style={[styles.text, { marginTop: 6, lineHeight: 21 }]}>• {r}</Text>
+            ))}
+            {matchup.cb && (
+              <Text style={[styles.muted, { marginTop: 8 }]}>
+                Cornerback matchups are estimated from depth-chart alignment; some teams move their top corner to follow the best receiver.
+              </Text>
+            )}
+          </Card>
+        )}
 
         <Card style={{ paddingHorizontal: 0, paddingBottom: 4 }}>
           <View style={{ paddingHorizontal: 14 }}>

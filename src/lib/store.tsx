@@ -5,6 +5,8 @@ import { getAllNews, type SourceStatus } from './news';
 import { buildNameIndex, byPlayer, organize, type NewsItem } from './newsParse';
 import { rankPlayers } from './draftEngine';
 import { projectAll, type GameLog, type PlayerProjection } from './projectionEngine';
+import type { PlayerMatchup } from './matchups';
+import { startSit, type StartSitResult } from './startSit';
 import { STATIC_WEB, staticJson } from './staticData';
 import { defaultSettings, pointsFor } from './scoring';
 import {
@@ -41,6 +43,9 @@ interface DataState {
   byId: Map<string, RankedPlayer>;
   seasonPoints: (id: string) => number;
   weekPoints: (id: string) => number | null;
+  /** This week's matchups (Start/Sit), built hourly by the website's data workflow. */
+  matchups: MatchupData | null;
+  startSitResults: Map<string, StartSitResult>;
   /** All articles, newest first, with the players each one mentions. */
   news: NewsItem[];
   newsByPlayer: Map<string, NewsItem[]>;
@@ -68,6 +73,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [newsLoading, setNewsLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [matchups, setMatchups] = useState<MatchupData | null>(null);
   /** Website only: projections computed by the hourly data workflow. */
   const [hosted, setHosted] = useState<{ model: Map<string, PlayerProjection>; healthy: Map<string, PlayerProjection> } | null>(null);
 
@@ -103,6 +109,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
       return;
     }
     setLoading(false);
+
+    staticJson<MatchupData>('matchups.json')
+      .then(setMatchups)
+      .catch(() => setMatchups(null));
 
     if (STATIC_WEB) {
       try {
@@ -214,6 +224,20 @@ export function DataProvider({ children }: { children: ReactNode }) {
     return { ranked: list, byId: new Map(list.map((p) => [p.id, p])) };
   }, [players, model, sleeperProjections, settings, projectionSource, adp]);
 
+  const startSitResults = useMemo(() => {
+    if (!matchups?.available) return new Map<string, StartSitResult>();
+    const entries = [...model]
+      .filter(([id]) => ['QB', 'RB', 'WR', 'TE'].includes(players[id]?.pos ?? ''))
+      .map(([id, m]) => ({
+        id,
+        pos: players[id].pos,
+        pts: pointsFor(m.week, settings),
+        mult: matchups.players[id]?.mult,
+        availability: m.availability,
+      }));
+    return startSit(entries, settings);
+  }, [matchups, model, players, settings]);
+
   const seasonPoints = useCallback((id: string) => pointsFor(stats?.lines[id], settings), [stats, settings]);
   const weekPoints = useCallback(
     (id: string) => {
@@ -226,7 +250,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const value: DataState = {
     settings, setSettings, nfl, players, sleeperProjections, stats, model, healthyModel, modelProgress, projectionSource,
     adpYear: adp?.year ?? null, ranked, byId, seasonPoints, weekPoints,
-    news, newsByPlayer, newsStatus, newsLoading, refreshNews, loading, error, refresh,
+    matchups, startSitResults, news, newsByPlayer, newsStatus, newsLoading, refreshNews, loading, error, refresh,
   };
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
 }
@@ -256,4 +280,13 @@ async function loadHostedModel() {
     healthy.set(id, { ...proj, week: healthyWeek });
   }
   return { model, healthy };
+}
+
+export interface MatchupData {
+  available: boolean;
+  reason?: string;
+  season: number;
+  week: number;
+  generatedAt?: string;
+  players: Record<string, PlayerMatchup>;
 }

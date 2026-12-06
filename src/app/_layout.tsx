@@ -17,6 +17,7 @@ export default function RootLayout() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="player/[id]" options={{ title: 'Player' }} />
         <Stack.Screen name="trade" options={{ title: 'Trade Analyzer' }} />
+        <Stack.Screen name="startsit" options={{ title: 'Start / Sit' }} />
       </Stack>
     </DataProvider>
   );
