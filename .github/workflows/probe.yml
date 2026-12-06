@@ -4,25 +4,14 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - run: pip install playwright && python -m playwright install --with-deps chromium
-      - run: python scripts/check-report.py khalilisdaddy cmclefttesticle GavinGT
-        continue-on-error: true
-      - name: Photo URLs
-        run: |
-          for s in nba wnba nhl mlb epl laliga seriea bundesliga ligue1 mls; do
-            curl -s https://wyngvn.github.io/draftmind/data/sports/$s.json > /tmp/$s.json
-            python3 - $s <<'PY'
-          import json,sys,urllib.request
-          s=sys.argv[1]; d=json.load(open(f'/tmp/{s}.json')); ps=d['players']
-          withp=[p for p in ps if p.get('photo')]
-          ok=0; bad=[]
-          for p in withp[:12]:
-              try:
-                  r=urllib.request.urlopen(urllib.request.Request(p['photo'],method='HEAD',headers={'User-Agent':'Mozilla/5.0'}),timeout=15); ok+=r.status==200
-              except Exception as e: bad.append((p['name'],p['photo'],str(e)[:60]))
-          print(s,'players',len(ps),'with photo',len(withp),'checked ok',ok,'/',min(12,len(withp)),bad[:2])
-          nop=[p for p in ps if not p.get('photo')][:2]; print('  no photo ex', [(p['id'],p['name'],p['team']) for p in nop])
-          PY
-          done
-          for u in 'https://a.espncdn.com/i/headshots/soccer/players/full/212330.png' 'https://a.espncdn.com/i/headshots/soccer/players/full/231050.png' 'https://resources.premierleague.com/premierleague/photos/players/110x140/p494595.png' 'https://resources.premierleague.com/premierleague25/photos/players/110x140/494595.png'; do echo "$(curl -s -o /dev/null -w '%{http_code} %{size_download}' "$u") $u"; done
+      - run: |
+          set +e
+          curl -s 'https://www.thesportsdb.com/api/v1/json/3/search_all_teams.php?l=Spanish%20La%20Liga' | head -c 600; echo
+          id=$(curl -s 'https://www.thesportsdb.com/api/v1/json/3/search_all_teams.php?l=Spanish%20La%20Liga' | python3 -c "import json,sys;d=json.load(sys.stdin);print(d['teams'][0]['idTeam'], len(d['teams']))"); echo "TEAM $id"
+          tid=${id%% *}
+          curl -s "https://www.thesportsdb.com/api/v1/json/3/lookup_all_players.php?id=$tid" | python3 -c "
+          import json,sys;d=json.load(sys.stdin);ps=d.get('player') or []
+          print('players',len(ps)); [print(p['strPlayer'],p.get('strTeam'),(p.get('strCutout') or '')[:80],(p.get('strThumb') or '')[:80]) for p in ps[:5]]
+          print('with cutout',sum(1 for p in ps if p.get('strCutout')),'thumb',sum(1 for p in ps if p.get('strThumb')))"
+          for l in 'Italian%20Serie%20A' 'German%20Bundesliga' 'French%20Ligue%201' 'American%20Major%20League%20Soccer' 'WNBA'; do curl -s "https://www.thesportsdb.com/api/v1/json/3/search_all_teams.php?l=$l" | python3 -c "import json,sys;d=json.load(sys.stdin);print('$l', len(d.get('teams') or []))"; done
+          for i in $(seq 1 35); do printf "%s " $(curl -s -o /dev/null -w '%{http_code}' "https://www.thesportsdb.com/api/v1/json/3/lookup_all_players.php?id=$tid"); done; echo
