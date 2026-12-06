@@ -1,0 +1,33 @@
+name: Probe
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node --experimental-strip-types scripts/check-league.mts
+      - name: CORS
+        run: |
+          set +e
+          c() { echo "== $1"; curl -s -o /dev/null -D - -H 'Origin: https://wyngvn.github.io' --max-time 20 "$2" | grep -i -E "^HTTP|access-control-allow-origin|access-control-allow-credentials"; }
+          c sleeper 'https://api.sleeper.app/v1/state/nfl'
+          c espn_ffl 'https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/2026/segments/0/leagues/12345?view=mTeam'
+          c espn_fba 'https://lm-api-reads.fantasy.espn.com/apis/v3/games/fba/seasons/2027/segments/0/leagues/12345?view=mTeam'
+          c espn_fhl 'https://lm-api-reads.fantasy.espn.com/apis/v3/games/fhl/seasons/2027/segments/0/leagues/12345?view=mTeam'
+          c espn_flb 'https://lm-api-reads.fantasy.espn.com/apis/v3/games/flb/seasons/2026/segments/0/leagues/12345?view=mTeam'
+          c fleaflicker 'https://www.fleaflicker.com/api/FetchLeagueRosters?sport=NFL&league_id=311194'
+          c fleaflicker_std 'https://www.fleaflicker.com/api/FetchLeagueStandings?sport=NFL&league_id=311194'
+          c mfl 'https://api.myfantasyleague.com/2026/export?TYPE=rosters&L=12345&JSON=1'
+          c mfl_www 'https://www45.myfantasyleague.com/2026/export?TYPE=league&L=12345&JSON=1'
+          c fantrax 'https://www.fantrax.com/fxea/general/getTeamRosters?leagueId=abc123'
+          c fantrax_league 'https://www.fantrax.com/fxea/general/getLeagueInfo?leagueId=abc123'
+          c fpl_entry 'https://fantasy.premierleague.com/api/entry/1/'
+          c fpl_league 'https://fantasy.premierleague.com/api/leagues-classic/314/standings/'
+          c yahoo 'https://fantasysports.yahooapis.com/fantasy/v2/game/nfl'
+          c cbs 'https://api.cbssports.com/fantasy/league/rosters?version=3.0&response_format=JSON'
+          c nfl 'https://api.fantasy.nfl.com/v2/league/players?appKey=x'
+          echo; echo FLEA_BODY; curl -s 'https://www.fleaflicker.com/api/FetchLeagueRosters?sport=NFL&league_id=311194' | head -c 600; echo
+          echo MFL_BODY; curl -s 'https://api.myfantasyleague.com/2026/export?TYPE=league&L=12345&JSON=1' | head -c 400; echo
+          echo FANTRAX_BODY; curl -s 'https://www.fantrax.com/fxea/general/getLeagueInfo?leagueId=abc123' | head -c 400; echo
