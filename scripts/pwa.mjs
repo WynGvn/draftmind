@@ -10,9 +10,9 @@ const dist = process.argv[2] ?? 'dist';
 const base = (process.argv[3] ?? '').replace(/\/$/, '');
 
 const manifest = {
-  name: 'DraftMind',
-  short_name: 'DraftMind',
-  description: 'Fantasy football projections, news, mock drafts and trade analysis.',
+  name: 'Fantasy Scout',
+  short_name: 'Fantasy Scout',
+  description: 'Fantasy projections, news, start/sit, trades, report cards and mock drafts for the NFL, NBA, WNBA, NHL, MLB and top soccer leagues.',
   start_url: `${base}/`,
   scope: `${base}/`,
   display: 'standalone',
@@ -34,7 +34,7 @@ const tags = [
   '<meta name="apple-mobile-web-app-capable" content="yes">',
   '<meta name="mobile-web-app-capable" content="yes">',
   '<meta name="apple-mobile-web-app-status-bar-style" content="default">',
-  '<meta name="apple-mobile-web-app-title" content="DraftMind">',
+  '<meta name="apple-mobile-web-app-title" content="Fantasy Scout">',
   '<meta name="theme-color" content="#0F3D2E">',
 ].join('\n    ');
 if (!html.includes('apple-mobile-web-app-capable')) html = html.replace('</head>', `    ${tags}\n  </head>`);

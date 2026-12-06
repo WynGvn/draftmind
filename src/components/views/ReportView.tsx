@@ -400,7 +400,7 @@ function Report({ team, onChange }: { team: MyTeam; onChange: () => void }) {
         <Text style={[styles.muted, { marginTop: 12 }]}>This report grades every team's roster exactly as drafted. Connect your league with Sleeper to grade your current roster.</Text>
       )}
       <Text style={[styles.muted, { marginTop: 12 }]}>
-        Grades compare rest-of-season DraftMind projections: each position group's starters, and your five most valuable bench players.
+        Grades compare rest-of-season Fantasy Scout projections: each position group's starters, and your five most valuable bench players.
         {team.source === 'manual' ? ' Without your league synced, you are compared with a typical team in your format.' : ''}
       </Text>
     </ScrollView>

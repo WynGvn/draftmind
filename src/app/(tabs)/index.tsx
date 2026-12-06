@@ -1,3 +1,6 @@
+import { Redirect } from 'expo-router';
+import { useSport } from '@/lib/sportContext';
+import { SportHome } from '@/components/sport/SportHome';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect, type Href } from 'expo-router';
 import { setStatusBarStyle } from 'expo-status-bar';
@@ -37,7 +40,7 @@ interface Edge {
   unit: string;
 }
 
-export default function HomeScreen() {
+function HomeScreen() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { players, ranked, settings, nfl, model, healthyModel, weekPoints, news, newsLoading, refreshNews, refresh, loading, dataUpdatedAt } = useData();
@@ -125,10 +128,14 @@ export default function HomeScreen() {
       <View style={{ backgroundColor: colors.brand, paddingTop: insets.top + 12, paddingHorizontal: 18, paddingBottom: 54, overflow: 'hidden' }}>
         <YardLines width={width} />
         <View style={[styles.row, { justifyContent: 'space-between' }]}>
-          <View style={styles.row}>
+          <Pressable onPress={() => router.push('/start')} accessibilityRole="button" accessibilityLabel="Fantasy Scout, NFL. Switch sport" style={styles.row}>
             <Ionicons name="american-football" size={24} color={colors.gold} />
-            <Text style={{ color: '#FFFFFF', fontSize: 24, fontWeight: '900', marginLeft: 8, letterSpacing: -0.5 }}>DraftMind</Text>
-          </View>
+            <Text style={{ color: '#FFFFFF', fontSize: 22, fontWeight: '900', marginLeft: 8, letterSpacing: -0.5 }}>Fantasy Scout</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginLeft: 8, backgroundColor: 'rgba(255,255,255,0.15)', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 }}>
+              <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 12, marginRight: 3 }}>NFL</Text>
+              <Ionicons name="swap-horizontal" size={13} color="#FFFFFF" />
+            </View>
+          </Pressable>
           <Pressable
             onPress={() => router.push('/league')}
             accessibilityRole="button"
@@ -258,4 +265,12 @@ function YardLines({ width }: { width: number }) {
       ))}
     </View>
   );
+}
+
+/** Home: the NFL version, or the same screen for the chosen sport. */
+export default function Tab() {
+  const { sport } = useSport();
+  if (sport === undefined) return null;
+  if (sport === null) return <Redirect href="/start" />;
+  return sport === 'nfl' || sport === null ? <HomeScreen /> : <SportHome key={sport} />;
 }

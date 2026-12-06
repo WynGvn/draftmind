@@ -1,3 +1,5 @@
+import { useSport } from '@/lib/sportContext';
+import { SportDraft } from '@/components/sport/SportDraft';
 import { useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, ScrollView, Text, View } from 'react-native';
 import { PlayerRow } from '@/components/PlayerRow';
@@ -11,7 +13,7 @@ import { formatLabel } from '@/lib/scoring';
 import { sourceLabel, useData } from '@/lib/store';
 import { POSITIONS, type Position, type RankedPlayer } from '@/lib/types';
 
-export default function DraftScreen() {
+function DraftScreen() {
   const { ranked, byId, settings, loading, projectionSource, adpYear } = useData();
   const [draft, setDraft] = useState<DraftState | null>(null);
   const [slot, setSlot] = useState<number | 'random'>('random');
@@ -333,4 +335,12 @@ function Results({ draft, byId, onRestart }: { draft: DraftState; byId: Map<stri
       </ScrollView>
     </Screen>
   );
+}
+
+/** Draft: the NFL version, or the same screen for the chosen sport. */
+export default function Tab() {
+  const { sport } = useSport();
+  if (sport === undefined) return null;
+  
+  return sport === 'nfl' || sport === null ? <DraftScreen /> : <SportDraft key={sport} />;
 }

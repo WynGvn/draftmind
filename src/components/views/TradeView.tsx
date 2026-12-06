@@ -32,7 +32,7 @@ export function TradeView() {
     <Screen>
       <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 40 }}>
         <Text style={[styles.muted, { marginBottom: 12 }]}>
-          Values use DraftMind's rest-of-season projections ({gamesLeft} game{gamesLeft === 1 ? '' : 's'} left) in{' '}
+          Values use Fantasy Scout's rest-of-season projections ({gamesLeft} game{gamesLeft === 1 ? '' : 's'} left) in{' '}
           {formatLabel(settings)}, measured against a replacement player at each position.
         </Text>
 

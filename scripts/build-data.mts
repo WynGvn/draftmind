@@ -1,11 +1,11 @@
 /**
- * Builds the data files the DraftMind website reads. Run by the GitHub workflow every
+ * Builds the data files the Fantasy Scout website reads. Run by the GitHub workflow every
  * hour (and on every code change):
  *
  *   node --experimental-strip-types scripts/build-data.mts [outDir] [cacheDir]
  *
  * It downloads players, stats, trending players and ADP, reads the news feeds, runs the
- * DraftMind projection model (as the team is now and with everyone healthy, for "Next
+ * Fantasy Scout projection model (as the team is now and with everyone healthy, for "Next
  * man up"), and writes small JSON files to outDir (default public/data). Finished weeks
  * of game logs are kept in cacheDir between runs so each run downloads only new weeks.
  *
@@ -29,7 +29,7 @@ import {
 const OUT = process.argv[2] ?? 'public/data';
 const CACHE = process.argv[3] ?? '.data-cache';
 const SEASON_GAMES = 17;
-const UA = { 'user-agent': 'DraftMind data builder (github.com)' };
+const UA = { 'user-agent': 'Fantasy Scout data builder (github.com)' };
 
 async function json<T>(url: string): Promise<T> {
   const res = await fetch(url, { headers: UA });
@@ -225,7 +225,7 @@ function compactModel(model: Map<string, PlayerProjection>, healthy: Map<string,
 
 async function main() {
   await mkdir(OUT, { recursive: true });
-  console.log('Building DraftMind data…');
+  console.log('Building Fantasy Scout data…');
 
   const state = await json<NflState>(`${SLEEPER_V1}/state/nfl`);
   const rawPlayers = await json<Record<string, RawSleeperPlayer>>(`${SLEEPER_V1}/players/nfl`);

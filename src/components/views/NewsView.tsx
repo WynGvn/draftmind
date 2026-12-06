@@ -63,7 +63,7 @@ export function NewsView({ tabs = ['headlines', 'opportunity', 'adds', 'drops', 
     [ranked],
   );
 
-  // Players whose role grows because a teammate is hurt (from the DraftMind model).
+  // Players whose role grows because a teammate is hurt (from the Fantasy Scout model).
   const nextUp = useMemo(() => findNextManUp(players, model, healthyModel, settings), [players, model, healthyModel, settings]);
 
   const trending = tab === 'adds' ? adds : drops;

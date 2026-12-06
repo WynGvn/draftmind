@@ -326,7 +326,7 @@ export async function loadEspnLeague(input: string, season: string, players: Rec
   } catch (err) {
     if (err instanceof SyncError && err.message !== 'private') throw err;
     throw new SyncError(
-      "ESPN didn't let DraftMind read this league. ESPN only shares leagues that are set to public: in ESPN, open League → Settings → Basic Settings and turn on \"Make League Viewable to Public\", then try again. Or use \"Other site\" and paste your roster.",
+      "ESPN didn't let Fantasy Scout read this league. ESPN only shares leagues that are set to public: in ESPN, open League → Settings → Basic Settings and turn on \"Make League Viewable to Public\", then try again. Or use \"Other site\" and paste your roster.",
     );
   }
 

@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "DraftMind",
+    "name": "Fantasy Scout",
     "slug": "draftmind",
     "version": "1.0.0",
     "scheme": "draftmind",
@@ -27,8 +27,8 @@
     "web": {
       "favicon": "./assets/favicon.png",
       "output": "single",
-      "name": "DraftMind",
-      "shortName": "DraftMind",
+      "name": "Fantasy Scout",
+      "shortName": "Fantasy Scout",
       "themeColor": "#0F3D2E",
       "backgroundColor": "#F3F5FA"
     },

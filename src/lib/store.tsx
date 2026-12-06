@@ -31,7 +31,7 @@ interface DataState {
   /** Sleeper's own season projections, shown for comparison. */
   sleeperProjections: SeasonData | null;
   stats: SeasonData | null;
-  /** DraftMind model projections by player id. */
+  /** Fantasy Scout model projections by player id. */
   model: Map<string, PlayerProjection>;
   /** The same projections as if every player were healthy, to measure injury effects. */
   healthyModel: Map<string, PlayerProjection>;
@@ -310,7 +310,7 @@ export function useData(): DataState {
 }
 
 export function sourceLabel(source: ProjectionSource): string {
-  return source === 'model' ? 'DraftMind projections' : source === 'sleeper' ? 'Sleeper projections' : 'estimated values';
+  return source === 'model' ? 'Fantasy Scout projections' : source === 'sleeper' ? 'Sleeper projections' : 'estimated values';
 }
 
 /** Hosted model file: per player, the projection plus this week's line with everyone healthy. */

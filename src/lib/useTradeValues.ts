@@ -7,7 +7,7 @@ import type { LeagueSettings, Player } from './types';
 const SEASON_GAMES = 17;
 
 /**
- * Rest-of-season value of every player: the DraftMind per-game projection times the
+ * Rest-of-season value of every player: the Fantasy Scout per-game projection times the
  * games left, minus expected missed games, compared with a replacement player at each
  * position. Pass a league's own settings to value players in that league's format.
  */

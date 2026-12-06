@@ -1,3 +1,5 @@
+import { useSport } from '@/lib/sportContext';
+import { SportPlayers } from '@/components/sport/SportPlayers';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, RefreshControl, ScrollView, Text, TextInput, View, type TextInputInstance } from 'react-native';
@@ -9,7 +11,7 @@ import { POSITIONS, type Position, type RankedPlayer } from '@/lib/types';
 
 type Sort = 'value' | 'proj' | 'week' | 'season';
 
-export default function PlayersScreen() {
+function PlayersScreen() {
   const { ranked, loading, error, refresh, settings, seasonPoints, weekPoints, stats, projectionSource, modelProgress, nfl, newsByPlayer } = useData();
   const recentSince = Date.now() - 3 * 24 * 60 * 60 * 1000;
   const inSeason = nfl?.season_type === 'regular' || nfl?.season_type === 'post';
@@ -70,7 +72,7 @@ export default function PlayersScreen() {
             </Text>
             {modelProgress && (
               <Text style={[styles.muted, { color: colors.info, marginTop: 4 }]}>
-                Building DraftMind projections from recent games… {modelProgress.done}/{modelProgress.total} weeks
+                Building Fantasy Scout projections from recent games… {modelProgress.done}/{modelProgress.total} weeks
               </Text>
             )}
             <TextInput
@@ -101,4 +103,12 @@ export default function PlayersScreen() {
       />
     </Screen>
   );
+}
+
+/** Players: the NFL version, or the same screen for the chosen sport. */
+export default function Tab() {
+  const { sport } = useSport();
+  if (sport === undefined) return null;
+  
+  return sport === 'nfl' || sport === null ? <PlayersScreen /> : <SportPlayers key={sport} />;
 }

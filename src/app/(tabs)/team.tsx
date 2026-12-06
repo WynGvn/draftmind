@@ -6,6 +6,8 @@ import { Screen } from '@/components/ui';
 import { LeagueView } from '@/components/views/LeagueView';
 import { ReportView } from '@/components/views/ReportView';
 import { TradeView } from '@/components/views/TradeView';
+import { SportLeague, SportReport, SportTrade } from '@/components/sport/SportTeam';
+import { useSport } from '@/lib/sportContext';
 
 type View_ = 'report' | 'trade' | 'league';
 
@@ -13,6 +15,8 @@ type View_ = 'report' | 'trade' | 'league';
 export default function TeamTab() {
   const params = useLocalSearchParams<{ view?: string; t?: string }>();
   const [view, setView] = useState<View_>('report');
+  const { sport } = useSport();
+  const nfl = !sport || sport === 'nfl';
   useEffect(() => {
     if (params.view === 'report' || params.view === 'trade' || params.view === 'league') setView(params.view);
   }, [params.view, params.t]);
@@ -29,9 +33,9 @@ export default function TeamTab() {
         ]}
       />
       <View style={{ flex: 1 }}>
-        {view === 'report' && <ReportView />}
-        {view === 'trade' && <TradeView />}
-        {view === 'league' && <LeagueView />}
+        {view === 'report' && (nfl ? <ReportView /> : <SportReport key={sport} />)}
+        {view === 'trade' && (nfl ? <TradeView /> : <SportTrade key={sport} />)}
+        {view === 'league' && (nfl ? <LeagueView /> : <SportLeague key={sport} />)}
       </View>
     </Screen>
   );

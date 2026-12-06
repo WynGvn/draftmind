@@ -158,7 +158,7 @@ export default function PlayerScreen() {
 
         {mine && (
           <Card style={{ borderColor: colors.accentDim }}>
-            <H2>DraftMind projection</H2>
+            <H2>Fantasy Scout projection</H2>
             <View style={[styles.row, { marginTop: 4, justifyContent: 'space-between' }]}>
               {inSeason && <Big label={`Week ${nfl?.week}`} value={pointsFor(mine.week, settings).toFixed(1)} />}
               <Big label="Per game" value={pointsFor(mine.perGame, settings).toFixed(1)} />
