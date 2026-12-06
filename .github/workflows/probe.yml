@@ -9,51 +9,22 @@ jobs:
           set +e
           mkdir out
           probe() { code=$(curl -sL -A 'FantasyScout data builder (github.com)' -o "out/$1" -w '%{http_code}' --max-time 40 "$2"); echo "$1 $code $(wc -c < out/$1)"; }
-          probe espn_nba_stats.json 'https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/statistics/byathlete?limit=3'
-          probe espn_nba_news.json 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/news?limit=3'
-          probe espn_nba_inj.json 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/injuries'
-          probe espn_nba_score.json 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=20261207-20261213'
-          probe espn_nhl_score.json 'https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard?dates=20261207'
-          probe espn_nhl_stats.json 'https://site.web.api.espn.com/apis/common/v3/sports/hockey/nhl/statistics/byathlete?limit=3'
-          probe espn_mlb_stats.json 'https://site.web.api.espn.com/apis/common/v3/sports/baseball/mlb/statistics/byathlete?limit=3&season=2026'
-          probe espn_wnba_stats.json 'https://site.web.api.espn.com/apis/common/v3/sports/basketball/wnba/statistics/byathlete?limit=3&season=2026'
-          probe espn_esp_stats.json 'https://site.web.api.espn.com/apis/common/v3/sports/soccer/esp.1/statistics/byathlete?limit=3'
-          probe espn_esp_stats2.json 'https://site.web.api.espn.com/apis/common/v3/sports/soccer/esp.1/statistics/byathlete?limit=3&season=2026'
-          probe espn_esp_roster.json 'https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/teams/83/roster'
-          probe espn_esp_teams.json 'https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/teams'
-          probe espn_esp_score.json 'https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/scoreboard?dates=20261205-20261214'
-          probe espn_esp_leaders.json 'https://sports.core.api.espn.com/v2/sports/soccer/leagues/esp.1/seasons/2026/types/1/leaders?limit=50'
-          probe espn_esp_athlete_stats.json 'https://site.web.api.espn.com/apis/common/v3/sports/soccer/esp.1/athletes/253989/stats'
-          probe espn_esp_inj.json 'https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/injuries'
-          probe espn_mls_teams.json 'https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/teams'
-          probe sleeper_nba_players.json 'https://api.sleeper.app/v1/players/nba'
-          probe sleeper_nba_stats.json 'https://api.sleeper.com/stats/nba/2026?season_type=regular'
-          probe sleeper_nba_wk.json 'https://api.sleeper.com/stats/nba/2026/7?season_type=regular'
-          probe sleeper_nba_projwk.json 'https://api.sleeper.com/projections/nba/2026/8?season_type=regular'
-          probe sleeper_nba_state.json 'https://api.sleeper.app/v1/state/nba'
-          probe nhl_skaters.json 'https://api.nhle.com/stats/rest/en/skater/summary?limit=3&cayenneExp=seasonId=20262027%20and%20gameTypeId=2'
-          probe nhl_rt.json 'https://api.nhle.com/stats/rest/en/skater/realtime?limit=3&cayenneExp=seasonId=20262027%20and%20gameTypeId=2'
-          probe nhl_goalies.json 'https://api.nhle.com/stats/rest/en/goalie/summary?limit=3&cayenneExp=seasonId=20262027%20and%20gameTypeId=2'
-          probe nhl_sched.json 'https://api-web.nhle.com/v1/schedule/now'
-          probe mlb_stats.json 'https://statsapi.mlb.com/api/v1/stats?stats=season&group=hitting&season=2026&sportId=1&limit=3&playerPool=ALL'
-          probe mlb_pstats.json 'https://statsapi.mlb.com/api/v1/stats?stats=season&group=pitching&season=2026&sportId=1&limit=3&playerPool=ALL'
-          probe mlb_sched.json 'https://statsapi.mlb.com/api/v1/schedule?sportId=1&startDate=2027-03-25&endDate=2027-04-01'
-          probe fpl_fix.json 'https://fantasy.premierleague.com/api/fixtures/?future=1'
-          probe fpl.json 'https://fantasy.premierleague.com/api/bootstrap-static/'
-          probe understat_liga.json 'https://understat.com/getLeagueData/La_liga/2025'
-          probe cbs_nhl.xml 'https://www.cbssports.com/rss/headlines/nhl/'
-          probe cbs_mlb.xml 'https://www.cbssports.com/rss/headlines/mlb/'
-          probe cbs_soc.xml 'https://www.cbssports.com/rss/headlines/soccer/'
-          probe espn_rss_nhl.xml 'https://www.espn.com/espn/rss/nhl/news'
-          probe espn_rss_soc.xml 'https://www.espn.com/espn/rss/soccer/news'
-          probe yahoo_nhl.xml 'https://sports.yahoo.com/nhl/rss/'
-          probe yahoo_soc.xml 'https://sports.yahoo.com/soccer/rss/'
-          probe rotowire_nhl.xml 'https://www.rotowire.com/rss/news.php?sport=NHL'
-          probe rotowire_nba.xml 'https://www.rotowire.com/rss/news.php?sport=NBA'
-          probe rotowire_soc.xml 'https://www.rotowire.com/rss/news.php?sport=SOCCER'
-          probe guardian_fb.xml 'https://www.theguardian.com/football/rss'
-          probe bbc_fb.xml 'https://feeds.bbci.co.uk/sport/football/rss.xml'
-          probe bbc_nba.xml 'https://feeds.bbci.co.uk/sport/basketball/rss.xml'
+          probe lead_esp.json 'https://sports.core.api.espn.com/v2/sports/soccer/leagues/esp.1/seasons/2026/types/1/leaders?limit=1000'
+          probe ath_stats.json 'https://sports.core.api.espn.com/v2/sports/soccer/leagues/esp.1/seasons/2026/types/1/athletes/131634/statistics'
+          probe ath_stats2.json 'https://sports.core.api.espn.com/v2/sports/soccer/leagues/esp.1/seasons/2026/types/1/athletes/253989/statistics/0'
+          probe roster_stats.json 'https://site.web.api.espn.com/apis/site/v2/sports/soccer/esp.1/teams/83/roster?enable=stats'
+          probe team_stats.json 'https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/teams/83/statistics'
+          probe wnba_all.json 'https://site.web.api.espn.com/apis/common/v3/sports/basketball/wnba/statistics/byathlete?limit=500&season=2026&isqualified=false'
+          probe nba_all.json 'https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/statistics/byathlete?limit=1000&isqualified=false'
+          probe nba_score_day.json 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=20261207'
+          probe esp_score_day.json 'https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/scoreboard?dates=20261207'
+          probe esp_score_range.json 'https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/scoreboard?dates=20261205-20261215&limit=100'
+          probe nhl_inj.json 'https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/injuries'
+          probe nhl_recent.json 'https://api.nhle.com/stats/rest/en/skater/summary?limit=3&cayenneExp=gameDate%3E%3D%222026-11-22%22%20and%20gameTypeId=2%20and%20seasonId=20262027'
+          probe nhl_week.json 'https://api-web.nhle.com/v1/schedule/2026-12-07'
+          probe fotmob.json 'https://www.fotmob.com/api/leagues?id=87'
+          probe sofifa.json 'https://api.sofascore.com/api/v1/unique-tournament/8/season/77559/statistics?limit=20'
+          probe ul.html 'https://understat.com/league/La_liga'
           cd out
           python3 - <<'PY'
           import json,glob
@@ -68,8 +39,11 @@ jobs:
                   if isinstance(x,str): return x[:60]
                   return x
               print('==',f, json.dumps(shape(d))[:3500])
+              if f in ('lead_esp.json',): print('CATS', [(c['name'], len(c['leaders'])) for c in d.get('categories',[])])
+              if f=='lead_esp.json': print('LEADER0', json.dumps(d['categories'][0]['leaders'][0])[:800])
+              if f=='wnba_all.json' or f=='nba_all.json': print('COUNT', d.get('pagination'), len(d.get('athletes',[])), json.dumps(d['categories'])[:1500], json.dumps(d['athletes'][0]['categories'])[:600])
           PY
-          for f in *.xml; do echo "== $f"; head -c 400 "$f" | tr '\n' ' '; echo; done
+          for f in *.xml; do echo "== $f"; head -c 300 "$f" | tr '\n' ' '; echo; done
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: probe, path: out }
