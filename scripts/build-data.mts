@@ -112,7 +112,12 @@ async function news(players: Record<string, Player>) {
       // Record why a source failed (HTTP status, timeout), so a missing source can be diagnosed.
       let error: string | undefined;
       const items = await text(s.url)
-        .then((body) => parseFeed(body, s.id, s.name))
+        .then((body) => {
+          const parsed = parseFeed(body, s.id, s.name);
+          // A feed that answers but holds no articles: note what came back instead.
+          if (parsed.length === 0) error = `no articles; got ${body.length} bytes: ${body.slice(0, 90).replace(/\s+/g, ' ')}`;
+          return parsed;
+        })
         .catch((err: unknown) => {
           error = err instanceof Error ? err.message.slice(0, 120) : String(err);
           console.warn(`  ! news ${s.name}: ${error}`);
