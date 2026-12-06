@@ -130,3 +130,27 @@ test('Sleeper draft links', () => {
   assert.equal(sleeperDraftId('1311999035774636032'), '1311999035774636032');
   assert.equal(sleeperDraftId('hello'), null);
 });
+
+import { applyDraftOwners, mainSlot, ownersAfterDraft } from '../src/lib/leagueSync.ts';
+
+test('drafted players follow unrecorded moves to the team that really got them', () => {
+  // Board: slot 11 (roster 11) drafted cook and sutton. After the draft, cook was on roster 4
+  // (no transaction), later traded back to 11; sutton was on roster 6, dropped later.
+  const picks = [
+    { playerId: 'cook', teamId: '11', round: 1, pickNo: 11, slot: 11 },
+    { playerId: 'sutton', teamId: '11', round: 6, pickNo: 62, slot: 11 },
+    { playerId: 'bijan', teamId: '4', round: 1, pickNo: 1, slot: 1 },
+  ];
+  const current = new Map([['cook', '11'], ['bijan', '5']]);
+  const txs = [
+    { type: 'trade', status: 'complete', created: 300, adds: { cook: 11 }, drops: { cook: 4 } },
+    { type: 'free_agent', status: 'complete', created: 200, adds: null, drops: { sutton: 6 } },
+    { type: 'trade', status: 'failed', created: 250, adds: { bijan: 9 }, drops: { bijan: 5 } },
+  ];
+  const after = ownersAfterDraft(current, txs, 100);
+  assert.equal(after.get('cook'), '4');
+  assert.equal(after.get('sutton'), '6');
+  const moved = applyDraftOwners(picks, after, new Set(['4', '5', '6', '11']));
+  assert.deepEqual(moved.map((p) => p.teamId), ['4', '6', '5']);
+  assert.equal(mainSlot(moved, '4'), 11);
+});

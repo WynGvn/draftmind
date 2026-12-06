@@ -103,9 +103,16 @@ export function assignPicks(
       if (!teamId && slotRoster != null) teamId = String(tradedTo.get(`${p.round}|${slotRoster}`) ?? slotRoster);
       teamId ??= rosterByOwner.get(p.picked_by);
       teamId ??= own;
-      return { playerId: p.player_id, teamId: teamId ?? '', round: p.round, pickNo: p.pick_no };
+      return { playerId: p.player_id, teamId: teamId ?? '', round: p.round, pickNo: p.pick_no, slot: p.draft_slot };
     })
     .filter((p) => p.teamId && p.playerId);
+}
+
+/** The draft board column a team drafted from: the slot most of its picks came from. */
+export function mainSlot(picks: DraftPick[], teamId: string): number | undefined {
+  const count = new Map<number, number>();
+  for (const p of picks) if (p.teamId === teamId && p.slot != null) count.set(p.slot, (count.get(p.slot) ?? 0) + 1);
+  return [...count.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
 }
 
 /** Every user who manages a roster: the owner and any co-owners. */
@@ -292,11 +299,7 @@ export async function loadSleeperLeague(leagueId: string): Promise<SyncedLeague>
       for (const t of teams) for (const p of t.playerIds) current.set(p, t.id);
       picks = applyDraftOwners(picks, ownersAfterDraft(current, weeks.flat(), draftEnd), known);
     }
-    // Draft slot of each team, as on Sleeper's draft board ("Team 11").
-    for (const [slot, roster] of Object.entries(detail.slot_to_roster_id ?? {})) {
-      const t = teams.find((x) => x.id === String(roster));
-      if (t && slot) (t as { draftSlot?: number }).draftSlot = Number(slot);
-    }
+    for (const t of teams) (t as { draftSlot?: number }).draftSlot = mainSlot(picks, t.id);
     draftDate = detail.start_time ?? chosen.start_time ?? null;
   }
   return {

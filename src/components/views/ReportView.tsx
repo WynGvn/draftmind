@@ -62,7 +62,13 @@ function TeamList({ league, userId, players, onPick, current }: { league: Synced
                   {t.name}
                   {mine ? '  (you)' : ''}
                 </Text>
-                {top.length > 0 && <Text style={styles.muted} numberOfLines={1}>{first.length ? 'Drafted ' : ''}{top.join(', ')}</Text>}
+                {top.length > 0 && (
+                  <Text style={styles.muted} numberOfLines={1}>
+                    {t.draftSlot ? `Draft slot ${t.draftSlot} · ` : ''}
+                    {first.length ? 'Drafted ' : ''}
+                    {top.join(', ')}
+                  </Text>
+                )}
               </View>
               <Ionicons name="chevron-forward" size={18} color={colors.muted} />
             </Pressable>
@@ -365,6 +371,11 @@ function Report({ team, onChange, onSwitch }: { team: MyTeam; onChange: () => vo
       })),
     [league],
   );
+  const mySlot = league?.teams.find((t) => t.id === team.teamId)?.draftSlot;
+  const tradedAway = useMemo(
+    () => (league ? league.picks.filter((p) => p.teamId !== team.teamId && mySlot != null && p.slot === mySlot) : []),
+    [league, team.teamId, mySlot],
+  );
   const myPicks = useMemo(
     () => (league ? league.picks.filter((p) => p.teamId === team.teamId).sort((a, b) => a.pickNo - b.pickNo) : []),
     [league, team.teamId],
@@ -420,7 +431,8 @@ function Report({ team, onChange, onSwitch }: { team: MyTeam; onChange: () => vo
         <Card>
           <H2>Your draft</H2>
           <Text style={[styles.muted, { marginBottom: 6 }]}>
-            The {myPicks.length} players you drafted{league?.draftDate ? ` on ${new Date(league.draftDate).toLocaleDateString()}` : ''}, graded against every other team's draft.
+            The {myPicks.length} players you drafted{league?.draftDate ? ` on ${new Date(league.draftDate).toLocaleDateString()}` : ''}
+            {mySlot ? ` from draft slot ${mySlot}` : ''}, graded against every other team's draft. Traded picks follow the players to the team that got them.
           </Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
             {myPicks.map((p) => {
@@ -434,12 +446,17 @@ function Report({ team, onChange, onSwitch }: { team: MyTeam; onChange: () => vo
                 >
                   {pl && <Headshot player={pl} size={24} />}
                   <Text style={{ marginLeft: 6, fontWeight: '600', color: colors.text, fontSize: 13 }}>
-                    {pl?.name ?? 'Unknown player'} <Text style={styles.muted}>R{p.round}</Text>
+                    {pl?.name ?? 'Unknown player'} <Text style={styles.muted}>R{p.round}{p.slot != null && mySlot != null && p.slot !== mySlot ? ' · traded pick' : ''}</Text>
                   </Text>
                 </Pressable>
               );
             })}
           </View>
+          {tradedAway.length > 0 && (
+            <Text style={[styles.muted, { marginTop: 8 }]}>
+              Picks you traded away: {tradedAway.map((p) => `round ${p.round} (${players[p.playerId]?.name ?? 'player'} went to ${league?.teams.find((t) => t.id === p.teamId)?.name ?? 'another team'})`).join(', ')}.
+            </Text>
+          )}
         </Card>
       )}
       <Card style={{ alignItems: 'center', borderColor: GRADE_COLOR[o.grade], borderWidth: 2 }}>
