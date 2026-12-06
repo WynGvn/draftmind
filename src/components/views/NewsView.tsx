@@ -8,20 +8,31 @@ import { findNextManUp } from '@/lib/insights';
 import { getTrending, type TrendingEntry } from '@/lib/sleeper';
 import { useData } from '@/lib/store';
 
-type Tab = 'headlines' | 'adds' | 'drops' | 'injuries' | 'opportunity';
+export type NewsTab = 'headlines' | 'adds' | 'drops' | 'injuries' | 'opportunity';
+type Tab = NewsTab;
+
+const TAB_LABELS: Record<Tab, string> = {
+  headlines: 'Headlines',
+  opportunity: 'Next man up',
+  adds: 'Most added',
+  drops: 'Most dropped',
+  injuries: 'Injuries',
+};
 
 /**
  * Version 1 "news": what fantasy managers are doing (Sleeper trending adds/drops) and the
  * current injury report. Written news articles need a licensed news feed (see README).
  */
-export default function NewsScreen() {
+/** News and player-movement lists. `tabs` limits which lists show (in the order given). */
+export function NewsView({ tabs = ['headlines', 'opportunity', 'adds', 'drops', 'injuries'] }: { tabs?: Tab[] }) {
   const { players, ranked, model, healthyModel, settings, news, newsLoading, refreshNews, newsStatus } = useData();
   const params = useLocalSearchParams<{ tab?: string }>();
-  const [tab, setTab] = useState<Tab>('headlines');
-  // Opened from a Home shortcut: jump to that list.
+  const [tab, setTab] = useState<Tab>(tabs[0]);
+  // Opened from a link: jump to that list.
   useEffect(() => {
     const wanted = params.tab as Tab | undefined;
-    if (wanted && ['headlines', 'adds', 'drops', 'injuries', 'opportunity'].includes(wanted)) setTab(wanted);
+    if (wanted && tabs.includes(wanted)) setTab(wanted);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.tab]);
   const [playersOnly, setPlayersOnly] = useState(true);
   const [adds, setAdds] = useState<TrendingEntry[]>([]);
@@ -71,11 +82,8 @@ export default function NewsScreen() {
       >
         <View style={{ padding: 14, paddingBottom: 4 }}>
           <View style={[styles.row, { flexWrap: 'wrap' }]}>
-            <Chip label="📰 Headlines" active={tab === 'headlines'} onPress={() => setTab('headlines')} />
-            <Chip label="🔥 Most added" active={tab === 'adds'} onPress={() => setTab('adds')} />
-            <Chip label="📉 Most dropped" active={tab === 'drops'} onPress={() => setTab('drops')} />
-            <Chip label="🩹 Injuries" active={tab === 'injuries'} onPress={() => setTab('injuries')} />
-            <Chip label="Next man up" active={tab === 'opportunity'} onPress={() => setTab('opportunity')} />
+            {tabs.length > 1 &&
+              tabs.map((t) => <Chip key={t} label={TAB_LABELS[t]} active={tab === t} onPress={() => setTab(t)} />)}
           </View>
           {listTab && (
             <Text style={styles.muted}>

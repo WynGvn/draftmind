@@ -11,7 +11,7 @@ import type { ScoringPreset } from '@/lib/types';
 
 const TEAM_COUNTS = [8, 10, 12, 14, 16];
 
-export default function LeagueScreen() {
+export function LeagueView() {
   const { settings, setSettings, nfl, newsStatus } = useData();
   const [username, setUsername] = useState('');
   const [leagues, setLeagues] = useState<SleeperLeague[] | null>(null);
@@ -151,7 +151,7 @@ export default function LeagueScreen() {
           ESPN and Yahoo league import are coming in a later version.
         </Text>
 
-        <Pressable onPress={() => router.push('/report')} accessibilityRole="button">
+        <Pressable onPress={() => router.navigate({ pathname: '/team', params: { view: 'report', t: String(Date.now()) } })} accessibilityRole="button">
           <Card style={{ borderColor: colors.accentDim }}>
             <H2>Report Card</H2>
             <Text style={styles.muted}>Sync your team from Sleeper or ESPN, or paste your roster from Yahoo, NFL, CBS or any site, and get graded.</Text>

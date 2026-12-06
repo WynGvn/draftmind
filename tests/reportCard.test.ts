@@ -98,3 +98,19 @@ test('pasted rosters from any app match players, including defenses', () => {
   assert.equal(espnLeagueId('98765'), '98765');
   assert.equal(espnLeagueId('hello'), null);
 });
+
+import { assignPicks } from '../src/lib/leagueSync.ts';
+
+test('draft picks are assigned by draft slot, following traded picks', () => {
+  // Slot 1 belongs to roster 7, slot 2 to roster 3. The pick's own roster_id is wrong (slot number).
+  const raw = [
+    { player_id: 'p1', roster_id: 1, picked_by: 'u7', round: 1, pick_no: 1, draft_slot: 1 },
+    { player_id: 'p2', roster_id: 2, picked_by: 'u3', round: 1, pick_no: 2, draft_slot: 2 },
+    { player_id: 'p3', roster_id: 2, picked_by: 'u7', round: 2, pick_no: 3, draft_slot: 2 },
+  ];
+  const owners = new Map<string | undefined, string>([['u7', '7'], ['u3', '3']]);
+  const picks = assignPicks(raw, { '1': 7, '2': 3 }, [{ round: 2, roster_id: 3, owner_id: 7 }], owners);
+  assert.deepEqual(picks.map((p) => p.teamId), ['7', '3', '7']);
+  // Without draft order, fall back to who made the pick.
+  assert.deepEqual(assignPicks(raw, null, [], owners).map((p) => p.teamId), ['7', '3', '7']);
+});

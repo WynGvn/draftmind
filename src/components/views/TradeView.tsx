@@ -1,0 +1,170 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { useState } from 'react';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Headshot } from '@/components/Headshot';
+import { PlayerPicker } from '@/components/PlayerPicker';
+import { Button, Card, colors, InjuryTag, Screen, styles } from '@/components/ui';
+import { formatLabel } from '@/lib/scoring';
+import { useData } from '@/lib/store';
+import { useTradeValues } from '@/lib/useTradeValues';
+import { analyzeTrade, type TradeValue } from '@/lib/tradeEngine';
+import type { Player } from '@/lib/types';
+
+
+export function TradeView() {
+  const { settings } = useData();
+  const [give, setGive] = useState<Player[]>([]);
+  const [get, setGet] = useState<Player[]>([]);
+  const [picking, setPicking] = useState<'give' | 'get' | null>(null);
+
+  const { values, gamesLeft } = useTradeValues();
+
+  const result = give.length && get.length ? analyzeTrade(give, get, values) : null;
+  const chosen = new Set([...give, ...get].map((p) => p.id));
+
+  const add = (p: Player) => {
+    if (picking === 'give') setGive((list) => [...list, p]);
+    if (picking === 'get') setGet((list) => [...list, p]);
+    setPicking(null);
+  };
+
+  return (
+    <Screen>
+      <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 40 }}>
+        <Text style={[styles.muted, { marginBottom: 12 }]}>
+          Values use DraftMind's rest-of-season projections ({gamesLeft} game{gamesLeft === 1 ? '' : 's'} left) in{' '}
+          {formatLabel(settings)}, measured against a replacement player at each position.
+        </Text>
+
+        <SideCard
+          title="You give"
+          icon="arrow-up-circle"
+          tint={colors.danger}
+          players={give}
+          values={values}
+          onAdd={() => setPicking('give')}
+          onRemove={(id) => setGive((l) => l.filter((p) => p.id !== id))}
+        />
+        <View style={{ alignItems: 'center', marginVertical: -4, zIndex: 1 }}>
+          <View style={{ backgroundColor: colors.card, borderRadius: 999, borderWidth: 1, borderColor: colors.border, padding: 6 }}>
+            <Ionicons name="swap-vertical" size={22} color={colors.accent} />
+          </View>
+        </View>
+        <SideCard
+          title="You get"
+          icon="arrow-down-circle"
+          tint={colors.good}
+          players={get}
+          values={values}
+          onAdd={() => setPicking('get')}
+          onRemove={(id) => setGet((l) => l.filter((p) => p.id !== id))}
+        />
+
+        {result ? (
+          <Card style={{ marginTop: 8, borderColor: result.verdict === 'win' ? colors.good : result.verdict === 'lose' ? colors.danger : colors.border, borderWidth: 2 }}>
+            <Text style={{ fontSize: 24, fontWeight: '900', color: result.verdict === 'win' ? colors.good : result.verdict === 'lose' ? colors.danger : colors.text }}>
+              {result.headline}
+            </Text>
+            <CompareBar give={result.give.total} get={result.get.total} />
+            {result.reasons.map((r) => (
+              <View key={r} style={[styles.row, { alignItems: 'flex-start', marginTop: 8 }]}>
+                <Text style={{ color: colors.muted, marginRight: 8 }}>•</Text>
+                <Text style={[styles.text, { flex: 1, lineHeight: 21 }]}>{r}</Text>
+              </View>
+            ))}
+            <Text style={[styles.muted, { marginTop: 12 }]}>
+              This compares value only; check your own lineup needs and bye weeks before accepting.
+            </Text>
+          </Card>
+        ) : (
+          <Text style={[styles.muted, { textAlign: 'center', marginTop: 16 }]}>Add at least one player to each side to see the verdict.</Text>
+        )}
+
+        {(give.length > 0 || get.length > 0) && (
+          <View style={{ marginTop: 8 }}>
+            <Button label="Start over" kind="secondary" onPress={() => { setGive([]); setGet([]); }} />
+          </View>
+        )}
+      </ScrollView>
+
+      <PlayerPicker
+        visible={picking !== null}
+        title={picking === 'give' ? 'Add a player you give' : 'Add a player you get'}
+        exclude={chosen}
+        sortValue={(p) => values.get(p.id)?.value ?? 0}
+        rightText={(p) => String(Math.round(values.get(p.id)?.value ?? 0))}
+        onPick={add}
+        onClose={() => setPicking(null)}
+      />
+    </Screen>
+  );
+}
+
+function SideCard({
+  title, icon, tint, players, values, onAdd, onRemove,
+}: {
+  title: string;
+  icon: React.ComponentProps<typeof Ionicons>['name'];
+  tint: string;
+  players: Player[];
+  values: Map<string, TradeValue>;
+  onAdd: () => void;
+  onRemove: (id: string) => void;
+}) {
+  return (
+    <Card>
+      <View style={[styles.row, { marginBottom: 8 }]}>
+        <Ionicons name={icon} size={22} color={tint} />
+        <Text style={[styles.h2, { marginBottom: 0, marginLeft: 8 }]}>{title}</Text>
+      </View>
+      {players.map((p) => {
+        const v = values.get(p.id);
+        return (
+          <View key={p.id} style={[styles.row, { paddingVertical: 8, borderTopWidth: 1, borderTopColor: colors.border }]}>
+            <Headshot player={p} size={40} />
+            <View style={{ flex: 1, marginLeft: 10 }}>
+              <View style={styles.row}>
+                <Text style={[styles.text, { fontWeight: '700', flexShrink: 1 }]} numberOfLines={1}>{p.name}</Text>
+                <InjuryTag status={p.injury} />
+              </View>
+              <Text style={styles.muted}>
+                {p.pos} {p.team ?? 'FA'} · {v ? `${Math.round(v.ros)} pts rest of season` : 'no projection'}
+              </Text>
+            </View>
+            <View style={{ alignItems: 'flex-end', marginRight: 10 }}>
+              <Text style={{ fontWeight: '800', fontSize: 17, color: colors.text }}>{v ? Math.round(v.value) : 0}</Text>
+              <Text style={{ fontSize: 10, color: colors.muted }}>value</Text>
+            </View>
+            <Pressable onPress={() => onRemove(p.id)} accessibilityRole="button" accessibilityLabel={`Remove ${p.name}`} hitSlop={10}>
+              <Ionicons name="close-circle" size={22} color={colors.muted} />
+            </Pressable>
+          </View>
+        );
+      })}
+      <Pressable
+        onPress={onAdd}
+        accessibilityRole="button"
+        style={({ pressed }) => [styles.row, { justifyContent: 'center', paddingVertical: 12, marginTop: 4, borderRadius: 10, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.accent, opacity: pressed ? 0.6 : 1 }]}
+      >
+        <Ionicons name="add" size={20} color={colors.accent} />
+        <Text style={{ color: colors.accent, fontWeight: '700', marginLeft: 4 }}>Add player</Text>
+      </Pressable>
+    </Card>
+  );
+}
+
+function CompareBar({ give, get }: { give: number; get: number }) {
+  const total = Math.max(give + get, 1);
+  return (
+    <View style={{ marginVertical: 12 }}>
+      <View style={{ flexDirection: 'row', height: 14, borderRadius: 7, overflow: 'hidden', backgroundColor: colors.cardAlt }}>
+        <View style={{ width: `${(give / total) * 100}%`, backgroundColor: colors.danger }} />
+        <View style={{ width: `${(get / total) * 100}%`, backgroundColor: colors.good }} />
+      </View>
+      <View style={[styles.row, { justifyContent: 'space-between', marginTop: 4 }]}>
+        <Text style={styles.muted}>You give: {Math.round(give)}</Text>
+        <Text style={styles.muted}>You get: {Math.round(get)}</Text>
+      </View>
+    </View>
+  );
+}

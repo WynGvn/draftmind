@@ -41,10 +41,10 @@ export default function TabLayout() {
       }}
     >
       <Tabs.Screen name="index" options={{ title: 'Home', headerShown: false, tabBarIcon: icon('home') }} />
+      <Tabs.Screen name="week" options={{ title: 'This Week', tabBarIcon: icon('calendar') }} />
       <Tabs.Screen name="players" options={{ title: 'Players', tabBarIcon: icon('people') }} />
-      <Tabs.Screen name="draft" options={{ title: 'Mock Draft', tabBarIcon: icon('flash') }} />
-      <Tabs.Screen name="news" options={{ title: 'News', tabBarIcon: icon('newspaper') }} />
-      <Tabs.Screen name="league" options={{ title: 'My League', tabBarIcon: icon('trophy') }} />
+      <Tabs.Screen name="team" options={{ title: 'My Team', tabBarIcon: icon('shield') }} />
+      <Tabs.Screen name="draft" options={{ title: 'Draft', headerTitle: 'Mock Draft', tabBarIcon: icon('flash') }} />
     </Tabs>
   );
 }

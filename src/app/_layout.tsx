@@ -19,6 +19,8 @@ export default function RootLayout() {
         <Stack.Screen name="trade" options={{ title: 'Trade Analyzer' }} />
         <Stack.Screen name="startsit" options={{ title: 'Start / Sit' }} />
         <Stack.Screen name="report" options={{ title: 'Report Card' }} />
+        <Stack.Screen name="news" options={{ title: 'News' }} />
+        <Stack.Screen name="league" options={{ title: 'League settings' }} />
       </Stack>
     </DataProvider>
   );

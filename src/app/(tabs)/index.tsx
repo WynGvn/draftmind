@@ -19,15 +19,11 @@ type IconName = React.ComponentProps<typeof Ionicons>['name'];
 const withStamp = (to: Href): Href =>
   typeof to === 'string' ? to : { ...to, params: { ...(to.params ?? {}), t: String(Date.now()) } };
 
-const TOOLS: { title: string; sub: string; icon: IconName; color: string; to: Href }[] = [
-  { title: 'Start / Sit', sub: 'Matchups and who to play', icon: 'checkmark-circle', color: '#167A99', to: '/startsit' },
-  { title: 'Mock Draft', sub: 'Draft against real ADP', icon: 'flash', color: '#0E7C4A', to: '/draft' },
-  { title: 'Report Card', sub: 'Grade your team and draft', icon: 'ribbon', color: '#C8372D', to: '/report' },
-  { title: 'Trade Analyzer', sub: 'See who wins a deal', icon: 'swap-horizontal', color: '#7A3FC4', to: '/trade' },
-  { title: 'Rankings', sub: 'Value in your format', icon: 'list', color: '#1F6FD1', to: { pathname: '/players', params: { sort: 'value' } } },
-  { title: 'Next Man Up', sub: 'Handcuffs worth a pickup', icon: 'people', color: '#B9740A', to: { pathname: '/news', params: { tab: 'opportunity' } } },
-  { title: 'Trending', sub: 'Hot waiver adds', icon: 'trending-up', color: '#16A36A', to: { pathname: '/news', params: { tab: 'adds' } } },
-  { title: 'My League', sub: 'Sync Sleeper or set scoring', icon: 'trophy', color: '#A07A00', to: '/league' },
+const QUICK: { label: string; icon: IconName; color: string; to: Href }[] = [
+  { label: 'Start / Sit', icon: 'checkmark-circle', color: '#167A99', to: { pathname: '/week', params: { view: 'startsit' } } },
+  { label: 'Waivers', icon: 'trending-up', color: '#16A36A', to: { pathname: '/week', params: { view: 'waivers' } } },
+  { label: 'Report Card', icon: 'ribbon', color: '#C8372D', to: { pathname: '/team', params: { view: 'report' } } },
+  { label: 'Trades', icon: 'swap-horizontal', color: '#7A3FC4', to: { pathname: '/team', params: { view: 'trade' } } },
 ];
 
 interface Edge {
@@ -101,7 +97,6 @@ export default function HomeScreen() {
     return out;
   }, [players, model, healthyModel, settings, adds, ranked, inSeason, weekPoints]);
 
-  const half = (Math.min(width, 700) - 16 * 2 - 10) / 2;
   const subtitle = [
     inSeason ? `Week ${nfl?.week}` : nfl ? `${nfl.league_season || nfl.season} season` : null,
     settings.leagueId ? settings.name : null,
@@ -135,7 +130,7 @@ export default function HomeScreen() {
             <Text style={{ color: '#FFFFFF', fontSize: 24, fontWeight: '900', marginLeft: 8, letterSpacing: -0.5 }}>DraftMind</Text>
           </View>
           <Pressable
-            onPress={() => router.navigate('/league')}
+            onPress={() => router.push('/league')}
             accessibilityRole="button"
             accessibilityLabel={`League format ${formatLabel(settings)}. Change`}
             style={{ flexDirection: 'row', alignItems: 'center', borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.55)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 }}
@@ -146,7 +141,7 @@ export default function HomeScreen() {
         </View>
         {!!subtitle && <Text style={{ color: 'rgba(255,255,255,0.75)', marginTop: 6, fontSize: 15 }}>{subtitle}</Text>}
         {!settings.leagueId && (
-          <Pressable onPress={() => router.navigate('/league')} accessibilityRole="link" style={{ marginTop: 6 }}>
+          <Pressable onPress={() => router.push('/league')} accessibilityRole="link" style={{ marginTop: 6 }}>
             <Text style={{ color: colors.gold, fontWeight: '700', fontSize: 15 }}>Import your Sleeper league →</Text>
           </Pressable>
         )}
@@ -199,35 +194,28 @@ export default function HomeScreen() {
         ))}
       </View>
 
-      {/* Tools */}
-      <Text style={{ fontSize: 18, fontWeight: '800', color: colors.text, marginTop: 24, marginBottom: 10, marginHorizontal: 16 }}>Tools</Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingHorizontal: 16 }}>
-        {TOOLS.map((t) => (
+      {/* Quick links */}
+      <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 16, marginTop: 16 }}>
+        {QUICK.map((q) => (
           <Pressable
-            key={t.title}
-            onPress={() => router.navigate(withStamp(t.to))}
+            key={q.label}
+            onPress={() => router.navigate(withStamp(q.to))}
             accessibilityRole="button"
             style={({ pressed }) => ({
-              width: half,
-              backgroundColor: colors.card,
+              flex: 1,
+              alignItems: 'center',
+              paddingVertical: 12,
               borderRadius: 14,
+              backgroundColor: colors.card,
               borderWidth: 1,
               borderColor: colors.border,
-              padding: 12,
-              flexDirection: 'row',
-              alignItems: 'center',
               opacity: pressed ? 0.7 : 1,
             })}
           >
-            <View style={{ width: 40, height: 40, borderRadius: 10, backgroundColor: t.color + '1F', alignItems: 'center', justifyContent: 'center' }}>
-              <Ionicons name={t.icon} size={22} color={t.color} />
-            </View>
-            <View style={{ flex: 1, marginLeft: 10 }}>
-              <Text style={{ color: colors.text, fontWeight: '700', fontSize: 14 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
-                {t.title}
-              </Text>
-              <Text style={{ color: colors.muted, fontSize: 12 }} numberOfLines={2}>{t.sub}</Text>
-            </View>
+            <Ionicons name={q.icon} size={24} color={q.color} />
+            <Text style={{ color: colors.text, fontSize: 12, fontWeight: '700', marginTop: 4 }} numberOfLines={1}>
+              {q.label}
+            </Text>
           </Pressable>
         ))}
       </View>
@@ -235,12 +223,12 @@ export default function HomeScreen() {
       {/* Latest news */}
       <View style={[styles.row, { justifyContent: 'space-between', marginTop: 24, marginBottom: 10, marginHorizontal: 16 }]}>
         <Text style={{ fontSize: 18, fontWeight: '800', color: colors.text }}>Latest news</Text>
-        <Pressable onPress={() => router.navigate(withStamp({ pathname: '/news', params: { tab: 'headlines' } }))} accessibilityRole="link" hitSlop={8}>
+        <Pressable onPress={() => router.push('/news')} accessibilityRole="link" hitSlop={8}>
           <Text style={{ color: colors.accent, fontWeight: '700' }}>See all</Text>
         </Pressable>
       </View>
       <View style={{ backgroundColor: colors.card, marginHorizontal: 16, borderRadius: 14, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' }}>
-        {news.filter((n) => n.playerIds.length > 0).slice(0, 5).map((item) => (
+        {news.filter((n) => n.playerIds.length > 0).slice(0, 4).map((item) => (
           <NewsCard key={item.id} item={item} players={players} />
         ))}
         {news.length === 0 && (
