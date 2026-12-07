@@ -160,3 +160,23 @@ test('yards per carry is regressed hard: a hot stretch does not make a back elit
   assert.ok(b > a, 'a real gain should still register');
   assert.ok(b < a * 1.3, `${b} should stay well under a 75% jump from ${a}`);
 });
+
+test('the role prior follows actual usage, not a stale depth chart', () => {
+  // RB2 on the chart is the one carrying the ball; RB1 on the chart barely plays.
+  const flipped = season().map((l) => {
+    if (l.playerId === 'RB1') return { ...l, stats: { ...l.stats, rush_att: 4, rush_yd: 15 } };
+    if (l.playerId === 'RB2') return { ...l, stats: { ...l.stats, rush_att: 19, rush_yd: 85 } };
+    return l;
+  });
+  const proj = projectAll(roster(), flipped, ctx);
+  const starter = proj.get('RB2')!.week.rush_att;
+  const listed = proj.get('RB1')!.week.rush_att;
+  assert.ok(starter > listed * 2, `the back who actually runs (${starter}) should out-carry the listed starter (${listed})`);
+});
+
+test('a player with almost no history still falls back to the depth chart', () => {
+  // Two games only — below the threshold where usage is allowed to override the chart.
+  const thin = season().filter((l) => l.week <= 2);
+  const proj = projectAll(roster(), thin, ctx);
+  assert.ok(proj.get('RB1')!.week.rush_att > proj.get('RB2')!.week.rush_att);
+});

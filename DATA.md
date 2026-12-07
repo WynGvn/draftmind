@@ -64,8 +64,19 @@ Target share and carry share have **no credible published stabilisation point**.
 advice is to borrow the target-rate figure of about seven games as a proxy — and tested
 against the live board, that proxy dropped Puka Nacua, a consensus top-three receiver, to
 39th, because shrinking an alpha's 30%+ share toward a league-average WR1's 22% is simply
-wrong. `PRIOR_GAMES` is therefore set to 2.5: above the old 1.5, well short of the proxy,
-and the last value in the sweep that moved small samples without casualties.
+wrong.
+
+A milder 2.5 was tried and also reverted, for a more interesting reason: shrinkage is only
+as good as the prior it shrinks toward, and **the depth chart is wrong often enough to
+matter**. On the current data, seven of thirty-two teams list someone other than their own
+lead rusher at depth 1 — the Rams have Blake Corum first while Kyren Williams carries the
+ball; the Giants list Devin Singletary over Cam Skattebo's 143 attempts. Weighting that
+prior more heavily projected Corum for more carries than he actually gets and cut Kenneth
+Walker from RB5 to RB9.
+
+So `PRIOR_GAMES` stays at 1.5. The fix worth making is not a bigger number but a better
+prior: rank players within a team by observed usage and use *that* for the depth prior,
+falling back to the published chart only for players with little history.
 
 ## Availability
 

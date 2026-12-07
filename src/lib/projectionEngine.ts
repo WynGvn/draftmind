@@ -121,21 +121,20 @@ const ROLE_PRIOR: Record<'rush' | 'tgt' | 'pass', Partial<Record<Position, numbe
 /**
  * How much history (in decay-weighted games) the depth-chart role prior is worth.
  *
- * 1.5 was implausibly low — it let seven games of elevated usage stand as a player's
- * settled role at 82% weight. The stabilisation work suggests something nearer seven
- * games for a receiver's target rate, but there is no published split-half figure for
- * *team target share* specifically, and tested against the live board the seven-game
- * proxy did real damage: it dropped Puka Nacua, a consensus top-three receiver, to 39th,
- * because a genuine alpha's 30%+ share gets dragged toward a league-average WR1's 22%.
- * A constant that fixes one player by breaking a better one is not an improvement.
+ * This was briefly raised to 2.5 on the theory that seven games of elevated usage should
+ * not stand as a settled role at 82% weight. Checked against the live board, that was
+ * wrong, and for a reason worth recording: it assumes the thing being shrunk *toward* is
+ * trustworthy, and the depth chart is not. On the current data seven of thirty-two teams
+ * list someone other than their own lead rusher at depth 1 — the Rams have Blake Corum
+ * first while Kyren Williams carries the ball, and the Giants list Devin Singletary over
+ * Cam Skattebo's 143 attempts. Giving that prior more weight projected Corum for more
+ * carries than he actually gets and cut Kenneth Walker, a genuine every-down back, from
+ * RB5 to RB9.
  *
- * 2.5 is where the sweep stops being free: it pulls small samples back without moving
- * anyone whose role is well established. Beyond it the casualties start. The honest
- * reading is that the last of this gap is not a constant to tune at all — it is market
- * information about whether a hot stretch of usage will hold, which wants a consensus
- * feed rather than another guess here.
+ * Shrinking toward a bad prior is worse than not shrinking far enough. Back to 1.5 until
+ * the prior is derived from observed usage rather than a published depth chart.
  */
-const PRIOR_GAMES = 2.5;
+const PRIOR_GAMES = 1.5;
 
 /**
  * Chance of playing the next game, by Sleeper injury status.
@@ -205,11 +204,57 @@ function shrink(made: number, attempts: number, prior: number, k: number): numbe
   return (made + prior * k) / (attempts + k);
 }
 
-function priorShare(usage: Usage, p: Player): number {
+function priorShare(usage: Usage, p: Player, usageDepth?: number): number {
   const byDepth = ROLE_PRIOR[usage][p.pos];
   if (!byDepth) return 0;
-  const depth = p.depth && p.depth > 0 ? p.depth : byDepth.length + 1;
+  const listed = p.depth && p.depth > 0 ? p.depth : byDepth.length + 1;
+  const depth = usageDepth ?? listed;
   return byDepth[depth - 1] ?? byDepth[byDepth.length - 1] * 0.5;
+}
+
+/**
+ * Where a player really sits in his team's pecking order for one kind of work, judged by
+ * what he has actually been given rather than by the published depth chart.
+ *
+ * The chart is wrong often enough to matter. On current data seven of thirty-two teams
+ * list someone other than their own lead rusher first: the Rams have Blake Corum at depth
+ * 1 while Kyren Williams carries the ball, the Giants list Devin Singletary ahead of Cam
+ * Skattebo's 143 attempts. Since the role prior is what a player's projection is pulled
+ * toward when his sample is thin, pulling him toward the wrong man's workload is worse
+ * than not pulling him at all — which is what happened the one time this prior's weight
+ * was raised.
+ *
+ * Players with real volume are ranked by it; anyone with less than three games of history
+ * keeps his listed spot, because for them the chart is the only evidence there is.
+ */
+const USAGE_DEPTH_MIN_GAMES = 3;
+
+function usageDepths(
+  roster: Player[],
+  histories: Map<string, History>,
+): Map<string, Partial<Record<Usage, number>>> {
+  const out = new Map<string, Partial<Record<Usage, number>>>();
+  for (const usage of ['rush', 'tgt', 'pass'] as Usage[]) {
+    const byPos = new Map<Position, { id: string; vol: number }[]>();
+    for (const p of roster) {
+      const hist = histories.get(p.id);
+      if (!hist || hist.games.length < USAGE_DEPTH_MIN_GAMES || hist.weightSum <= 0) continue;
+      const vol = hist.games.reduce((t, g) => t + n(g.log.stats, USAGE_KEY[usage]) * g.weight, 0) / hist.weightSum;
+      if (vol <= 0) continue;
+      const list = byPos.get(p.pos) ?? [];
+      list.push({ id: p.id, vol });
+      byPos.set(p.pos, list);
+    }
+    for (const list of byPos.values()) {
+      list.sort((a, b) => b.vol - a.vol);
+      list.forEach((entry, i) => {
+        const slot = out.get(entry.id) ?? {};
+        slot[usage] = i + 1;
+        out.set(entry.id, slot);
+      });
+    }
+  }
+  return out;
 }
 
 export function weekAvailability(p: Player): number {
@@ -334,6 +379,7 @@ function buildProfile(
   hist: History | undefined,
   teamTotals: Map<TeamGameKey, { pass_att: number; rush_att: number; rec_tgt: number }>,
   players: Record<string, Player>,
+  usageDepth: Partial<Record<Usage, number>> = {},
 ): Profile {
   const pos = p.pos as 'QB' | 'RB' | 'WR' | 'TE';
   const league = LEAGUE_EFF[pos];
@@ -357,7 +403,7 @@ function buildProfile(
   }
 
   for (const u of ['rush', 'tgt', 'pass'] as Usage[]) {
-    share[u] = (share[u] + priorShare(u, p) * PRIOR_GAMES) / (shareWeight + PRIOR_GAMES);
+    share[u] = (share[u] + priorShare(u, p, usageDepth[u]) * PRIOR_GAMES) / (shareWeight + PRIOR_GAMES);
   }
 
   // Quarterbacks: the depth chart decides who throws; history decides how well.
@@ -607,11 +653,12 @@ export function projectAll(
 
   for (const [teamId, roster] of byTeam) {
     const teamVol = teamPerGame.get(teamId) ?? LEAGUE_TEAM;
-    const profiles = roster
+    const squad = roster
       .filter((p) => SKILL.includes(p.pos))
       // Players with no history and no depth-chart spot rarely matter.
-      .filter((p) => histories.has(p.id) || (p.depth !== null && p.depth <= 4))
-      .map((p) => buildProfile(p, histories.get(p.id), totals, players));
+      .filter((p) => histories.has(p.id) || (p.depth !== null && p.depth <= 4));
+    const depths = usageDepths(squad, histories);
+    const profiles = squad.map((p) => buildProfile(p, histories.get(p.id), totals, players, depths.get(p.id)));
     const byId = new Map(profiles.map((pr) => [pr.player.id, pr]));
 
     // No QB listed first on the depth chart: the one who has thrown the most lately starts.
