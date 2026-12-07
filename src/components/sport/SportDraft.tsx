@@ -1,23 +1,32 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, ScrollView, Text, View } from 'react-native';
 import { FONT } from '@/components/typography';
-import { Button, Card, Chip, colors, H2, styles } from '@/components/ui';
+import { Button, Card, Chip, colors, H2, Metric, PosBadge, Rule, styles } from '@/components/ui';
 import { cpuPick, gradeTeam, rosterOf, suggestPicks, teamForPick, type DraftState } from '@/lib/multi/engine';
+import { planSportDraft, type SDraftPlan } from '@/lib/multi/plan';
 import { starterSlots } from '@/lib/sports';
 import { pts, SPlayerRow, SportGate, useSportBundle } from './common';
 
 const GRADE_COLOR: Record<string, string> = { 'A+': '#0E7C4A', A: '#0E7C4A', B: '#5A9E2F', C: '#8A8F9C', D: '#D98B0B', F: '#DC3B30' };
 
 /** Mock draft for any sport: you against computer teams that draft by value and need. */
+/** Any league size a real draft uses. */
+const TEAM_SIZES = Array.from({ length: 13 }, (_, i) => i + 4);
+
 export function SportDraft() {
-  const { sportId, sport, data, error, refresh, valued, teams, byId } = useSportBundle();
+  const { sportId, sport, data, error, refresh, valued, teams, setTeams, byId } = useSportBundle();
   const rounds = starterSlots(sport) + sport.bench;
   const [slot, setSlot] = useState(1);
   const [state, setState] = useState<DraftState | null>(null);
   const [pos, setPos] = useState('ALL');
+  const [plan, setPlan] = useState<SDraftPlan | null>(null);
+  const [planning, setPlanning] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => setState(null), [sportId, teams]);
+  useEffect(() => {
+    setState(null);
+    setPlan(null);
+  }, [sportId, teams]);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
   const total = teams * rounds;
@@ -74,13 +83,58 @@ export function SportDraft() {
               </Text>
             </Card>
             <Card>
+              <H2>Teams in this draft</H2>
+              <View style={[styles.row, { flexWrap: 'wrap' }]}>
+                {TEAM_SIZES.map((n) => (
+                  <Chip
+                    key={n}
+                    label={String(n)}
+                    active={teams === n}
+                    onPress={() => {
+                      setTeams(n);
+                      setPlan(null);
+                      if (slot > n) setSlot(n);
+                    }}
+                  />
+                ))}
+              </View>
+              <Text style={[styles.muted, { marginTop: 8 }]}>
+                {teams} teams × {rounds} rounds = {teams * rounds} picks. Remembered for {sport.short}.
+              </Text>
+            </Card>
+            <Card>
               <H2>Your draft spot</H2>
               <View style={[styles.row, { flexWrap: 'wrap' }]}>
-                {Array.from({ length: teams }, (_, i) => i + 1).map((n) => <Chip key={n} label={String(n)} active={slot === n} onPress={() => setSlot(n)} />)}
-                <Chip label="Random" onPress={() => setSlot(1 + Math.floor(Math.random() * teams))} />
+                {Array.from({ length: teams }, (_, i) => i + 1).map((n) => (
+                  <Chip key={n} label={String(n)} active={slot === n} onPress={() => { setSlot(n); setPlan(null); }} />
+                ))}
+                <Chip label="Random" onPress={() => { setSlot(1 + Math.floor(Math.random() * teams)); setPlan(null); }} />
               </View>
-              <Text style={[styles.muted, { marginBottom: 10 }]}>Change league size in My Team → League.</Text>
               <Button label="Start draft" onPress={() => setState({ teams, rounds, mySlot: slot, picks: [] })} />
+            </Card>
+            <Card>
+              <H2>Your draft plan</H2>
+              <Text style={[styles.muted, { marginBottom: 10 }]}>
+                Plays the draft out from pick {slot} of {teams} and reports what was usually the right call in each
+                round, and who was still there.
+              </Text>
+              <Button
+                label={plan ? 'Plan again' : 'Plan my draft'}
+                kind="secondary"
+                loading={planning}
+                onPress={() => {
+                  setPlanning(true);
+                  // Let the spinner paint before a second of simulation blocks the thread.
+                  setTimeout(() => {
+                    try {
+                      setPlan(planSportDraft(valued, sport, { teams, rounds, slot, slots: sport.slots }, { drafts: 12 }));
+                    } finally {
+                      setPlanning(false);
+                    }
+                  }, 30);
+                }}
+              />
+              {plan && <SportPlanView plan={plan} />}
             </Card>
           </ScrollView>
         ) : (
@@ -160,5 +214,52 @@ export function SportDraft() {
         )
       }
     </SportGate>
+  );
+}
+
+/**
+ * The plan, round by round. Percentages are how often something happened across the
+ * drafts played, so "C 70%" means a centre was the right call seven times in ten from
+ * this slot — not a guess dressed up as a number.
+ */
+function SportPlanView({ plan }: { plan: SDraftPlan }) {
+  return (
+    <View style={{ marginTop: 14 }}>
+      <Text style={[styles.text, { marginBottom: 2 }]}>{plan.summary}</Text>
+      <View style={[styles.row, { marginTop: 10, marginBottom: 6 }]}>
+        <Metric value={plan.projected.toLocaleString()} unit="starter pts" />
+        <View style={{ width: 18 }} />
+        <Metric value={`${plan.finish}`} unit={`of ${plan.teams}`} />
+        <View style={{ width: 18 }} />
+        <Metric value={`${plan.drafts}`} unit="drafts played" size="sm" tone="dim" />
+      </View>
+      <Rule lead={colors.accent} style={{ marginBottom: 4 }} />
+      {plan.rounds.map((r) => (
+        <View key={r.round} style={{ paddingVertical: 9, borderTopWidth: r.round === 1 ? 0 : 1, borderTopColor: colors.border }}>
+          <View style={[styles.row, { justifyContent: 'space-between' }]}>
+            <Text style={[styles.text, { fontWeight: '800' }]}>
+              Round {r.round}
+              <Text style={styles.muted}>{`  pick ${r.overall}`}</Text>
+            </Text>
+            <View style={styles.row}>
+              {r.positions.slice(0, 2).map((p) => (
+                <View key={p.pos} style={{ marginLeft: 6 }}>
+                  <PosBadge pos={p.pos} />
+                </View>
+              ))}
+            </View>
+          </View>
+          <Text style={[styles.muted, { marginTop: 2 }]}>{r.advice}</Text>
+          {r.targets.length > 0 && (
+            <Text style={[styles.muted, { marginTop: 2 }]}>
+              Aim for: {r.targets.map((t) => `${t.player.name} (there ${Math.round(t.available * 100)}% of the time)`).join(', ')}
+            </Text>
+          )}
+          {r.gone.length > 0 && (
+            <Text style={[styles.muted, { marginTop: 2 }]}>Usually gone: {r.gone.map((t) => t.player.name).join(', ')}</Text>
+          )}
+        </View>
+      ))}
+    </View>
   );
 }

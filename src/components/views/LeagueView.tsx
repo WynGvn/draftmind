@@ -10,7 +10,8 @@ import {
 import { useData } from '@/lib/store';
 import type { ScoringPreset } from '@/lib/types';
 
-const TEAM_COUNTS = [8, 10, 12, 14, 16];
+/** Every league size a real draft uses, 4 through 16. */
+const TEAM_COUNTS = Array.from({ length: 13 }, (_, i) => i + 4);
 
 export function LeagueView() {
   const { settings, setSettings, newsStatus } = useData();

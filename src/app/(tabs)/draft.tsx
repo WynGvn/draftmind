@@ -4,28 +4,57 @@ import { SportDraft } from '@/components/sport/SportDraft';
 import { useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, ScrollView, Text, View } from 'react-native';
 import { PlayerRow } from '@/components/PlayerRow';
-import { Button, Card, Chip, colors, H2, LoadingState, PosBadge, Screen, styles } from '@/components/ui';
+import { Button, Card, Chip, colors, H2, LoadingState, Metric, PosBadge, Rule, Screen, styles } from '@/components/ui';
 import { aiServerUrl, getDraftAdvice, type AiAdvice } from '@/lib/ai';
 import {
   advanceToUser, applyPick, availablePlayers, bestLineup, gradeDraft, isComplete, letterGrade, makeRng,
   newDraft, onTheClock, picksUntilNextTurn, suggest, teamRoster, totalPicks, type DraftState,
 } from '@/lib/draftEngine';
+import { planDraft, type DraftPlan } from '@/lib/draftPlan';
 import { formatLabel } from '@/lib/scoring';
 import { sourceLabel, useData } from '@/lib/store';
 import { POSITIONS, type Position, type RankedPlayer } from '@/lib/types';
+
+/** Any league size a real draft uses. */
+const TEAM_SIZES = Array.from({ length: 13 }, (_, i) => i + 4);
 
 function DraftScreen() {
   const { ranked, byId, settings, loading, projectionSource, adpYear } = useData();
   const [draft, setDraft] = useState<DraftState | null>(null);
   const [slot, setSlot] = useState<number | 'random'>('random');
+  // The draft can be any size without touching your league's own settings.
+  const [teams, setTeams] = useState(settings.teams);
+  const [plan, setPlan] = useState<DraftPlan | null>(null);
+  const [planning, setPlanning] = useState(false);
   const rng = useRef(makeRng(Date.now()));
+  const draftSettings = useMemo(() => ({ ...settings, teams }), [settings, teams]);
 
   if (loading && ranked.length === 0) return <LoadingState message="Loading players…" />;
 
+  function pickTeams(n: number) {
+    setTeams(n);
+    setPlan(null);
+    // A slot that no longer exists would start the draft in the wrong seat.
+    if (slot !== 'random' && slot >= n) setSlot(n - 1);
+  }
+
+  function makePlan() {
+    if (slot === 'random') return;
+    setPlanning(true);
+    // Let the spinner paint before a second of simulation blocks the thread.
+    setTimeout(() => {
+      try {
+        setPlan(planDraft(ranked, draftSettings, slot + 1, { drafts: 16 }));
+      } finally {
+        setPlanning(false);
+      }
+    }, 30);
+  }
+
   function start() {
-    const userTeam = slot === 'random' ? Math.floor(Math.random() * settings.teams) : slot;
+    const userTeam = slot === 'random' ? Math.floor(Math.random() * teams) : slot;
     rng.current = makeRng(Date.now());
-    setDraft(advanceToUser(newDraft(settings, userTeam), ranked, byId, rng.current));
+    setDraft(advanceToUser(newDraft(draftSettings, userTeam), ranked, byId, rng.current));
   }
 
   if (!draft) {
@@ -35,7 +64,7 @@ function DraftScreen() {
           <Card>
             <H2>Mock draft</H2>
             <Text style={styles.muted}>
-              Draft against {settings.teams - 1} computer managers using {formatLabel(settings)} rankings. You get
+              Draft against {teams - 1} computer managers using {formatLabel(settings)} rankings. You get
               pick suggestions every turn{aiServerUrl() ? ', plus AI advice on demand' : ''}.
             </Text>
             <Text style={[styles.muted, { marginTop: 8 }]}>
@@ -51,14 +80,45 @@ function DraftScreen() {
             )}
           </Card>
           <Card>
+            <Text style={[styles.text, { marginBottom: 10 }]}>Teams in this draft</Text>
+            <View style={[styles.row, { flexWrap: 'wrap' }]}>
+              {TEAM_SIZES.map((n) => (
+                <Chip key={n} label={String(n)} active={teams === n} onPress={() => pickTeams(n)} />
+              ))}
+            </View>
+            <Text style={[styles.muted, { marginTop: 8 }]}>
+              {teams === settings.teams
+                ? `${teams} teams, the same as your league.`
+                : `${teams} teams for this mock; your league stays at ${settings.teams}.`}
+            </Text>
+          </Card>
+          <Card>
             <Text style={[styles.text, { marginBottom: 10 }]}>Your draft slot</Text>
             <View style={[styles.row, { flexWrap: 'wrap' }]}>
-              <Chip label="Random" active={slot === 'random'} onPress={() => setSlot('random')} />
-              {Array.from({ length: settings.teams }, (_, i) => (
-                <Chip key={i} label={String(i + 1)} active={slot === i} onPress={() => setSlot(i)} />
+              <Chip label="Random" active={slot === 'random'} onPress={() => { setSlot('random'); setPlan(null); }} />
+              {Array.from({ length: teams }, (_, i) => (
+                <Chip key={i} label={String(i + 1)} active={slot === i} onPress={() => { setSlot(i); setPlan(null); }} />
               ))}
             </View>
           </Card>
+
+          <Card>
+            <H2>Your draft plan</H2>
+            <Text style={[styles.muted, { marginBottom: 10 }]}>
+              {slot === 'random'
+                ? 'Pick a slot above and this plays the draft out many times to show what reaches you in each round.'
+                : `Plays the draft ${16} times from pick ${slot + 1} of ${teams} and reports what was usually the right call in each round.`}
+            </Text>
+            <Button
+              label={plan ? 'Plan again' : 'Plan my draft'}
+              kind="secondary"
+              onPress={makePlan}
+              loading={planning}
+              disabled={slot === 'random' || ranked.length === 0}
+            />
+            {plan && <PlanView plan={plan} />}
+          </Card>
+
           <Button label="Start mock draft" onPress={start} disabled={ranked.length === 0} />
           <Text style={[styles.muted, { textAlign: 'center', marginTop: 10 }]}>
             Change scoring or import your league on the My League tab.
@@ -78,6 +138,58 @@ function DraftScreen() {
       onPick={(id) => setDraft(advanceToUser(applyPick(draft, id), ranked, byId, rng.current))}
       onQuit={() => setDraft(null)}
     />
+  );
+}
+
+/**
+ * The plan, round by round. Percentages are how often something happened across the
+ * drafts played, so "RB 70%" means a running back was the right call seven times in ten
+ * from this slot — not a guess dressed up as a number.
+ */
+function PlanView({ plan }: { plan: DraftPlan }) {
+  return (
+    <View style={{ marginTop: 14 }}>
+      <Text style={[styles.text, { marginBottom: 2 }]}>{plan.summary}</Text>
+      <View style={[styles.row, { marginTop: 10, marginBottom: 6 }]}>
+        <Metric value={plan.projected.toLocaleString()} unit="starter pts" />
+        <View style={{ width: 18 }} />
+        <Metric value={`${plan.finish}`} unit={`of ${plan.teams}`} />
+        <View style={{ width: 18 }} />
+        <Metric value={`${plan.drafts}`} unit="drafts played" size="sm" tone="dim" />
+      </View>
+      <Rule lead={colors.accent} style={{ marginBottom: 4 }} />
+      {plan.rounds.map((r) => (
+        <View key={r.round} style={{ paddingVertical: 9, borderTopWidth: r.round === 1 ? 0 : 1, borderTopColor: colors.border }}>
+          <View style={[styles.row, { justifyContent: 'space-between' }]}>
+            <Text style={[styles.text, { fontWeight: '800' }]}>
+              Round {r.round}
+              <Text style={styles.muted}>{`  pick ${r.overall}`}</Text>
+            </Text>
+            <View style={styles.row}>
+              {r.positions.slice(0, 2).map((p) => (
+                <View key={p.pos} style={{ marginLeft: 6 }}>
+                  <PosBadge pos={p.pos} />
+                </View>
+              ))}
+            </View>
+          </View>
+          <Text style={[styles.muted, { marginTop: 2 }]}>{r.advice}</Text>
+          {r.targets.length > 0 && (
+            <Text style={[styles.muted, { marginTop: 2 }]}>
+              Aim for:{' '}
+              {r.targets
+                .map((t) => `${t.player.name} (there ${Math.round(t.available * 100)}% of the time)`)
+                .join(', ')}
+            </Text>
+          )}
+          {r.gone.length > 0 && (
+            <Text style={[styles.muted, { marginTop: 2 }]}>
+              Usually gone: {r.gone.map((t) => t.player.name).join(', ')}
+            </Text>
+          )}
+        </View>
+      ))}
+    </View>
   );
 }
 

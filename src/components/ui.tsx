@@ -167,7 +167,7 @@ export function Metric({
   );
 }
 
-export function PosBadge({ pos }: { pos: Position }) {
+export function PosBadge({ pos }: { pos: string }) {
   const color = posColor(pos);
   // Colour as a mark, never as a block: text, an 8% tint and a 35% hairline.
   return (
