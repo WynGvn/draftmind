@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { RefreshControl, ScrollView, Text, View } from 'react-native';
+import { FONT } from '@/components/typography';
 import { NewsCard } from '@/components/NewsCard';
 import { PlayerRow } from '@/components/PlayerRow';
 import { Card, Chip, colors, H2, Screen, styles } from '@/components/ui';
@@ -20,14 +21,25 @@ const TAB_LABELS: Record<Tab, string> = {
 };
 
 /**
- * Version 1 "news": what fantasy managers are doing (Sleeper trending adds/drops) and the
- * current injury report. Written news articles need a licensed news feed (see README).
+ * News and player-movement lists. `tabs` limits which lists show (in the order given);
+ * any list the chosen league has no data for is dropped, so a soccer league shows
+ * headlines and injuries without empty waiver tabs.
  */
-/** News and player-movement lists. `tabs` limits which lists show (in the order given). */
-export function NewsView({ tabs = ['headlines', 'opportunity', 'adds', 'drops', 'injuries'] }: { tabs?: Tab[] }) {
-  const { players, ranked, model, healthyModel, settings, news, newsLoading, refreshNews, newsStatus } = useData();
+export function NewsView({ tabs: wanted = ['headlines', 'opportunity', 'adds', 'drops', 'injuries'] }: { tabs?: Tab[] }) {
+  const { players, ranked, model, healthyModel, settings, league, support, news, newsLoading, refreshNews, newsStatus } = useData();
+  const tabs = useMemo(() => {
+    const allowed = wanted.filter(
+      (t) => (t === 'adds' || t === 'drops' ? support.trending : t === 'opportunity' ? support.nextManUp : true),
+    );
+    return allowed.length ? allowed : (['headlines'] as Tab[]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wanted.join(','), support.trending, support.nextManUp]);
   const params = useLocalSearchParams<{ tab?: string }>();
   const [tab, setTab] = useState<Tab>(tabs[0]);
+  // A league switch can take away the list that was open.
+  useEffect(() => {
+    if (!tabs.includes(tab)) setTab(tabs[0]);
+  }, [tabs, tab]);
   // Opened from a link: jump to that list.
   useEffect(() => {
     const wanted = params.tab as Tab | undefined;
@@ -41,6 +53,7 @@ export function NewsView({ tabs = ['headlines', 'opportunity', 'adds', 'drops', 
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async (force = false) => {
+    if (!support.trending) return;
     setLoading(true);
     setError(null);
     try {
@@ -52,7 +65,7 @@ export function NewsView({ tabs = ['headlines', 'opportunity', 'adds', 'drops', 
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [support.trending]);
 
   useEffect(() => {
     load();
@@ -63,8 +76,11 @@ export function NewsView({ tabs = ['headlines', 'opportunity', 'adds', 'drops', 
     [ranked],
   );
 
-  // Players whose role grows because a teammate is hurt (from the DraftMind model).
-  const nextUp = useMemo(() => findNextManUp(players, model, healthyModel, settings), [players, model, healthyModel, settings]);
+  // Players whose role grows because a teammate is hurt (from the Fantasy Scout model).
+  const nextUp = useMemo(
+    () => (support.nextManUp ? findNextManUp(players, model, healthyModel, settings) : []),
+    [players, model, healthyModel, settings, support.nextManUp],
+  );
 
   const trending = tab === 'adds' ? adds : drops;
   const listTab = tab === 'adds' || tab === 'drops';
@@ -91,7 +107,7 @@ export function NewsView({ tabs = ['headlines', 'opportunity', 'adds', 'drops', 
             </Text>
           )}
           {tab === 'injuries' && (
-            <Text style={styles.muted}>Current injury designations for fantasy-relevant players.</Text>
+            <Text style={styles.muted}>Current injury and availability designations for {league.name} players.</Text>
           )}
           {tab === 'headlines' && (
             <View>
@@ -101,7 +117,7 @@ export function NewsView({ tabs = ['headlines', 'opportunity', 'adds', 'drops', 
               </Text>
               <View style={[styles.row, { marginTop: 8 }]}>
                 <Chip label="Fantasy players only" active={playersOnly} onPress={() => setPlayersOnly(true)} />
-                <Chip label="All NFL" active={!playersOnly} onPress={() => setPlayersOnly(false)} />
+                <Chip label={`All ${league.name}`} active={!playersOnly} onPress={() => setPlayersOnly(false)} />
               </View>
             </View>
           )}
@@ -140,8 +156,8 @@ export function NewsView({ tabs = ['headlines', 'opportunity', 'adds', 'drops', 
                 onPress={() => router.push({ pathname: '/player/[id]', params: { id: o.player.id } })}
               />
               <Text style={[styles.muted, { paddingHorizontal: 14, paddingBottom: 10, marginTop: -4 }]}>
-                <Text style={{ color: colors.accent, fontWeight: '800' }}>{o.role}. </Text>
-                <Text style={{ color: colors.text, fontWeight: '600' }}>
+                <Text style={{ fontFamily: FONT, color: colors.accent, fontWeight: '800' }}>{o.role}. </Text>
+                <Text style={{ fontFamily: FONT, color: colors.text, fontWeight: '600' }}>
                   Filling in for {o.causes.map((c) => `${c.name} (${c.injury})`).join(' and ')}.{' '}
                 </Text>
                 {o.notes.join(' ')}

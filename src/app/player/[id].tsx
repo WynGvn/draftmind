@@ -1,13 +1,16 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { Pressable, ScrollView, Text, View } from 'react-native';
+import { FONT } from '@/components/typography';
 import { GradeBadge, VERDICT_COLORS } from '@/components/MatchupBadge';
 import { NewsCard, openArticle } from '@/components/NewsCard';
 import { Card, colors, H2, InjuryTag, PosBadge, Screen, styles } from '@/components/ui';
 import { timeAgo } from '@/lib/newsParse';
-import { moreLinks, NEWS_SOURCES } from '@/lib/newsSources';
+import { moreLinks } from '@/lib/newsSources';
 import { formatLabel, pointsFor } from '@/lib/scoring';
+import { playerUrl } from '@/lib/espn';
+import { readStat, type ScoringProfile } from '@/lib/sports';
 import { useData } from '@/lib/store';
-import type { StatLine } from '@/lib/types';
+import type { Position, StatLine } from '@/lib/types';
 
 const STAT_LABELS: [string, string][] = [
   ['gp', 'Games'],
@@ -31,13 +34,16 @@ const STAT_LABELS: [string, string][] = [
 
 export default function PlayerScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { players, byId, ranked, settings, stats, sleeperProjections, seasonPoints, model, nfl, newsByPlayer, newsStatus, newsLoading, matchups, startSitResults } = useData();
+  const {
+    players, byId, ranked, settings, league, scoring, support, stats, sleeperProjections, seasonPoints, model,
+    week, inSeason, newsByPlayer, newsStatus, newsLoading, matchups, startSitResults,
+  } = useData();
   const matchup = matchups?.available ? matchups.players[id] : undefined;
   const ss = startSitResults.get(id);
   const articles = newsByPlayer.get(id) ?? [];
   const sourcesWorking = newsStatus.filter((s) => s.ok).length;
+  const sourcesTried = Math.max(newsStatus.length, 1);
   const mine = model.get(id);
-  const inSeason = nfl?.season_type === 'regular' || nfl?.season_type === 'post';
   const player = players[id];
   const rankedPlayer = byId.get(id);
 
@@ -79,7 +85,7 @@ export default function PlayerScreen() {
               accessibilityRole="link"
               style={{ marginTop: 10, padding: 10, borderRadius: 10, backgroundColor: (player.update.playing ? colors.good : colors.danger) + '18' }}
             >
-              <Text style={{ color: player.update.playing ? colors.good : colors.danger, fontWeight: '800' }}>
+              <Text style={{ fontFamily: FONT, color: player.update.playing ? colors.good : colors.danger, fontWeight: '800' }}>
                 {player.update.playing ? 'Expected to play' : 'Ruled out'} (was listed {player.update.listed})
               </Text>
               <Text style={[styles.text, { marginTop: 2 }]}>{player.update.text}</Text>
@@ -100,7 +106,7 @@ export default function PlayerScreen() {
                 </Text>
                 {ss && (
                   <Text style={styles.muted}>
-                    <Text style={{ color: VERDICT_COLORS[ss.verdict], fontWeight: '800' }}>{ss.verdict}</Text>
+                    <Text style={{ fontFamily: FONT, color: VERDICT_COLORS[ss.verdict], fontWeight: '800' }}>{ss.verdict}</Text>
                     {ss.adjusted > 0 ? ` · ${ss.adjusted.toFixed(1)} pts after matchup · ${player.pos}${ss.posRank}` : ''}
                   </Text>
                 )}
@@ -124,7 +130,7 @@ export default function PlayerScreen() {
               {newsLoading && articles.length === 0
                 ? 'Checking news sources…'
                 : articles.length
-                  ? `${articles.length} article${articles.length === 1 ? '' : 's'} from ${sourcesWorking} of ${NEWS_SOURCES.length} sources. Tap to read.`
+                  ? `${articles.length} article${articles.length === 1 ? '' : 's'} from ${sourcesWorking} of ${sourcesTried} sources. Tap to read.`
                   : `No recent articles mention ${player.name} in ${sourcesWorking} news sources.`}
             </Text>
           </View>
@@ -133,14 +139,14 @@ export default function PlayerScreen() {
           ))}
           <View style={[styles.row, { flexWrap: 'wrap', paddingHorizontal: 14, paddingTop: 10 }]}>
             <Text style={[styles.muted, { marginRight: 6, marginBottom: 8 }]}>More on:</Text>
-            {moreLinks(player.name).map((l) => (
+            {moreLinks(player.name, league).map((l) => (
               <Pressable
                 key={l.label}
                 onPress={() => openArticle(l.url)}
                 accessibilityRole="link"
                 style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, marginRight: 6, marginBottom: 8 }}
               >
-                <Text style={{ color: colors.info, fontSize: 13, fontWeight: '600' }}>{l.label} ↗</Text>
+                <Text style={{ fontFamily: FONT, color: colors.info, fontSize: 13, fontWeight: '600' }}>{l.label} ↗</Text>
               </Pressable>
             ))}
           </View>
@@ -158,15 +164,20 @@ export default function PlayerScreen() {
 
         {mine && (
           <Card style={{ borderColor: colors.accentDim }}>
-            <H2>DraftMind projection</H2>
+            <H2>Fantasy Scout projection</H2>
             <View style={[styles.row, { marginTop: 4, justifyContent: 'space-between' }]}>
-              {inSeason && <Big label={`Week ${nfl?.week}`} value={pointsFor(mine.week, settings).toFixed(1)} />}
-              <Big label="Per game" value={pointsFor(mine.perGame, settings).toFixed(1)} />
-              <Big label={`Season (${mine.expectedGames} g)`} value={pointsFor(mine.season, settings).toFixed(0)} />
+              {inSeason && (
+                <Big
+                  label={support.weekly && week ? `Week ${week}` : 'Next game'}
+                  value={pointsFor(mine.week, settings, player.pos).toFixed(1)}
+                />
+              )}
+              <Big label="Per game" value={pointsFor(mine.perGame, settings, player.pos).toFixed(1)} />
+              <Big label={`Season (${mine.expectedGames} g)`} value={pointsFor(mine.season, settings, player.pos).toFixed(0)} />
             </View>
             {mine.notes.length > 0 && (
               <View style={{ marginTop: 12 }}>
-                <Text style={[styles.text, { fontWeight: '700', marginBottom: 4 }]}>Why</Text>
+                <Text style={[styles.text, { fontFamily: FONT, fontWeight: '700', marginBottom: 4 }]}>Why</Text>
                 {mine.notes.map((note) => (
                   <Text key={note} style={[styles.muted, { marginBottom: 3 }]}>• {note}</Text>
                 ))}
@@ -179,16 +190,44 @@ export default function PlayerScreen() {
             )}
           </Card>
         )}
-        {mine && <StatCard title="Projected per game" line={mine.perGame} points={pointsFor(mine.perGame, settings)} />}
+        {mine && (
+          <StatCard
+            title="Projected per game"
+            line={mine.perGame}
+            points={pointsFor(mine.perGame, settings, player.pos)}
+            nfl={support.sleeperImport}
+            scoring={scoring}
+            pos={player.pos}
+          />
+        )}
         {stats && stats.lines[id] && (
-          <StatCard title={`${stats.season} season`} line={stats.lines[id]} points={seasonPoints(id)} />
+          <StatCard
+            title={`${stats.season} season`}
+            line={stats.lines[id]}
+            points={seasonPoints(id)}
+            nfl={support.sleeperImport}
+            scoring={scoring}
+            pos={player.pos}
+          />
         )}
         {!mine && sleeperProjections?.lines[id] && (
           <StatCard
             title={`Sleeper ${sleeperProjections.season} projection`}
             line={sleeperProjections.lines[id]}
             points={pointsFor(sleeperProjections.lines[id], settings)}
+            nfl
+            scoring={scoring}
+            pos={player.pos}
           />
+        )}
+        {!support.sleeperImport && (
+          <Pressable
+            onPress={() => openArticle(playerUrl(league, id))}
+            accessibilityRole="link"
+            style={{ paddingVertical: 10, alignItems: 'center' }}
+          >
+            <Text style={{ fontFamily: FONT, color: colors.info, fontWeight: '700' }}>Full {league.name} profile on ESPN ↗</Text>
+          </Pressable>
         )}
       </ScrollView>
     </Screen>
@@ -198,25 +237,53 @@ export default function PlayerScreen() {
 function Big({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <View style={{ alignItems: 'center', flex: 1 }}>
-      <Text style={{ color: colors.text, fontSize: 24, fontWeight: '800' }}>{value}</Text>
-      {sub && <Text style={{ color: colors.accent, fontWeight: '700' }}>{sub}</Text>}
+      <Text style={{ fontFamily: FONT, color: colors.text, fontSize: 24, fontWeight: '800' }}>{value}</Text>
+      {sub && <Text style={{ fontFamily: FONT, color: colors.accent, fontWeight: '700' }}>{sub}</Text>}
       <Text style={[styles.muted, { textAlign: 'center' }]}>{label}</Text>
     </View>
   );
 }
 
-function StatCard({ title, line, points }: { title: string; line: StatLine; points: number }) {
-  const rows = STAT_LABELS.filter(([k]) => line[k]);
+/**
+ * The stat lines worth showing. In the NFL that is the familiar box score; in every
+ * other league it is whatever the chosen scoring actually pays for, which keeps a
+ * goalkeeper's saves and a centre's blocks on the page without listing them by hand.
+ */
+function statRows(line: StatLine, nfl: boolean, scoring: ScoringProfile, pos: Position): [string, string][] {
+  if (nfl) return STAT_LABELS.filter(([k]) => line[k]).map(([k, label]) => [String(Math.round(line[k] * 10) / 10), label]);
+  const rows: [string, string][] = [];
+  const games = readStat(line, ['gamesPlayed', 'appearances']);
+  if (games) rows.push([String(Math.round(games * 10) / 10), 'Games']);
+  for (const rule of scoring.rules) {
+    if (rule.pos && !rule.pos.includes(pos)) continue;
+    const value = readStat(line, rule.from);
+    if (!value) continue;
+    rows.push([String(Math.round(value * 10) / 10), rule.label.replace(/ \(per \d+\)$/, '')]);
+  }
+  return rows;
+}
+
+function StatCard({
+  title, line, points, nfl, scoring, pos,
+}: {
+  title: string;
+  line: StatLine;
+  points: number;
+  nfl: boolean;
+  scoring: ScoringProfile;
+  pos: Position;
+}) {
+  const rows = statRows(line, nfl, scoring, pos);
   return (
     <Card>
       <H2>{title}</H2>
-      <Text style={[styles.text, { color: colors.accent, fontWeight: '700', marginBottom: 8 }]}>
+      <Text style={[styles.text, { fontFamily: FONT, color: colors.accent, fontWeight: '700', marginBottom: 8 }]}>
         {points.toFixed(1)} fantasy pts
       </Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-        {rows.map(([k, label]) => (
-          <View key={k} style={{ width: '33%', paddingVertical: 6 }}>
-            <Text style={[styles.text, { fontWeight: '700' }]}>{Math.round(line[k] * 10) / 10}</Text>
+        {rows.map(([value, label]) => (
+          <View key={label} style={{ width: '33%', paddingVertical: 6 }}>
+            <Text style={[styles.text, { fontFamily: FONT, fontWeight: '700' }]}>{value}</Text>
             <Text style={styles.muted}>{label}</Text>
           </View>
         ))}

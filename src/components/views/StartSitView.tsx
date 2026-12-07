@@ -2,10 +2,11 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
+import { FONT } from '@/components/typography';
 import { Headshot } from '@/components/Headshot';
 import { PlayerPicker } from '@/components/PlayerPicker';
 import { GradeBadge, VERDICT_COLORS } from '@/components/MatchupBadge';
-import { Card, Chip, colors, InjuryTag, Screen, styles } from '@/components/ui';
+import { Card, Chip, colors, H2, InjuryTag, Screen, styles } from '@/components/ui';
 import type { PlayerMatchup } from '@/lib/matchups';
 import { formatLabel } from '@/lib/scoring';
 import { pickStarter, type StartSitResult } from '@/lib/startSit';
@@ -15,7 +16,7 @@ import type { Position, RankedPlayer } from '@/lib/types';
 const POS: Position[] = ['QB', 'RB', 'WR', 'TE'];
 
 export function StartSitView() {
-  const { ranked, byId, settings, matchups, startSitResults, loading } = useData();
+  const { ranked, byId, settings, league, support, matchups, startSitResults, loading } = useData();
   const [pos, setPos] = useState<Position>('WR');
   const [order, setOrder] = useState<'best' | 'worst'>('best');
   const [compare, setCompare] = useState<RankedPlayer[]>([]);
@@ -79,7 +80,7 @@ export function StartSitView() {
             style={({ pressed }) => [styles.row, { justifyContent: 'center', paddingVertical: 11, marginTop: 6, borderRadius: 10, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.accent, opacity: pressed ? 0.6 : 1 }]}
           >
             <Ionicons name="add" size={20} color={colors.accent} />
-            <Text style={{ color: colors.accent, fontWeight: '700', marginLeft: 4 }}>Add player</Text>
+            <Text style={{ fontFamily: FONT, color: colors.accent, fontWeight: '700', marginLeft: 4 }}>Add player</Text>
           </Pressable>
         )}
       </Card>
@@ -96,6 +97,21 @@ export function StartSitView() {
       </View>
     </View>
   );
+
+  // Start/Sit compares this week's opponents, which needs a week-by-week schedule.
+  if (!support.weekly) {
+    return (
+      <Screen>
+        <Card style={{ margin: 14 }}>
+          <H2>Not available in the {league.name}</H2>
+          <Text style={styles.muted}>
+            Start/Sit weighs this week's opponent for each player, which needs a week-by-week schedule and matchup
+            data. Use Players for per-game projections and rankings in this league instead.
+          </Text>
+        </Card>
+      </Screen>
+    );
+  }
 
   return (
     <Screen>
@@ -152,14 +168,14 @@ function MatchupRow({ player, matchup, result }: { player: RankedPlayer; matchup
       </View>
       <View style={{ flex: 1, marginLeft: 10 }}>
         <View style={styles.row}>
-          <Text style={[styles.text, { fontWeight: '700', flexShrink: 1 }]} numberOfLines={1}>{player.name}</Text>
+          <Text style={[styles.text, { fontFamily: FONT, fontWeight: '700', flexShrink: 1 }]} numberOfLines={1}>{player.name}</Text>
           <InjuryTag status={player.injury} />
         </View>
         <Text style={styles.muted} numberOfLines={1}>{sub}</Text>
       </View>
       <View style={{ alignItems: 'flex-end', marginLeft: 8 }}>
-        <Text style={{ fontWeight: '800', fontSize: 16, color: colors.text }}>{(result?.adjusted ?? 0).toFixed(1)}</Text>
-        {result && <Text style={{ fontSize: 12, fontWeight: '800', color: VERDICT_COLORS[result.verdict] }}>{result.verdict}</Text>}
+        <Text style={{ fontFamily: FONT, fontWeight: '800', fontSize: 16, color: colors.text }}>{(result?.adjusted ?? 0).toFixed(1)}</Text>
+        {result && <Text style={{ fontFamily: FONT, fontSize: 12, fontWeight: '800', color: VERDICT_COLORS[result.verdict] }}>{result.verdict}</Text>}
       </View>
     </Pressable>
   );
@@ -182,15 +198,15 @@ function CompareRow({
       <View style={styles.row}>
         <Headshot player={player} size={40} />
         <View style={{ flex: 1, marginLeft: 10 }}>
-          <Text style={[styles.text, { fontWeight: '700' }]} numberOfLines={1}>{player.name}</Text>
+          <Text style={[styles.text, { fontFamily: FONT, fontWeight: '700' }]} numberOfLines={1}>{player.name}</Text>
           <Text style={styles.muted}>
             {player.pos} {player.team ?? 'FA'}
             {matchup ? ` · ${oppLabel(matchup)} · grade ${matchup.grade}` : ''}
           </Text>
         </View>
         <View style={{ alignItems: 'flex-end', marginRight: 10 }}>
-          <Text style={{ fontWeight: '900', fontSize: 18, color: colors.text }}>{(result?.adjusted ?? 0).toFixed(1)}</Text>
-          {!!label && <Text style={{ fontWeight: '900', fontSize: 13, color }}>{label}</Text>}
+          <Text style={{ fontFamily: FONT, fontWeight: '900', fontSize: 18, color: colors.text }}>{(result?.adjusted ?? 0).toFixed(1)}</Text>
+          {!!label && <Text style={{ fontFamily: FONT, fontWeight: '900', fontSize: 13, color }}>{label}</Text>}
         </View>
         <Pressable onPress={onRemove} accessibilityRole="button" accessibilityLabel={`Remove ${player.name}`} hitSlop={10}>
           <Ionicons name="close-circle" size={22} color={colors.muted} />

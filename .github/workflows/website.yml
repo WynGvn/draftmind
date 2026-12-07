@@ -1,4 +1,4 @@
-# Builds and publishes the DraftMind website on GitHub Pages:
+# Builds and publishes the Fantasy Scout website on GitHub Pages:
 # on every code change, every hour (fresh players, stats, news and projections),
 # and on demand from the Actions tab.
 name: Website
@@ -7,7 +7,7 @@ on:
   push:
     branches: [main]
   schedule:
-    # Hourly all week (DraftMind data refresh).
+    # Hourly all week (Fantasy Scout data refresh).
     - cron: '23 * * * *'
     # Every 10 minutes in game windows (times are UTC): Saturday and Sunday daytime
     # games, and the evenings of Thursday, Sunday and Monday night games.

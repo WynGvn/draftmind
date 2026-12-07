@@ -10,7 +10,12 @@
  * its headlines, summaries or links changed. Some team and blog feeds are personal-use only.
  * Feeds marked "unverified" weren't confirmed when this list was made; a feed that
  * fails is simply skipped (see the News sources card on the My League tab).
+ *
+ * Each league outside the NFL carries its own feeds in src/lib/sports.ts, and also gets
+ * ESPN's league news, which tags the players every article is about.
  */
+import type { LeagueDef } from './sports';
+
 export interface NewsSource {
   id: string;
   name: string;
@@ -18,6 +23,7 @@ export interface NewsSource {
   kind: 'news' | 'fantasy';
 }
 
+/** The NFL feeds. */
 export const NEWS_SOURCES: NewsSource[] = [
   { id: 'espn', name: 'ESPN', url: 'https://www.espn.com/espn/rss/nfl/news', kind: 'news' },
   { id: 'athletic', name: 'The Athletic', url: 'https://www.nytimes.com/athletic/rss/nfl/', kind: 'news' },
@@ -33,11 +39,16 @@ export const NEWS_SOURCES: NewsSource[] = [
   { id: 'walterpicks', name: 'WalterPicks', url: 'https://walterpicks.beehiiv.com/feed', kind: 'fantasy' }, // unverified
 ];
 
+/** Every RSS feed the app should read for one league. */
+export function sourcesFor(league: LeagueDef): NewsSource[] {
+  return league.id === 'nfl' ? NEWS_SOURCES : league.feeds;
+}
+
 /**
  * Sources without a feed the app may use: shown as "More on…" links on player pages.
  * FantasyPros' player news is only available to apps through a personal-use API.
  */
-export function moreLinks(name: string): { label: string; url: string }[] {
+export function moreLinks(name: string, league: LeagueDef): { label: string; url: string }[] {
   const slug = name
     .toLowerCase()
     .normalize('NFD')
@@ -45,10 +56,21 @@ export function moreLinks(name: string): { label: string; url: string }[] {
     .replace(/['.]/g, '')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
-  const q = encodeURIComponent(name);
+  const search = encodeURIComponent(name);
+  const withLeague = encodeURIComponent(`${name} ${league.name}`);
+  const espn = { label: 'ESPN', url: `https://www.espn.com/search/_/q/${search}` };
+  if (league.id === 'nfl') {
+    return [
+      { label: 'FantasyPros', url: `https://www.fantasypros.com/nfl/news/${slug}.php` },
+      espn,
+      { label: 'WalterPicks', url: `https://www.google.com/search?q=${search}+WalterPicks` },
+    ];
+  }
   return [
-    { label: 'FantasyPros', url: `https://www.fantasypros.com/nfl/news/${slug}.php` },
-    { label: 'ESPN', url: `https://www.espn.com/search/_/q/${q}` },
-    { label: 'WalterPicks', url: `https://www.google.com/search?q=${q}+WalterPicks` },
+    espn,
+    league.sport === 'soccer'
+      ? { label: 'Fantasy scouting', url: `https://www.google.com/search?q=${withLeague}+fantasy` }
+      : { label: 'RotoBaller', url: `https://www.google.com/search?q=${withLeague}+rotoballer` },
+    { label: 'Latest news', url: `https://news.google.com/search?q=${withLeague}` },
   ];
 }

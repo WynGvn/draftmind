@@ -1,8 +1,8 @@
 @echo off
-title DraftMind - Expo Go
+title Fantasy Scout - Expo Go
 cd /d "%~dp0"
 echo.
-echo  DraftMind: open the app on your phone with Expo Go
+echo  Fantasy Scout: open the app on your phone with Expo Go
 echo  --------------------------------------------------
 echo  1. Install "Expo Go" from the App Store on your iPhone.
 echo  2. Keep this window open while you use the app.

@@ -8,7 +8,7 @@ export interface AiAdvice {
   reasoning: string;
 }
 
-/** Address of the DraftMind AI server (server/index.mjs). Empty means AI advice is off. */
+/** Address of the Fantasy Scout AI server (server/index.mjs). Empty means AI advice is off. */
 export function aiServerUrl(): string {
   const fromEnv = process.env.EXPO_PUBLIC_AI_SERVER_URL;
   const fromConfig = (Constants.expoConfig?.extra as { aiServerUrl?: string } | undefined)?.aiServerUrl;

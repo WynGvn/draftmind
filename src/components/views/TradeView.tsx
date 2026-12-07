@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
+import { FONT } from '@/components/typography';
 import { Headshot } from '@/components/Headshot';
 import { PlayerPicker } from '@/components/PlayerPicker';
 import { Button, Card, colors, InjuryTag, Screen, styles } from '@/components/ui';
@@ -12,7 +13,7 @@ import type { Player } from '@/lib/types';
 
 
 export function TradeView() {
-  const { settings } = useData();
+  const { settings, league } = useData();
   const [give, setGive] = useState<Player[]>([]);
   const [get, setGet] = useState<Player[]>([]);
   const [picking, setPicking] = useState<'give' | 'get' | null>(null);
@@ -32,8 +33,8 @@ export function TradeView() {
     <Screen>
       <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 40 }}>
         <Text style={[styles.muted, { marginBottom: 12 }]}>
-          Values use DraftMind's rest-of-season projections ({gamesLeft} game{gamesLeft === 1 ? '' : 's'} left) in{' '}
-          {formatLabel(settings)}, measured against a replacement player at each position.
+          Values use Fantasy Scout's rest-of-season projections ({gamesLeft} game{gamesLeft === 1 ? '' : 's'} left) in the{' '}
+          {league.name}, {formatLabel(settings)}, measured against a replacement player at each position.
         </Text>
 
         <SideCard
@@ -62,7 +63,7 @@ export function TradeView() {
 
         {result ? (
           <Card style={{ marginTop: 8, borderColor: result.verdict === 'win' ? colors.good : result.verdict === 'lose' ? colors.danger : colors.border, borderWidth: 2 }}>
-            <Text style={{ fontSize: 24, fontWeight: '900', color: result.verdict === 'win' ? colors.good : result.verdict === 'lose' ? colors.danger : colors.text }}>
+            <Text style={{ fontFamily: FONT, fontSize: 24, fontWeight: '900', color: result.verdict === 'win' ? colors.good : result.verdict === 'lose' ? colors.danger : colors.text }}>
               {result.headline}
             </Text>
             <CompareBar give={result.give.total} get={result.get.total} />
@@ -124,7 +125,7 @@ function SideCard({
             <Headshot player={p} size={40} />
             <View style={{ flex: 1, marginLeft: 10 }}>
               <View style={styles.row}>
-                <Text style={[styles.text, { fontWeight: '700', flexShrink: 1 }]} numberOfLines={1}>{p.name}</Text>
+                <Text style={[styles.text, { fontFamily: FONT, fontWeight: '700', flexShrink: 1 }]} numberOfLines={1}>{p.name}</Text>
                 <InjuryTag status={p.injury} />
               </View>
               <Text style={styles.muted}>
@@ -132,8 +133,8 @@ function SideCard({
               </Text>
             </View>
             <View style={{ alignItems: 'flex-end', marginRight: 10 }}>
-              <Text style={{ fontWeight: '800', fontSize: 17, color: colors.text }}>{v ? Math.round(v.value) : 0}</Text>
-              <Text style={{ fontSize: 10, color: colors.muted }}>value</Text>
+              <Text style={{ fontFamily: FONT, fontWeight: '800', fontSize: 17, color: colors.text }}>{v ? Math.round(v.value) : 0}</Text>
+              <Text style={{ fontFamily: FONT, fontSize: 10, color: colors.muted }}>value</Text>
             </View>
             <Pressable onPress={() => onRemove(p.id)} accessibilityRole="button" accessibilityLabel={`Remove ${p.name}`} hitSlop={10}>
               <Ionicons name="close-circle" size={22} color={colors.muted} />
@@ -147,7 +148,7 @@ function SideCard({
         style={({ pressed }) => [styles.row, { justifyContent: 'center', paddingVertical: 12, marginTop: 4, borderRadius: 10, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.accent, opacity: pressed ? 0.6 : 1 }]}
       >
         <Ionicons name="add" size={20} color={colors.accent} />
-        <Text style={{ color: colors.accent, fontWeight: '700', marginLeft: 4 }}>Add player</Text>
+        <Text style={{ fontFamily: FONT, color: colors.accent, fontWeight: '700', marginLeft: 4 }}>Add player</Text>
       </Pressable>
     </Card>
   );

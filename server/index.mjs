@@ -1,4 +1,4 @@
-// DraftMind AI advice server.
+// Fantasy Scout AI advice server.
 // Keeps the Anthropic API key off users' phones: the app sends the draft situation here,
 // and this server asks Claude which player to take.
 //
@@ -135,4 +135,4 @@ setInterval(() => {
   for (const [ip, times] of hits) if (times.every((t) => now - t > 60_000)) hits.delete(ip);
 }, 60_000).unref();
 
-server.listen(PORT, () => console.log(`DraftMind AI server on http://localhost:${PORT} (model ${MODEL})`));
+server.listen(PORT, () => console.log(`Fantasy Scout AI server on http://localhost:${PORT} (model ${MODEL})`));

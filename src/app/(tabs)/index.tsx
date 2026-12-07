@@ -1,16 +1,18 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, useFocusEffect, type Href } from 'expo-router';
+import { Redirect, router, useFocusEffect, type Href } from 'expo-router';
 import { setStatusBarStyle } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { FONT } from '@/components/typography';
 import { Headshot } from '@/components/Headshot';
 import { NewsCard } from '@/components/NewsCard';
-import { colors, styles } from '@/components/ui';
+import { colors, elev, Metric, radius, Rule, space, styles } from '@/components/ui';
 import { findNextManUp } from '@/lib/insights';
 import { timeAgo } from '@/lib/newsParse';
 import { formatLabel } from '@/lib/scoring';
 import { getTrending, type TrendingEntry } from '@/lib/sleeper';
+import { scoreWith, sportById } from '@/lib/sports';
 import { useData } from '@/lib/store';
 import type { Player } from '@/lib/types';
 
@@ -19,12 +21,30 @@ type IconName = React.ComponentProps<typeof Ionicons>['name'];
 const withStamp = (to: Href): Href =>
   typeof to === 'string' ? to : { ...to, params: { ...(to.params ?? {}), t: String(Date.now()) } };
 
-const QUICK: { label: string; icon: IconName; color: string; to: Href }[] = [
-  { label: 'Start / Sit', icon: 'checkmark-circle', color: '#167A99', to: { pathname: '/week', params: { view: 'startsit' } } },
-  { label: 'Waivers', icon: 'trending-up', color: '#16A36A', to: { pathname: '/week', params: { view: 'waivers' } } },
-  { label: 'Report Card', icon: 'ribbon', color: '#C8372D', to: { pathname: '/team', params: { view: 'report' } } },
-  { label: 'Trades', icon: 'swap-horizontal', color: '#7A3FC4', to: { pathname: '/team', params: { view: 'trade' } } },
-];
+interface Quick {
+  label: string;
+  icon: IconName;
+  color: string;
+  to: Href;
+}
+
+/** The four shortcuts, which differ where a league has no week-by-week season. */
+function quickLinks(weekly: boolean): Quick[] {
+  if (weekly) {
+    return [
+      { label: 'Start / Sit', icon: 'checkmark-circle', color: colors.accent, to: { pathname: '/week', params: { view: 'startsit' } } },
+      { label: 'Waivers', icon: 'trending-up', color: colors.accent, to: { pathname: '/week', params: { view: 'waivers' } } },
+      { label: 'Report Card', icon: 'ribbon', color: colors.accent, to: { pathname: '/team', params: { view: 'report' } } },
+      { label: 'Trades', icon: 'swap-horizontal', color: colors.accent, to: { pathname: '/team', params: { view: 'trade' } } },
+    ];
+  }
+  return [
+    { label: 'Rankings', icon: 'list', color: colors.accent, to: { pathname: '/players', params: { sort: 'value' } } },
+    { label: 'Best Form', icon: 'flame', color: colors.accent, to: { pathname: '/players', params: { sort: 'week' } } },
+    { label: 'Injuries', icon: 'medkit', color: colors.accent, to: { pathname: '/week', params: { view: 'injuries' } } },
+    { label: 'Trades', icon: 'swap-horizontal', color: colors.accent, to: { pathname: '/team', params: { view: 'trade' } } },
+  ];
+}
 
 interface Edge {
   key: string;
@@ -39,9 +59,12 @@ interface Edge {
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
-  const { players, ranked, settings, nfl, model, healthyModel, weekPoints, news, newsLoading, refreshNews, refresh, loading, dataUpdatedAt } = useData();
+  const {
+    players, ranked, settings, league, scoring, support, season, week, inSeason, chosen, ready,
+    model, healthyModel, weekPoints, news, newsLoading, refreshNews, refresh, loading, dataUpdatedAt,
+  } = useData();
   const [adds, setAdds] = useState<TrendingEntry[]>([]);
+  const sport = sportById(league.sport);
 
   useFocusEffect(
     useCallback(() => {
@@ -51,35 +74,54 @@ export default function HomeScreen() {
   );
 
   useEffect(() => {
+    if (!support.trending) {
+      setAdds([]);
+      return;
+    }
     getTrending('add').then(setAdds).catch(() => setAdds([]));
-  }, []);
-
-  const inSeason = nfl?.season_type === 'regular' || nfl?.season_type === 'post';
+  }, [support.trending]);
 
   const edges = useMemo(() => {
     const out: Edge[] = [];
-    const up = findNextManUp(players, model, healthyModel, settings, 1)[0];
-    if (up) {
-      out.push({
-        key: 'up', label: `Next man up · ${up.role.toLowerCase()}`, icon: 'people', color: '#B9740A', player: up.player,
-        reason: `Filling in for ${up.causes[0].name} (${up.causes[0].injury})`, value: up.pts.toFixed(1), unit: 'proj pts',
-      });
+    if (support.nextManUp) {
+      const up = findNextManUp(players, model, healthyModel, settings, 1)[0];
+      if (up) {
+        out.push({
+          key: 'up', label: `Next man up · ${up.role.toLowerCase()}`, icon: 'people', color: colors.warn, player: up.player,
+          reason: `Filling in for ${up.causes[0].name} (${up.causes[0].injury})`, value: up.pts.toFixed(1), unit: 'proj pts',
+        });
+      }
     }
     // Each player appears once, so the card always shows four different names.
     const used = () => new Set(out.map((e) => e.player.id));
-    const hot = adds.find((a) => players[a.player_id] && !used().has(a.player_id));
-    if (hot) {
-      out.push({
-        key: 'hot', label: 'Waiver pickup', icon: 'trending-up', color: '#16A36A', player: players[hot.player_id],
-        reason: `Added in ${hot.count.toLocaleString()} Sleeper leagues today`,
-        value: hot.count >= 1000 ? `${(hot.count / 1000).toFixed(1)}k` : String(hot.count), unit: 'adds',
-      });
+    if (support.trending) {
+      const hot = adds.find((a) => players[a.player_id] && !used().has(a.player_id));
+      if (hot) {
+        out.push({
+          key: 'hot', label: 'Waiver pickup', icon: 'trending-up', color: colors.good, player: players[hot.player_id],
+          reason: `Added in ${hot.count.toLocaleString()} Sleeper leagues today`,
+          value: hot.count >= 1000 ? `${(hot.count / 1000).toFixed(1)}k` : String(hot.count), unit: 'adds',
+        });
+      }
+    } else {
+      // In form: the best fantasy points per game in the league right now.
+      const form = [...model.entries()]
+        .map(([id, proj]) => ({ id, ppg: scoreWith(scoring, proj.perGame, players[id]?.pos) }))
+        .filter((x) => players[x.id] && !used().has(x.id))
+        .sort((a, b) => b.ppg - a.ppg)[0];
+      if (form && form.ppg > 0) {
+        out.push({
+          key: 'form', label: 'In form', icon: 'flame', color: colors.good, player: players[form.id],
+          reason: `Most fantasy points per game in the ${league.name}`,
+          value: form.ppg.toFixed(1), unit: 'pts per game',
+        });
+      }
     }
     const hurt = ranked.find((p) => p.injury && p.pos !== 'DEF' && !used().has(p.id));
     if (hurt) {
       const chance = model.get(hurt.id)?.availability;
       out.push({
-        key: 'hurt', label: 'Injury watch', icon: 'medkit', color: '#C8372D', player: hurt,
+        key: 'hurt', label: 'Injury watch', icon: 'medkit', color: colors.danger, player: hurt,
         reason: hurt.injuryNotes ? `${hurt.injury} · ${hurt.injuryNotes}` : `${hurt.injury} on the injury report`,
         value: chance !== undefined ? `${Math.round(chance * 100)}%` : hurt.injury ?? '', unit: chance !== undefined ? 'to play' : '',
       });
@@ -89,17 +131,21 @@ export default function HomeScreen() {
     if (top) {
       const pts = inSeason ? weekPoints(top.id) ?? top.proj : top.proj;
       out.push({
-        key: 'top', label: inSeason ? 'Top projection' : 'Top draft value', icon: 'star', color: '#1F6FD1', player: top,
+        key: 'top', label: inSeason ? 'Top projection' : 'Top draft value', icon: 'star', color: colors.info, player: top,
         reason: inSeason ? `Highest projected player in ${formatLabel(settings)}` : `+${top.vor.toFixed(0)} over a replacement ${top.pos}`,
         value: pts.toFixed(inSeason ? 1 : 0), unit: inSeason ? 'proj pts' : 'season pts',
       });
     }
     return out;
-  }, [players, model, healthyModel, settings, adds, ranked, inSeason, weekPoints]);
+  }, [players, model, healthyModel, settings, adds, ranked, inSeason, weekPoints, support, scoring, league]);
 
+  // First run: choose a fantasy before anything is loaded.
+  if (ready && !chosen) return <Redirect href="/start" />;
+
+  const quick = quickLinks(support.weekly);
   const subtitle = [
-    inSeason ? `Week ${nfl?.week}` : nfl ? `${nfl.league_season || nfl.season} season` : null,
-    settings.leagueId ? settings.name : null,
+    support.weekly && inSeason && week ? `Week ${week}` : season ? `${season} season` : null,
+    settings.leagueId ? settings.name : league.region,
     dataUpdatedAt ? `Updated ${timeAgo(dataUpdatedAt)}` : null,
   ]
     .filter(Boolean)
@@ -115,54 +161,96 @@ export default function HomeScreen() {
           onRefresh={() => {
             refresh(true);
             refreshNews(true);
-            getTrending('add', true).then(setAdds).catch(() => {});
+            if (support.trending) getTrending('add', true).then(setAdds).catch(() => {});
           }}
           tintColor="#FFFFFF"
         />
       }
     >
-      {/* Turf header with yard lines */}
-      <View style={{ backgroundColor: colors.brand, paddingTop: insets.top + 12, paddingHorizontal: 18, paddingBottom: 54, overflow: 'hidden' }}>
-        <YardLines width={width} />
+      {/* The board. Ink chrome, identical in every league; the one sport mark is the plate. */}
+      <View style={{ backgroundColor: colors.brand, paddingTop: insets.top + 10, paddingHorizontal: space.lg, paddingBottom: 52 }}>
         <View style={[styles.row, { justifyContent: 'space-between' }]}>
-          <View style={styles.row}>
-            <Ionicons name="american-football" size={24} color={colors.gold} />
-            <Text style={{ color: '#FFFFFF', fontSize: 24, fontWeight: '900', marginLeft: 8, letterSpacing: -0.5 }}>DraftMind</Text>
+          <View style={[styles.row, { flexShrink: 1 }]}>
+            <View
+              style={{
+                width: 28, height: 28, borderRadius: radius.sm, backgroundColor: sport.color,
+                alignItems: 'center', justifyContent: 'center',
+              }}
+            >
+              <Ionicons name={sport.icon as IconName} size={17} color="#FFFFFF" />
+            </View>
+            <Text style={{ fontFamily: FONT, color: '#FFFFFF', fontSize: 16, fontWeight: '800', marginLeft: space.sm, letterSpacing: -0.2 }}>Fantasy Scout</Text>
           </View>
           <Pressable
             onPress={() => router.push('/league')}
             accessibilityRole="button"
             accessibilityLabel={`League format ${formatLabel(settings)}. Change`}
-            style={{ flexDirection: 'row', alignItems: 'center', borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.55)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 }}
+            hitSlop={8}
+            style={({ pressed }) => ({
+              flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.32)',
+              borderRadius: radius.pill, paddingHorizontal: space.md, paddingVertical: 7,
+              backgroundColor: pressed ? 'rgba(255,255,255,0.14)' : 'transparent',
+            })}
           >
-            <Text style={{ color: '#FFFFFF', fontWeight: '700', marginRight: 4 }}>{formatLabel(settings)}</Text>
-            <Ionicons name="chevron-down" size={14} color="#FFFFFF" />
+            <Text style={{ fontFamily: FONT, color: '#FFFFFF', fontWeight: '700', fontSize: 13, letterSpacing: -0.1, marginRight: space.xxs }}>{formatLabel(settings)}</Text>
+            <Ionicons name="chevron-down" size={13} color={colors.brandText} />
           </Pressable>
         </View>
-        {!!subtitle && <Text style={{ color: 'rgba(255,255,255,0.75)', marginTop: 6, fontSize: 15 }}>{subtitle}</Text>}
-        {!settings.leagueId && (
-          <Pressable onPress={() => router.push('/league')} accessibilityRole="link" style={{ marginTop: 6 }}>
-            <Text style={{ color: colors.gold, fontWeight: '700', fontSize: 15 }}>Import your Sleeper league →</Text>
+
+        <Rule tone="dark" lead={colors.gold} style={{ marginTop: 12 }} />
+
+        {/* The league in play is the state the header exists to show, so it carries the display size. */}
+        <Pressable
+          onPress={() => router.push('/start')}
+          accessibilityRole="button"
+          accessibilityLabel={`Playing ${league.fullName}. Change league`}
+          hitSlop={6}
+          style={({ pressed }) => [styles.row, { marginTop: 14, alignSelf: 'flex-start', opacity: pressed ? 0.65 : 1 }]}
+        >
+          <Text style={[styles.display, { color: '#FFFFFF' }]} numberOfLines={1}>{league.name}</Text>
+          <Text style={{ fontFamily: FONT, color: colors.brandText, marginLeft: space.sm, fontSize: 14, fontWeight: '600' }}>{sport.name}</Text>
+          <Ionicons name="swap-horizontal" size={16} color={colors.gold} style={{ marginLeft: space.xs }} />
+        </Pressable>
+
+        {!!subtitle && <Text style={{ fontFamily: FONT, color: colors.brandText, marginTop: space.xxs, fontSize: 14, lineHeight: 20 }}>{subtitle}</Text>}
+        {support.sleeperImport && !settings.leagueId && (
+          <Pressable onPress={() => router.push('/league')} accessibilityRole="link" hitSlop={8} style={{ marginTop: space.sm, alignSelf: 'flex-start' }}>
+            <Text style={{ fontFamily: FONT, color: colors.gold, fontWeight: '700', fontSize: 14 }}>Import your Sleeper league →</Text>
           </Pressable>
         )}
 
+        {/* Paper on the board. */}
         <Pressable
           onPress={() => router.navigate(withStamp({ pathname: '/players', params: { focus: '1' } }))}
           accessibilityRole="search"
-          style={{ marginTop: 16, backgroundColor: '#FFFFFF', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 13, flexDirection: 'row', alignItems: 'center' }}
+          style={({ pressed }) => ({
+            marginTop: 18, backgroundColor: pressed ? colors.cardAlt : colors.card, borderRadius: radius.md,
+            paddingHorizontal: 13, minHeight: 46, flexDirection: 'row', alignItems: 'center',
+          })}
         >
-          <Ionicons name="search" size={20} color={colors.muted} />
-          <Text style={{ color: colors.muted, fontSize: 16, marginLeft: 10 }}>Find a player, stats or news</Text>
+          <Ionicons name="search" size={18} color={colors.muted} />
+          <Text style={{ fontFamily: FONT, color: colors.muted, fontSize: 15, marginLeft: space.sm }}>Find a player, stats or news</Text>
         </Pressable>
       </View>
 
-      {/* This week's edge */}
-      <View style={{ marginTop: -34, marginHorizontal: 16, backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.border, paddingTop: 14, shadowColor: '#0F3D2E', shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 4 }}>
-        <Text style={{ fontSize: 18, fontWeight: '800', color: colors.text, paddingHorizontal: 16, marginBottom: 4 }}>
+      {/* The one surface in the app allowed to float. */}
+      <View
+        style={[
+          {
+            marginTop: -32, marginHorizontal: space.lg, backgroundColor: colors.card, borderRadius: radius.xl,
+            borderWidth: 1, borderColor: colors.border, paddingTop: 14, overflow: 'hidden',
+          },
+          elev.lift,
+        ]}
+      >
+        <Text style={[styles.h2, { paddingHorizontal: space.lg, marginBottom: 0 }]}>
           {inSeason ? "This week's edge" : 'Draft prep'}
         </Text>
+        <Rule lead={colors.accent} style={{ marginTop: 11, marginHorizontal: space.lg, width: 'auto' }} />
         {edges.length === 0 && (
-          <Text style={[styles.muted, { padding: 16 }]}>{loading ? 'Loading the latest players…' : 'Pull down to refresh.'}</Text>
+          <Text style={[styles.muted, { padding: space.lg }]}>
+            {loading ? `Loading the latest ${league.name} players…` : 'Pull down to refresh.'}
+          </Text>
         )}
         {edges.map((e, i) => (
           <Pressable
@@ -172,31 +260,34 @@ export default function HomeScreen() {
             accessibilityLabel={`${e.label}: ${e.player.name}. ${e.reason}`}
             style={({ pressed }) => [
               styles.row,
-              { paddingHorizontal: 16, paddingVertical: 12, borderTopWidth: i ? 1 : 0, borderTopColor: colors.border, backgroundColor: pressed ? colors.cardAlt : 'transparent' },
+              {
+                paddingHorizontal: space.lg, paddingVertical: 12,
+                borderTopWidth: i ? 1 : 0, borderTopColor: colors.border,
+                backgroundColor: pressed ? colors.cardAlt : 'transparent',
+              },
             ]}
           >
-            <Headshot player={e.player} size={46} />
-            <View style={{ flex: 1, marginLeft: 12 }}>
+            <Headshot player={e.player} size={44} />
+            <View style={{ flex: 1, marginLeft: space.md }}>
               <View style={styles.row}>
-                <Ionicons name={e.icon} size={13} color={e.color} />
-                <Text style={{ color: e.color, fontWeight: '800', fontSize: 12, marginLeft: 4 }}>{e.label}</Text>
+                <Ionicons name={e.icon} size={12} color={e.color} />
+                <Text style={{ fontFamily: FONT, color: e.color, fontWeight: '800', fontSize: 11, letterSpacing: 0.1, marginLeft: space.xxs }} numberOfLines={1}>
+                  {e.label}
+                </Text>
               </View>
-              <Text style={{ color: colors.text, fontWeight: '700', fontSize: 16, marginTop: 1 }} numberOfLines={1}>
-                {e.player.name} <Text style={{ color: colors.muted, fontWeight: '600', fontSize: 13 }}>{e.player.pos === 'DEF' ? 'DEF' : `${e.player.pos} ${e.player.team ?? 'FA'}`}</Text>
+              <Text style={{ fontFamily: FONT, color: colors.text, fontWeight: '700', fontSize: 16, letterSpacing: -0.2, marginTop: 2 }} numberOfLines={1}>
+                {e.player.name} <Text style={{ fontFamily: FONT, color: colors.muted, fontWeight: '600', fontSize: 13, letterSpacing: 0 }}>{e.player.pos === 'DEF' ? 'DEF' : `${e.player.pos} ${e.player.team ?? 'FA'}`}</Text>
               </Text>
               <Text style={styles.muted} numberOfLines={1}>{e.reason}</Text>
             </View>
-            <View style={{ alignItems: 'flex-end', marginLeft: 8 }}>
-              <Text style={{ fontSize: 18, fontWeight: '900', color: colors.text }}>{e.value}</Text>
-              {!!e.unit && <Text style={{ fontSize: 11, color: colors.muted }}>{e.unit}</Text>}
-            </View>
+            <Metric value={e.value} unit={e.unit} />
           </Pressable>
         ))}
       </View>
 
-      {/* Quick links */}
-      <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 16, marginTop: 16 }}>
-        {QUICK.map((q) => (
+      {/* Quick links: one ruled board, not four coloured tiles. */}
+      <View style={[styles.board, { marginHorizontal: space.lg, marginTop: space.lg, flexDirection: 'row' }, elev.low]}>
+        {quick.map((q, i) => (
           <Pressable
             key={q.label}
             onPress={() => router.navigate(withStamp(q.to))}
@@ -204,16 +295,15 @@ export default function HomeScreen() {
             style={({ pressed }) => ({
               flex: 1,
               alignItems: 'center',
-              paddingVertical: 12,
-              borderRadius: 14,
-              backgroundColor: colors.card,
-              borderWidth: 1,
-              borderColor: colors.border,
-              opacity: pressed ? 0.7 : 1,
+              paddingVertical: 13,
+              paddingHorizontal: space.xxs,
+              borderLeftWidth: i ? 1 : 0,
+              borderLeftColor: colors.border,
+              backgroundColor: pressed ? colors.cardAlt : 'transparent',
             })}
           >
-            <Ionicons name={q.icon} size={24} color={q.color} />
-            <Text style={{ color: colors.text, fontSize: 12, fontWeight: '700', marginTop: 4 }} numberOfLines={1}>
+            <Ionicons name={q.icon} size={21} color={q.color} />
+            <Text style={{ fontFamily: FONT, color: colors.text, fontSize: 12, fontWeight: '700', letterSpacing: -0.1, marginTop: space.xs }} numberOfLines={1}>
               {q.label}
             </Text>
           </Pressable>
@@ -221,13 +311,16 @@ export default function HomeScreen() {
       </View>
 
       {/* Latest news */}
-      <View style={[styles.row, { justifyContent: 'space-between', marginTop: 24, marginBottom: 10, marginHorizontal: 16 }]}>
-        <Text style={{ fontSize: 18, fontWeight: '800', color: colors.text }}>Latest news</Text>
-        <Pressable onPress={() => router.push('/news')} accessibilityRole="link" hitSlop={8}>
-          <Text style={{ color: colors.accent, fontWeight: '700' }}>See all</Text>
-        </Pressable>
+      <View style={{ marginTop: 26, marginHorizontal: space.lg }}>
+        <View style={[styles.row, { justifyContent: 'space-between' }]}>
+          <Text style={[styles.h2, { marginBottom: 0 }]}>Latest news</Text>
+          <Pressable onPress={() => router.push('/news')} accessibilityRole="link" hitSlop={10}>
+            <Text style={{ fontFamily: FONT, color: colors.accent, fontWeight: '700', fontSize: 14 }}>See all</Text>
+          </Pressable>
+        </View>
+        <Rule lead={colors.accent} style={{ marginTop: 9 }} />
       </View>
-      <View style={{ backgroundColor: colors.card, marginHorizontal: 16, borderRadius: 14, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' }}>
+      <View style={[styles.board, { marginHorizontal: space.lg, marginTop: 10 }]}>
         {news.filter((n) => n.playerIds.length > 0).slice(0, 4).map((item) => (
           <NewsCard key={item.id} item={item} players={players} />
         ))}
@@ -236,26 +329,5 @@ export default function HomeScreen() {
         )}
       </View>
     </ScrollView>
-  );
-}
-
-/** Faint yard lines and numbers across the header, like a field seen from above. */
-function YardLines({ width }: { width: number }) {
-  const gap = 56;
-  const count = Math.ceil(width / gap) + 1;
-  return (
-    <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 }}>
-      {Array.from({ length: count }, (_, i) => (
-        <View key={i} style={{ position: 'absolute', top: 0, bottom: 0, left: 12 + i * gap, width: i % 2 ? 1 : 2, backgroundColor: colors.brandLine }} />
-      ))}
-      {Array.from({ length: Math.floor(count / 2) }, (_, i) => (
-        <Text
-          key={`n${i}`}
-          style={{ position: 'absolute', bottom: 8, left: 12 + i * 2 * gap - 9, color: 'rgba(255,255,255,0.14)', fontWeight: '900', fontSize: 14 }}
-        >
-          {[10, 20, 30, 40, 50, 40, 30, 20, 10][i] ?? ''}
-        </Text>
-      ))}
-    </View>
   );
 }

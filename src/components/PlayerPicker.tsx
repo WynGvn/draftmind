@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import { FlatList, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { FONT } from '@/components/typography';
 import { useData } from '@/lib/store';
-import { POSITIONS, type Position, type RankedPlayer } from '@/lib/types';
+import type { Position, RankedPlayer } from '@/lib/types';
 import { Headshot } from './Headshot';
 import { Chip, colors, styles } from './ui';
 
@@ -21,7 +22,7 @@ export function PlayerPicker({
   /** Limit the choice to these positions. */
   positions?: Position[];
 }) {
-  const { ranked } = useData();
+  const { ranked, league } = useData();
   const insets = useSafeAreaInsets();
   const [query, setQuery] = useState('');
   const [pos, setPos] = useState<Position | 'ALL'>('ALL');
@@ -40,7 +41,7 @@ export function PlayerPicker({
         <View style={[styles.row, { justifyContent: 'space-between', paddingHorizontal: 16 }]}>
           <Text style={[styles.h2, { marginBottom: 0 }]}>{title}</Text>
           <Pressable onPress={onClose} accessibilityRole="button" hitSlop={10}>
-            <Text style={{ color: colors.accent, fontWeight: '700', fontSize: 16 }}>Done</Text>
+            <Text style={{ fontFamily: FONT, color: colors.accent, fontWeight: '700', fontSize: 16 }}>Done</Text>
           </Pressable>
         </View>
         <View style={{ paddingHorizontal: 16, paddingTop: 12 }}>
@@ -54,7 +55,7 @@ export function PlayerPicker({
             style={[styles.input, { marginBottom: 10 }]}
           />
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            {(['ALL', ...(positions ?? POSITIONS)] as const).map((p) => (
+            {(['ALL', ...(positions ?? league.positions)] as const).map((p) => (
               <Chip key={p} label={p} active={pos === p} onPress={() => setPos(p)} />
             ))}
           </ScrollView>
@@ -75,13 +76,13 @@ export function PlayerPicker({
             >
               <Headshot player={item} size={36} />
               <View style={{ flex: 1, marginLeft: 10 }}>
-                <Text style={[styles.text, { fontWeight: '600' }]}>{item.name}</Text>
+                <Text style={[styles.text, { fontFamily: FONT, fontWeight: '600' }]}>{item.name}</Text>
                 <Text style={styles.muted}>
                   {item.pos} {item.team ?? 'FA'}
                   {item.injury ? ` · ${item.injury}` : ''}
                 </Text>
               </View>
-              {rightText && <Text style={{ fontWeight: '800', color: colors.text }}>{rightText(item)}</Text>}
+              {rightText && <Text style={{ fontFamily: FONT, fontWeight: '800', color: colors.text }}>{rightText(item)}</Text>}
             </Pressable>
           )}
         />

@@ -1,21 +1,21 @@
 {
   "expo": {
-    "name": "DraftMind",
-    "slug": "draftmind",
+    "name": "Fantasy Scout",
+    "slug": "fantasy-scout",
     "version": "1.0.0",
-    "scheme": "draftmind",
+    "scheme": "fantasyscout",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.draftmind.app",
+      "bundleIdentifier": "com.fantasyscout.app",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
-      "package": "com.draftmind.app",
+      "package": "com.fantasyscout.app",
       "adaptiveIcon": {
         "backgroundColor": "#0F3D2E",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -27,8 +27,8 @@
     "web": {
       "favicon": "./assets/favicon.png",
       "output": "single",
-      "name": "DraftMind",
-      "shortName": "DraftMind",
+      "name": "Fantasy Scout",
+      "shortName": "Fantasy Scout",
       "themeColor": "#0F3D2E",
       "backgroundColor": "#F3F5FA"
     },

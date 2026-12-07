@@ -110,7 +110,7 @@ export interface NameIndex {
 export function buildNameIndex(players: Record<string, Player>): NameIndex {
   const names = new Map<string, string>();
   for (const p of Object.values(players)) {
-    if (p.pos === 'DEF' || !p.team) continue;
+    if (p.pos === 'DEF' || !p.team) continue; // team defenses have no name to match
     const base = normalizeText(p.name).replace(/ (jr|sr|ii|iii|iv|v) $/, ' ');
     if (base.trim().split(' ').length < 2) continue;
     const existing = names.get(base);
@@ -128,7 +128,11 @@ export function matchPlayers(text: string, index: NameIndex): string[] {
   return [...found];
 }
 
-/** Matches players in each item, removes duplicate stories, newest first. */
+/**
+ * Matches players in each item, removes duplicate stories, newest first. Ids a source
+ * supplied itself (ESPN tags every article with the players it is about) are kept, so a
+ * story still reaches the right player page when the headline never spells out his name.
+ */
 export function organize(items: NewsItem[], index: NameIndex): NewsItem[] {
   const seen = new Set<string>();
   const out: NewsItem[] = [];
@@ -137,7 +141,8 @@ export function organize(items: NewsItem[], index: NameIndex): NewsItem[] {
     if (seen.has(item.url) || seen.has(key)) continue;
     seen.add(item.url);
     seen.add(key);
-    out.push({ ...item, playerIds: matchPlayers(`${item.title} ${item.summary}`, index) });
+    const matched = matchPlayers(`${item.title} ${item.summary}`, index);
+    out.push({ ...item, playerIds: [...new Set([...item.playerIds, ...matched])] });
   }
   return out;
 }

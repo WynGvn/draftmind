@@ -39,3 +39,21 @@ Docs: https://docs.expo.dev/eas/index.md
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+
+## This project: Fantasy Scout
+
+A multi-league fantasy app. Whatever the user picks on the start screen (`src/app/start.tsx`)
+is the league the whole app works in.
+
+- **Every league lives in `src/lib/sports.ts`**: its positions, starting lineup, scoring
+  rules, season length, data-source path and news feeds. Adding or changing a league means
+  editing that file and nothing else. Never hard-code a position, a scoring weight or a
+  lineup slot in a screen or an engine.
+- Data comes from `src/lib/sleeper.ts` for the NFL and `src/lib/espn.ts` for every other
+  league. `src/lib/store.tsx` picks between them and exposes one shape to the screens.
+- Features the chosen league has no data for are hidden through `support` from the store
+  (`adp`, `trending`, `nextManUp`, `sleeperImport`, `weekly`), not through league checks in
+  the UI.
+- `sports.ts`, `scoring.ts`, `draftEngine.ts`, `projectionEngine.ts`, `leagueProjections.ts`
+  and `newsParse.ts` have no app or network dependencies, so they run in Node tests. Keep it
+  that way, and import them with explicit `.ts` extensions.

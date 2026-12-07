@@ -1,5 +1,5 @@
 /**
- * DraftMind projection model.
+ * Fantasy Scout projection model.
  *
  * For every player it learns two things from recent games:
  *   1. Role: his share of his team's pass attempts, carries and targets.

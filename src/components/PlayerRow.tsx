@@ -1,7 +1,8 @@
 import { memo } from 'react';
 import { Pressable, Text, View } from 'react-native';
+import { FONT } from '@/components/typography';
 import type { Player } from '@/lib/types';
-import { colors, InjuryTag, PosBadge, styles } from './ui';
+import { colors, InjuryTag, Metric, PosBadge, radius, space, styles } from './ui';
 
 interface Props {
   player: Player;
@@ -15,6 +16,10 @@ interface Props {
   newsCount?: number;
 }
 
+/**
+ * One line of the board: rank in the gutter, position mark, the name, and the number that
+ * decides the call on the right. Deliberately dense — this is the row the app is made of.
+ */
 export const PlayerRow = memo(function PlayerRow({ player, index, primary, secondary, onPress, right, newsCount }: Props) {
   return (
     <Pressable
@@ -33,42 +38,42 @@ export const PlayerRow = memo(function PlayerRow({ player, index, primary, secon
       ]}
     >
       {index !== undefined && (
-        <Text style={{ color: colors.muted, width: 32, fontVariant: ['tabular-nums'], fontSize: 13 }}>{index}</Text>
+        <View style={[styles.gutter, { marginVertical: -11, paddingVertical: 11 }]}>
+          <Text style={styles.gutterText}>{index}</Text>
+        </View>
       )}
       <PosBadge pos={player.pos} />
       <View style={{ flex: 1, marginLeft: 10 }}>
         <View style={styles.row}>
-          <Text style={[styles.text, { fontWeight: '600', flexShrink: 1 }]} numberOfLines={1}>
+          <Text style={[styles.text, { fontFamily: FONT, fontWeight: '600', letterSpacing: -0.1, flexShrink: 1 }]} numberOfLines={1}>
             {player.name}
           </Text>
           <InjuryTag status={player.injury} />
           {player.update?.playing && (
-            <Text style={{ color: colors.good, borderColor: colors.good, borderWidth: 1, borderRadius: 5, paddingHorizontal: 5, marginLeft: 6, fontSize: 11, fontWeight: '700' }}>
+            <Text
+              numberOfLines={1}
+              style={{ fontFamily: FONT,
+                color: colors.good, backgroundColor: colors.good + '14', borderColor: colors.good + '4D', borderWidth: 1,
+                borderRadius: radius.xs, paddingHorizontal: 5, marginLeft: space.xs, fontSize: 11, fontWeight: '800',
+                lineHeight: 16, overflow: 'hidden', flexShrink: 0,
+              }}
+            >
               Playing
             </Text>
           )}
           {!!newsCount && (
-            <Text style={{ color: colors.info, fontSize: 11, fontWeight: '700', marginLeft: 6 }} accessibilityLabel={`${newsCount} recent articles`}>
+            <Text style={{ fontFamily: FONT, color: colors.info, fontSize: 11, fontWeight: '700', marginLeft: space.xs }} accessibilityLabel={`${newsCount} recent articles`}>
               📰 {newsCount}
             </Text>
           )}
         </View>
-        <Text style={styles.muted}>
+        <Text style={styles.muted} numberOfLines={1}>
           {player.pos === 'DEF' ? 'Team defense' : `${player.team ?? 'FA'}${player.age ? ` · ${player.age} yrs` : ''}`}
         </Text>
       </View>
-      {secondary && <Stat {...secondary} dim />}
-      {primary && <Stat {...primary} />}
+      {secondary && <Metric value={secondary.value} unit={secondary.label} size="sm" tone="dim" />}
+      {primary && <Metric value={primary.value} unit={primary.label} size="sm" />}
       {right}
     </Pressable>
   );
 });
-
-function Stat({ label, value, dim }: { label: string; value: string; dim?: boolean }) {
-  return (
-    <View style={{ alignItems: 'flex-end', minWidth: 58 }}>
-      <Text style={{ color: dim ? colors.muted : colors.text, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{value}</Text>
-      <Text style={{ color: colors.muted, fontSize: 10 }}>{label}</Text>
-    </View>
-  );
-}

@@ -5,15 +5,17 @@ import { PlayerRow } from '@/components/PlayerRow';
 import { Chip, colors, ErrorState, LoadingState, Screen, styles } from '@/components/ui';
 import { formatLabel } from '@/lib/scoring';
 import { sourceLabel, useData } from '@/lib/store';
-import { POSITIONS, type Position, type RankedPlayer } from '@/lib/types';
+import type { Position, RankedPlayer } from '@/lib/types';
 
 type Sort = 'value' | 'proj' | 'week' | 'season';
 
 export default function PlayersScreen() {
-  const { ranked, loading, error, refresh, settings, seasonPoints, weekPoints, stats, projectionSource, modelProgress, nfl, newsByPlayer } = useData();
+  const {
+    ranked, loading, error, refresh, settings, league, seasonPoints, weekPoints, stats, projectionSource,
+    modelProgress, week, inSeason, support, coverage, newsByPlayer,
+  } = useData();
   const recentSince = Date.now() - 3 * 24 * 60 * 60 * 1000;
-  const inSeason = nfl?.season_type === 'regular' || nfl?.season_type === 'post';
-  const hasWeek = inSeason && projectionSource === 'model';
+  const hasWeek = projectionSource === 'model' ? inSeason : projectionSource === 'provider';
   const [query, setQuery] = useState('');
   const [pos, setPos] = useState<Position | 'ALL'>('ALL');
   const [sort, setSort] = useState<Sort>('value');
@@ -34,7 +36,7 @@ export default function PlayersScreen() {
     return out.slice(0, 300);
   }, [ranked, query, pos, sort, seasonPoints, weekPoints]);
 
-  if (loading && ranked.length === 0) return <LoadingState message="Loading the latest NFL players…" />;
+  if (loading && ranked.length === 0) return <LoadingState message={`Loading the latest ${league.name} players…`} />;
   if (error && ranked.length === 0) return <ErrorState message={error} onRetry={() => refresh(true)} />;
 
   const renderItem = ({ item, index }: { item: RankedPlayer; index: number }) => (
@@ -47,7 +49,7 @@ export default function PlayersScreen() {
         sort === 'value'
           ? { label: 'value', value: `${item.vor > 0 ? '+' : ''}${item.vor.toFixed(0)}` }
           : sort === 'week'
-            ? { label: `wk ${nfl?.week ?? ''}`, value: (weekPoints(item.id) ?? 0).toFixed(1) }
+            ? { label: support.weekly && week ? `wk ${week}` : 'per game', value: (weekPoints(item.id) ?? 0).toFixed(1) }
             : { label: 'proj', value: item.proj.toFixed(0) }
       }
       onPress={() => router.push({ pathname: '/player/[id]', params: { id: item.id } })}
@@ -66,25 +68,32 @@ export default function PlayersScreen() {
         ListHeaderComponent={
           <View style={{ padding: 14, paddingBottom: 6 }}>
             <Text style={styles.muted}>
-              {formatLabel(settings)} · {sourceLabel(projectionSource)}
+              {league.name} · {formatLabel(settings)} · {sourceLabel(projectionSource, league)}
             </Text>
+            {!!coverage && (
+              <Text style={styles.muted}>
+                {coverage.players.toLocaleString()} players
+                {coverage.withStats ? `, ${coverage.withStats.toLocaleString()} with ${stats?.season ?? ''} stats` : ''}
+                {coverage.rosters ? '' : ' · squad numbers and injuries need club rosters, which this league has too many clubs for'}
+              </Text>
+            )}
             {modelProgress && (
               <Text style={[styles.muted, { color: colors.info, marginTop: 4 }]}>
-                Building DraftMind projections from recent games… {modelProgress.done}/{modelProgress.total} weeks
+                Building Fantasy Scout projections from recent games… {modelProgress.done}/{modelProgress.total} weeks
               </Text>
             )}
             <TextInput
               ref={searchRef}
               value={query}
               onChangeText={setQuery}
-              placeholder="Search players or team (e.g. KC)"
+              placeholder={`Search ${league.name} players or team`}
               placeholderTextColor={colors.muted}
               style={[styles.input, { marginVertical: 10 }]}
               autoCorrect={false}
               clearButtonMode="while-editing"
             />
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              {(['ALL', ...POSITIONS] as const).map((p) => (
+              {(['ALL', ...league.positions] as const).map((p) => (
                 <Chip key={p} label={p} active={pos === p} onPress={() => setPos(p)} />
               ))}
             </ScrollView>
@@ -92,7 +101,9 @@ export default function PlayersScreen() {
               <Text style={[styles.muted, { marginRight: 8, marginBottom: 8 }]}>Sort:</Text>
               <Chip label="Draft value" active={sort === 'value'} onPress={() => setSort('value')} />
               <Chip label="Season proj" active={sort === 'proj'} onPress={() => setSort('proj')} />
-              {hasWeek && <Chip label="This week" active={sort === 'week'} onPress={() => setSort('week')} />}
+              {hasWeek && (
+                <Chip label={support.weekly ? 'This week' : 'Per game'} active={sort === 'week'} onPress={() => setSort('week')} />
+              )}
               {stats && <Chip label="This season" active={sort === 'season'} onPress={() => setSort('season')} />}
             </View>
           </View>

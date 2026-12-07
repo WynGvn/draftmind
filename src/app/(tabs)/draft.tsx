@@ -1,28 +1,32 @@
 import { useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, ScrollView, Text, View } from 'react-native';
+import { FONT } from '@/components/typography';
 import { PlayerRow } from '@/components/PlayerRow';
-import { Button, Card, Chip, colors, H2, LoadingState, PosBadge, Screen, styles } from '@/components/ui';
+import { Button, Card, Chip, colors, H2, LoadingState, PosBadge, radius, Screen, styles } from '@/components/ui';
 import { aiServerUrl, getDraftAdvice, type AiAdvice } from '@/lib/ai';
 import {
   advanceToUser, applyPick, availablePlayers, bestLineup, gradeDraft, isComplete, letterGrade, makeRng,
-  newDraft, onTheClock, picksUntilNextTurn, suggest, teamRoster, totalPicks, type DraftState,
+  newDraft, onTheClock, picksUntilNextTurn, roundsForBoard, suggest, teamRoster, totalPicks, type DraftState,
 } from '@/lib/draftEngine';
 import { formatLabel } from '@/lib/scoring';
 import { sourceLabel, useData } from '@/lib/store';
-import { POSITIONS, type Position, type RankedPlayer } from '@/lib/types';
+import type { Position, RankedPlayer } from '@/lib/types';
 
 export default function DraftScreen() {
-  const { ranked, byId, settings, loading, projectionSource, adpYear } = useData();
+  const { ranked, byId, settings, league, loading, projectionSource, adpYear } = useData();
   const [draft, setDraft] = useState<DraftState | null>(null);
   const [slot, setSlot] = useState<number | 'random'>('random');
   const rng = useRef(makeRng(Date.now()));
 
-  if (loading && ranked.length === 0) return <LoadingState message="Loading players…" />;
+  if (loading && ranked.length === 0) return <LoadingState message={`Loading ${league.name} players…`} />;
 
   function start() {
     const userTeam = slot === 'random' ? Math.floor(Math.random() * settings.teams) : slot;
     rng.current = makeRng(Date.now());
-    setDraft(advanceToUser(newDraft(settings, userTeam), ranked, byId, rng.current));
+    // Short boards (a league whose stats cover fewer players) draft fewer rounds rather
+    // than running out of players part way through.
+    const rounds = roundsForBoard(settings, ranked.length);
+    setDraft(advanceToUser(newDraft(settings, userTeam, rounds), ranked, byId, rng.current));
   }
 
   if (!draft) {
@@ -32,18 +36,18 @@ export default function DraftScreen() {
           <Card>
             <H2>Mock draft</H2>
             <Text style={styles.muted}>
-              Draft against {settings.teams - 1} computer managers using {formatLabel(settings)} rankings. You get
+              Draft against {settings.teams - 1} computer managers using {league.name} {formatLabel(settings)} rankings. You get
               pick suggestions every turn{aiServerUrl() ? ', plus AI advice on demand' : ''}.
             </Text>
             <Text style={[styles.muted, { marginTop: 8 }]}>
-              Player values: {sourceLabel(projectionSource)}.{' '}
+              Player values: {sourceLabel(projectionSource, league)}.{' '}
               {adpYear
                 ? `Computer teams draft from ${adpYear} ADP by Fantasy Football Calculator.`
                 : 'Computer teams draft by player value.'}
             </Text>
             {projectionSource === 'estimate' && (
               <Text style={[styles.muted, { color: colors.warn, marginTop: 8 }]}>
-                Projections aren't available right now, so player values are estimated from Sleeper's rankings.
+                Projections aren't available right now, so player values are estimated from each player's relevance order.
               </Text>
             )}
           </Card>
@@ -87,6 +91,7 @@ function LiveDraft({
   onPick: (id: string) => void;
   onQuit: () => void;
 }) {
+  const { league } = useData();
   const [filter, setFilter] = useState<Position | 'ALL'>('ALL');
   const [view, setView] = useState<'board' | 'team'>('board');
   const [ai, setAi] = useState<{ forPick: number; advice?: AiAdvice; error?: string; loading?: boolean }>({ forPick: -1 });
@@ -136,7 +141,7 @@ function LiveDraft({
           </Text>
         </View>
         <Pressable onPress={onQuit} accessibilityRole="button" hitSlop={10}>
-          <Text style={{ color: colors.muted, fontWeight: '600' }}>Quit</Text>
+          <Text style={{ fontFamily: FONT, color: colors.muted, fontWeight: '600' }}>Quit</Text>
         </Pressable>
       </View>
 
@@ -147,10 +152,10 @@ function LiveDraft({
             if (!pl) return null;
             return (
               <View key={p.overall} style={{ marginRight: 8, padding: 8, borderRadius: 10, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border }}>
-                <Text style={{ color: colors.muted, fontSize: 10 }}>
+                <Text style={{ fontFamily: FONT, color: colors.muted, fontSize: 10 }}>
                   {p.round}.{(p.overall % teams) + 1} · Team {p.team + 1}
                 </Text>
-                <Text style={{ color: colors.text, fontSize: 12, fontWeight: '600' }} numberOfLines={1}>
+                <Text style={{ fontFamily: FONT, color: colors.text, fontSize: 12, fontWeight: '600' }} numberOfLines={1}>
                   {pl.pos} {pl.name}
                 </Text>
               </View>
@@ -160,12 +165,12 @@ function LiveDraft({
       )}
 
       <Card style={{ borderColor: colors.accentDim }}>
-        <Text style={[styles.text, { fontWeight: '700', marginBottom: 6 }]}>You're on the clock — best picks for you</Text>
+        <Text style={[styles.text, { fontFamily: FONT, fontWeight: '700', marginBottom: 6 }]}>You're on the clock — best picks for you</Text>
         {suggestions.map((s, i) => (
           <View key={s.player.id} style={[styles.row, { paddingVertical: 8, borderTopWidth: i ? 1 : 0, borderTopColor: colors.border }]}>
             <PosBadge pos={s.player.pos} />
             <View style={{ flex: 1, marginHorizontal: 10 }}>
-              <Text style={[styles.text, { fontWeight: '600' }]} numberOfLines={1}>
+              <Text style={[styles.text, { fontFamily: FONT, fontWeight: '600' }]} numberOfLines={1}>
                 {s.player.name} <Text style={styles.muted}>{s.player.team ?? ''}</Text>
               </Text>
               <Text style={styles.muted}>{s.reason}</Text>
@@ -190,7 +195,7 @@ function LiveDraft({
       </View>
       {view === 'board' && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          {(['ALL', ...POSITIONS] as const).map((p) => (
+          {(['ALL', ...league.positions] as const).map((p) => (
             <Chip key={p} label={p} active={filter === p} onPress={() => setFilter(p)} />
           ))}
         </ScrollView>
@@ -251,14 +256,15 @@ function DraftButton({ onPress }: { onPress: () => void }) {
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel="Draft player"
+      hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
       style={({ pressed }) => ({
-        backgroundColor: pressed ? colors.brand : colors.accent,
-        borderRadius: 9,
+        backgroundColor: pressed ? colors.accentDeep : colors.accent,
+        borderRadius: radius.sm,
         paddingHorizontal: 12,
-        paddingVertical: 7,
+        paddingVertical: 8,
       })}
     >
-      <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13 }}>Draft</Text>
+      <Text style={{ fontFamily: FONT, color: '#FFFFFF', fontWeight: '800', fontSize: 13 }}>Draft</Text>
     </Pressable>
   );
 }
@@ -266,8 +272,8 @@ function DraftButton({ onPress }: { onPress: () => void }) {
 function AiCard({ advice, player, onPick }: { advice: AiAdvice; player?: RankedPlayer; onPick: (id: string) => void }) {
   return (
     <View style={{ marginTop: 4, padding: 12, borderRadius: 12, backgroundColor: colors.cardAlt, borderWidth: 1, borderColor: colors.info }}>
-      <Text style={{ color: colors.info, fontWeight: '800', marginBottom: 4 }}>✨ AI pick: {player?.name ?? 'Unknown'}</Text>
-      {!!advice.headline && <Text style={[styles.text, { fontWeight: '600', marginBottom: 4 }]}>{advice.headline}</Text>}
+      <Text style={{ fontFamily: FONT, color: colors.info, fontWeight: '800', marginBottom: 4 }}>✨ AI pick: {player?.name ?? 'Unknown'}</Text>
+      {!!advice.headline && <Text style={[styles.text, { fontFamily: FONT, fontWeight: '600', marginBottom: 4 }]}>{advice.headline}</Text>}
       <Text style={[styles.muted, { marginBottom: 10 }]}>{advice.reasoning}</Text>
       {player && <Button label={`Draft ${player.name}`} onPress={() => onPick(player.id)} />}
     </View>
@@ -287,7 +293,7 @@ function Results({ draft, byId, onRestart }: { draft: DraftState; byId: Map<stri
       <ScrollView contentContainerStyle={{ padding: 14 }}>
         <Card style={{ alignItems: 'center', borderColor: colors.accentDim }}>
           <Text style={styles.muted}>Your draft grade</Text>
-          <Text style={{ color: colors.accent, fontSize: 56, fontWeight: '900' }}>{grade}</Text>
+          <Text style={{ fontFamily: FONT, color: colors.accent, fontSize: 56, fontWeight: '900' }}>{grade}</Text>
           <Text style={styles.text}>
             #{mine.rank} of {draft.settings.teams} · {mine.points.toFixed(0)} projected starter pts
           </Text>
@@ -321,7 +327,7 @@ function Results({ draft, byId, onRestart }: { draft: DraftState; byId: Map<stri
             .map((r) => (
               <View key={r.team} style={[styles.row, { paddingVertical: 5 }]}>
                 <Text style={[styles.muted, { width: 30 }]}>{r.rank}.</Text>
-                <Text style={[styles.text, { flex: 1, fontWeight: r.team === draft.userTeam ? '800' : '400', color: r.team === draft.userTeam ? colors.accent : colors.text }]}>
+                <Text style={[styles.text, { fontFamily: FONT, flex: 1, fontWeight: r.team === draft.userTeam ? '800' : '400', color: r.team === draft.userTeam ? colors.accent : colors.text }]}>
                   {r.team === draft.userTeam ? 'You' : `Team ${r.team + 1}`}
                 </Text>
                 <Text style={styles.text}>{r.points.toFixed(0)}</Text>

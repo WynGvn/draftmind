@@ -136,6 +136,9 @@ export async function loadSleeperLeague(leagueId: string): Promise<SyncedLeague>
     name: league.name,
     settings: {
       name: league.name,
+      // Both services here are NFL leagues.
+      leagueKey: 'nfl',
+      scoringProfileId: null,
       leagueId,
       teams: league.total_rosters || teams.length,
       slots: slotsFromRosterPositions(league.roster_positions ?? []),
@@ -209,7 +212,7 @@ export async function loadEspnLeague(input: string, season: string, players: Rec
   } catch (err) {
     if (err instanceof SyncError && err.message !== 'private') throw err;
     throw new SyncError(
-      "ESPN didn't let DraftMind read this league. ESPN only shares leagues that are set to public: in ESPN, open League → Settings → Basic Settings and turn on \"Make League Viewable to Public\", then try again. Or use \"Other site\" and paste your roster.",
+      "ESPN didn't let Fantasy Scout read this league. ESPN only shares leagues that are set to public: in ESPN, open League → Settings → Basic Settings and turn on \"Make League Viewable to Public\", then try again. Or use \"Other site\" and paste your roster.",
     );
   }
 
@@ -256,6 +259,8 @@ export async function loadEspnLeague(input: string, season: string, players: Rec
     name,
     settings: {
       name,
+      leagueKey: 'nfl',
+      scoringProfileId: null,
       leagueId: null,
       teams: raw.settings?.size ?? teams.length,
       slots: Object.keys(slots).length ? slots : { QB: 1, RB: 2, WR: 2, TE: 1, FLEX: 1, K: 1, DEF: 1, BN: 6 },

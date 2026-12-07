@@ -1,29 +1,48 @@
-import { isSuperflex, rosterSize } from './scoring.ts';
+import { isFootball, isSuperflex, leagueOf, rosterSize } from './scoring.ts';
+import { eligibleSlots, slotOrder } from './sports.ts';
 import type { LeagueSettings, Player, Position, RankedPlayer, Slot } from './types.ts';
 
-/** Starter slots each player position can fill, most specific first. */
-const ELIGIBLE: Record<Position, Slot[]> = {
-  QB: ['QB', 'SUPER_FLEX'],
-  RB: ['RB', 'WRRB_FLEX', 'FLEX', 'SUPER_FLEX'],
-  WR: ['WR', 'WRRB_FLEX', 'REC_FLEX', 'FLEX', 'SUPER_FLEX'],
-  TE: ['TE', 'REC_FLEX', 'FLEX', 'SUPER_FLEX'],
-  K: ['K'],
-  DEF: ['DEF'],
-};
+/** Starter slots each position can fill in this league, most specific first. */
+export function eligibleFor(s: LeagueSettings, pos: Position): Slot[] {
+  return eligibleSlots(leagueOf(s), pos);
+}
 
-/** How many players at each position the whole league is expected to start. */
+/**
+ * How many players at each position the whole league is expected to start.
+ *
+ * Football keeps hand-tuned flex shares, because a FLEX spot goes to a running back or
+ * a receiver far more often than to a tight end. Other sports split each flex slot
+ * evenly between the positions that can fill it.
+ */
 export function leagueStarterDemand(s: LeagueSettings): Record<Position, number> {
   const n = s.teams;
   const slot = (k: Slot) => s.slots[k] ?? 0;
-  const flex = slot('FLEX');
-  return {
-    QB: n * (slot('QB') + slot('SUPER_FLEX') * 0.9),
-    RB: n * (slot('RB') + flex * 0.45 + slot('WRRB_FLEX') * 0.5 + slot('SUPER_FLEX') * 0.04),
-    WR: n * (slot('WR') + flex * 0.45 + slot('WRRB_FLEX') * 0.5 + slot('REC_FLEX') * 0.8 + slot('SUPER_FLEX') * 0.04),
-    TE: n * (slot('TE') + flex * 0.1 + slot('REC_FLEX') * 0.2 + slot('SUPER_FLEX') * 0.02),
-    K: n * slot('K'),
-    DEF: n * slot('DEF'),
-  };
+  if (isFootball(s)) {
+    const flex = slot('FLEX');
+    return {
+      QB: n * (slot('QB') + slot('SUPER_FLEX') * 0.9),
+      RB: n * (slot('RB') + flex * 0.45 + slot('WRRB_FLEX') * 0.5 + slot('SUPER_FLEX') * 0.04),
+      WR: n * (slot('WR') + flex * 0.45 + slot('WRRB_FLEX') * 0.5 + slot('REC_FLEX') * 0.8 + slot('SUPER_FLEX') * 0.04),
+      TE: n * (slot('TE') + flex * 0.1 + slot('REC_FLEX') * 0.2 + slot('SUPER_FLEX') * 0.02),
+      K: n * slot('K'),
+      DEF: n * slot('DEF'),
+    };
+  }
+  const league = leagueOf(s);
+  const sharers = new Map<Slot, number>();
+  for (const pos of league.positions) {
+    for (const sl of eligibleFor(s, pos)) sharers.set(sl, (sharers.get(sl) ?? 0) + 1);
+  }
+  const demand: Record<Position, number> = {};
+  for (const pos of league.positions) {
+    let starters = slot(pos);
+    for (const sl of eligibleFor(s, pos)) {
+      if (sl === pos) continue;
+      starters += slot(sl) / Math.max(1, sharers.get(sl) ?? 1);
+    }
+    demand[pos] = n * starters;
+  }
+  return demand;
 }
 
 /**
@@ -46,7 +65,7 @@ export function rankPlayers(
   const replacement = new Map<Position, number>();
   for (const [pos, list] of byPos) {
     list.sort((a, b) => b - a);
-    const idx = Math.min(list.length - 1, Math.max(0, Math.round(demand[pos])));
+    const idx = Math.min(list.length - 1, Math.max(0, Math.round(demand[pos] ?? s.teams)));
     replacement.set(pos, list[idx] ?? 0);
   }
   return players
@@ -79,8 +98,18 @@ export interface DraftState {
   picks: DraftPick[];
 }
 
-export function newDraft(settings: LeagueSettings, userTeam: number): DraftState {
-  return { settings, userTeam, rounds: rosterSize(settings), picks: [] };
+/**
+ * A fresh draft. `rounds` defaults to a full roster, and is worth capping when the
+ * board is short: a league whose data source lists fewer players than the draft needs
+ * would otherwise run out of players mid-draft.
+ */
+export function newDraft(settings: LeagueSettings, userTeam: number, rounds?: number): DraftState {
+  return { settings, userTeam, rounds: Math.max(1, rounds ?? rosterSize(settings)), picks: [] };
+}
+
+/** Rounds a draft can actually fill from a board of this size. */
+export function roundsForBoard(settings: LeagueSettings, boardSize: number): number {
+  return Math.max(1, Math.min(rosterSize(settings), Math.floor(boardSize / Math.max(1, settings.teams))));
 }
 
 export function totalPicks(d: DraftState): number {
@@ -111,13 +140,15 @@ export function teamRoster(d: DraftState, team: number, byId: Map<string, Ranked
 
 /** Fills starting slots greedily by projection; returns starters and their total points. */
 export function bestLineup(roster: RankedPlayer[], s: LeagueSettings): { starters: { slot: Slot; player: RankedPlayer }[]; points: number } {
-  const order: Slot[] = ['QB', 'RB', 'WR', 'TE', 'K', 'DEF', 'WRRB_FLEX', 'REC_FLEX', 'FLEX', 'SUPER_FLEX'];
+  const order: Slot[] = isFootball(s)
+    ? ['QB', 'RB', 'WR', 'TE', 'K', 'DEF', 'WRRB_FLEX', 'REC_FLEX', 'FLEX', 'SUPER_FLEX']
+    : slotOrder(leagueOf(s));
   const pool = [...roster].sort((a, b) => b.proj - a.proj);
   const used = new Set<string>();
   const starters: { slot: Slot; player: RankedPlayer }[] = [];
   for (const slot of order) {
     for (let i = 0; i < (s.slots[slot] ?? 0); i++) {
-      const pick = pool.find((p) => !used.has(p.id) && ELIGIBLE[p.pos].includes(slot));
+      const pick = pool.find((p) => !used.has(p.id) && eligibleFor(s, p.pos).includes(slot));
       if (!pick) break;
       used.add(pick.id);
       starters.push({ slot, player: pick });
@@ -131,11 +162,12 @@ export function bestLineup(roster: RankedPlayer[], s: LeagueSettings): { starter
 export function needWeight(roster: RankedPlayer[], pos: Position, s: LeagueSettings, picksLeft: number): number {
   const have = roster.filter((p) => p.pos === pos).length;
   const dedicated = s.slots[pos] ?? 0;
+  const late = leagueOf(s).late ?? [];
 
   // Kickers and defenses: only once the starters are close to set.
-  if (pos === 'K' || pos === 'DEF') {
+  if (late.includes(pos)) {
     if (have >= dedicated) return 0;
-    const lateSlotsNeeded = (['K', 'DEF'] as Position[]).reduce(
+    const lateSlotsNeeded = late.reduce(
       (t, p) => t + Math.max(0, (s.slots[p] ?? 0) - roster.filter((r) => r.pos === p).length),
       0,
     );
@@ -143,11 +175,12 @@ export function needWeight(roster: RankedPlayer[], pos: Position, s: LeagueSetti
   }
 
   if (have < dedicated) return 1.2;
-  const flexSlots = ELIGIBLE[pos].filter((slot) => slot !== pos).reduce((t, slot) => t + (s.slots[slot] ?? 0), 0);
+  const flexSlots = eligibleFor(s, pos).filter((slot) => slot !== pos).reduce((t, slot) => t + (s.slots[slot] ?? 0), 0);
   if (have < dedicated + flexSlots) return 1;
-  // Depth: QBs and TEs matter less beyond starters (more so in Superflex for QBs).
+  // Depth: one-slot positions matter less beyond the starter (quarterbacks, goalkeepers).
   if (pos === 'QB') return isSuperflex(s) ? (have < 3 ? 0.6 : 0.15) : have < 2 ? 0.25 : 0.05;
   if (pos === 'TE') return have < 2 ? 0.2 : 0.03;
+  if (dedicated === 1 && flexSlots === 0) return have < 2 ? 0.25 : 0.05;
   return have < dedicated + flexSlots + 3 ? 0.7 : 0.4;
 }
 

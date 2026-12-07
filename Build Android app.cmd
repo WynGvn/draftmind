@@ -1,8 +1,8 @@
 @echo off
-title DraftMind - build the Android app
+title Fantasy Scout - build the Android app
 cd /d "%~dp0"
 echo.
-echo  DraftMind: build an Android app you can install on your phone
+echo  Fantasy Scout: build an Android app you can install on your phone
 echo  ------------------------------------------------------------
 echo.
 

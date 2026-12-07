@@ -1,9 +1,10 @@
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { Pressable, Text, View } from 'react-native';
+import { FONT } from '@/components/typography';
 import { timeAgo, type NewsItem } from '@/lib/newsParse';
 import type { Player } from '@/lib/types';
-import { colors, styles } from './ui';
+import { colors, radius, space, styles } from './ui';
 
 /** Opens an article on the publisher's own site, inside the app. */
 export function openArticle(url: string) {
@@ -32,11 +33,11 @@ export function NewsCard({
         backgroundColor: pressed ? colors.cardAlt : 'transparent',
       })}
     >
-      <Text style={{ color: colors.accent, fontSize: 12, fontWeight: '700', marginBottom: 3 }}>
+      <Text style={{ fontFamily: FONT, color: colors.accent, fontSize: 11, fontWeight: '800', letterSpacing: 0.1, marginBottom: 4 }}>
         {item.sourceName}
-        <Text style={{ color: colors.muted, fontWeight: '400' }}>{item.publishedAt ? `  ·  ${timeAgo(item.publishedAt)}` : ''}</Text>
+        <Text style={{ fontFamily: FONT, color: colors.muted, fontWeight: '600', letterSpacing: 0 }}>{item.publishedAt ? `  ·  ${timeAgo(item.publishedAt)}` : ''}</Text>
       </Text>
-      <Text style={[styles.text, { fontWeight: '700', marginBottom: 3 }]}>{item.title}</Text>
+      <Text style={[styles.strong, { marginBottom: 3, lineHeight: 20 }]}>{item.title}</Text>
       {!!item.summary && (
         <Text style={styles.muted} numberOfLines={3}>
           {item.summary}
@@ -49,9 +50,13 @@ export function NewsCard({
               key={id}
               onPress={() => router.push({ pathname: '/player/[id]', params: { id } })}
               accessibilityRole="button"
-              style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3, marginRight: 6, marginTop: 4 }}
+              hitSlop={6}
+              style={({ pressed }) => ({
+                backgroundColor: pressed ? colors.accentWash : colors.cardAlt,
+                borderRadius: radius.pill, paddingHorizontal: 9, paddingVertical: 4, marginRight: space.xs, marginTop: space.xxs,
+              })}
             >
-              <Text style={{ color: colors.text, fontSize: 12 }}>
+              <Text style={{ fontFamily: FONT, color: colors.textSoft, fontSize: 12, fontWeight: '600' }}>
                 {players![id].pos} {players![id].name}
               </Text>
             </Pressable>
