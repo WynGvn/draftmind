@@ -1,3 +1,4 @@
+import { plural } from '@/lib/multi/project';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect, type Href } from 'expo-router';
 import { setStatusBarStyle } from 'expo-status-bar';
@@ -73,7 +74,7 @@ export function SportHome() {
     if (top) {
       out.push({
         key: 'top', label: inSeason ? 'Top projection this week' : 'Top player', icon: 'star', color: '#1F6FD1', player: top,
-        reason: inSeason && top.week.games ? `${top.week.games} ${sport.periodLabel}${top.week.games === 1 ? '' : 's'}: ${top.week.opp.join(', ')}` : `#1 for ${data.season}: ${pts(top.fppg)} pts per ${sport.periodLabel}`,
+        reason: inSeason && top.week.games ? `${top.week.games} ${top.week.games === 1 ? sport.periodLabel : plural(sport.periodLabel)}: ${top.week.opp.join(', ')}` : `#1 for ${data.season}: ${pts(top.fppg)} pts per ${sport.periodLabel}`,
         value: pts(inSeason ? weekValue(top) : top.fppg), unit: inSeason ? 'proj pts' : `per ${sport.periodLabel}`,
       });
     }

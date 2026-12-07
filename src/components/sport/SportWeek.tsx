@@ -1,3 +1,4 @@
+import { plural } from '@/lib/multi/project';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useMemo, useState } from 'react';
@@ -44,7 +45,7 @@ export function SportStartSit() {
             <H2>Who should I start?</H2>
             <Text style={[styles.muted, { marginBottom: 10 }]}>
               {inSeason
-                ? `Add the players you're deciding between. Verdicts use this week's projection: ${sport.periodLabel}s on the schedule, recent form and injury status.`
+                ? `Add the players you're deciding between. Verdicts use this week's projection: ${plural(sport.periodLabel)} on the schedule, recent form and injury status.`
                 : `${sport.name} is in its offseason, so this compares projected points per ${sport.periodLabel} for next season.`}
             </Text>
             {compared.map((p, i) => {
@@ -56,7 +57,7 @@ export function SportStartSit() {
                   <SPlayerRow
                     player={p}
                     sport={sport}
-                    sub={inSeason ? `${p.week.games} ${sport.periodLabel}${p.week.games === 1 ? '' : 's'}${p.week.opp.length ? `: ${p.week.opp.join(', ')}` : ''}` : `${pts(p.projPerGame)} per ${sport.periodLabel}`}
+                    sub={inSeason ? `${p.week.games} ${p.week.games === 1 ? sport.periodLabel : plural(sport.periodLabel)}${p.week.opp.length ? `: ${p.week.opp.join(', ')}` : ''}` : `${pts(p.projPerGame)} per ${sport.periodLabel}`}
                     right={
                       <View style={{ alignItems: 'flex-end' }}>
                         <Text style={{ fontWeight: '900', fontSize: 17, color: colors.text }}>{pts(v)}</Text>
@@ -139,7 +140,7 @@ export function SportWaivers() {
       const most = Math.max(0, ...ps.map((p) => p.week.games));
       return ps.filter((p) => p.week.games >= Math.max(2, most - 1) && p.rank > starters * 0.7 && p.availability > 0.5)
         .sort((a, b) => weekValue(b) - weekValue(a)).slice(0, 30)
-        .map((p) => ({ p, right: pts(weekValue(p)), sub: `${p.week.games} ${sport.periodLabel}s: ${p.week.opp.join(', ')}` }));
+        .map((p) => ({ p, right: pts(weekValue(p)), sub: `${p.week.games} ${plural(sport.periodLabel)}: ${p.week.opp.join(', ')}` }));
     }
     // Hot: playing better lately than his season numbers, outside the obvious starters.
     return ps.filter((p) => p.recent != null && p.rank > starters * 0.7 && p.availability > 0.5 && p.recent > p.fppg)
@@ -167,7 +168,7 @@ export function SportWaivers() {
             {tab === 'trending'
               ? sport.id === 'epl' ? 'Players Fantasy Premier League managers are bringing in for the next gameweek.' : 'Players added most in Sleeper leagues in the last day.'
               : tab === 'drops' ? 'Players being let go the most.'
-              : tab === 'schedule' ? `Players outside the usual starters with the most ${sport.periodLabel}s this week: more chances to score.`
+              : tab === 'schedule' ? `Players outside the usual starters with the most ${plural(sport.periodLabel)} this week: more chances to score.`
               : `Players outside the usual starters scoring more over the last two weeks than their season average.`}
           </Text>
           <View style={{ backgroundColor: colors.card, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.border }}>

@@ -26,6 +26,8 @@ export interface RawSPlayer {
   display?: Record<string, number>;
   /** Fantasy points per game over the last two weeks, if known. */
   recent?: number | null;
+  /** Games played in that same recent window, if known. */
+  recentGp?: number | null;
   /** Explicit chance to play this week (FPL gives one), 0–1. */
   chance?: number | null;
   /** An outside per-week projection to blend with ours (Sleeper's for the NBA). */
@@ -44,7 +46,14 @@ export interface ProjectOptions {
   teamGames: Record<string, number>;
   /** This week's schedule: team → opponents. */
   week: Record<string, string[]>;
+  /** Most games a player at this position can play in a full season (starting pitchers: 32). */
+  maxGames?: (pos: string) => number;
+  /** Games each team has left, when the schedule is known (college bowls). */
+  gamesLeftByTeam?: Record<string, number>;
 }
+
+const PLURAL: Record<string, string> = { match: 'matches', game: 'games' };
+export const plural = (word: string) => PLURAL[word] ?? `${word}s`;
 
 /** How likely an injury designation lets the player play this week. */
 export function availabilityFor(status: string | null | undefined): number {
@@ -89,24 +98,39 @@ export function projectPlayers(raw: RawSPlayer[], o: ProjectOptions): SPlayer[] 
     base.set(pos, top.length ? top.reduce((a, b) => a + b, 0) / top.length : 0);
   }
 
+  // Games each team played in the recent window: the most any of its players played.
+  const recentTeamGames = new Map<string, number>();
+  for (const { r } of rows) if (r.team && r.recentGp != null) recentTeamGames.set(r.team, Math.max(recentTeamGames.get(r.team) ?? 0, r.recentGp));
+
   const out: SPlayer[] = rows.map(({ r, gp, perGame, fppg }) => {
     const baseline = base.get(r.pos) ?? 0;
     // Regress toward a bit below the regular average: unknown players are usually not stars.
     let per = (fppg * gp + baseline * 0.7 * k) / (gp + k);
     if (r.recent != null && gp >= 3) per = per * 0.7 + r.recent * 0.3;
+    const full = o.maxGames?.(r.pos) ?? o.seasonGames;
     // In the offseason the last season is complete: every team played all its games.
     const teamGp = o.offseason ? o.seasonGames : (r.team && o.teamGames[r.team]) || gp;
-    // How often he plays when his team plays (rotation players, platoons, benchings,
-    // starting pitchers every fifth day).
-    const playRate = teamGp ? Math.min(1, (gp + 1) / (teamGp + 1)) : 1;
-    // Last season's missed games were partly injuries that won't repeat.
-    const steadyRate = o.offseason ? Math.min(1, playRate * 1.12) : playRate;
+    // How often he plays when his team plays: rotation players, platoons, benchings,
+    // starting pitchers every fifth day. Recent weeks count most, so games missed to an
+    // injury that's healed don't drag a regular down.
+    const seasonRate = o.offseason ? Math.min(1, gp / Math.max(1, full)) : teamGp ? Math.min(1, (gp + 1) / (teamGp + 1)) : 1;
+    const teamRecent = r.team ? (recentTeamGames.get(r.team) ?? 0) : 0;
+    const recentRate = r.recentGp != null && teamRecent >= 3 ? Math.min(1, r.recentGp / teamRecent) : null;
+    const playRate = recentRate != null ? 0.35 * seasonRate + 0.65 * recentRate : seasonRate;
+    // Next season: last year's missed games were mostly injuries that won't repeat.
+    const steadyRate = o.offseason ? Math.min(1, 0.5 * playRate + 0.5 * 0.92) : playRate;
     const status = r.status ?? null;
     const availability = r.chance ?? availabilityFor(status);
     const opp = (r.team && o.week[r.team]) || [];
     const ownWeek = per * steadyRate * opp.length * availability;
     const weekProj = r.outsideWeek != null && opp.length ? ownWeek * 0.5 + r.outsideWeek * 0.5 : ownWeek;
-    const left = o.offseason ? o.seasonGames : Math.max(0, o.seasonGames - teamGp);
+    // Offseason: a full season of his own games. In season: his team's games left,
+    // times the share of them he plays.
+    const left = o.offseason
+      ? full
+      : r.team && o.gamesLeftByTeam
+        ? (o.gamesLeftByTeam[r.team] ?? 0)
+        : Math.max(0, o.seasonGames - teamGp);
     const ros = per * steadyRate * left * longTermFactor(status);
     const totals: Record<string, number> = {};
     for (const [key, v] of Object.entries(r.totals)) totals[key] = Math.round(v * 10) / 10;
@@ -114,7 +138,7 @@ export function projectPlayers(raw: RawSPlayer[], o: ProjectOptions): SPlayer[] 
       ? 'No games this season yet: projected from the position average.'
       : `${fppg.toFixed(1)} pts per ${sport.periodLabel} this season` +
         (r.recent != null && gp >= 3 ? `, ${r.recent.toFixed(1)} lately` : '') +
-        (playRate < 0.85 && !o.offseason ? `, plays in ${Math.round(playRate * 100)}% of team ${sport.periodLabel}s` : '');
+        (playRate < 0.85 && !o.offseason ? `, plays in ${Math.round(playRate * 100)}% of team ${plural(sport.periodLabel)}` : '');
     return {
       id: r.id,
       name: r.name,
@@ -130,7 +154,8 @@ export function projectPlayers(raw: RawSPlayer[], o: ProjectOptions): SPlayer[] 
       totals,
       fppg: round1(fppg),
       recent: r.recent != null ? round1(r.recent) : null,
-      projPerGame: round1(per * steadyRate),
+      // Per appearance: what he scores when he plays.
+      projPerGame: round1(per),
       week: { games: opp.length, opp, proj: round1(weekProj) },
       ros: Math.round(ros),
       availability: Math.round(availability * 100) / 100,

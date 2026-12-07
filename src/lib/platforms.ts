@@ -20,7 +20,7 @@ export interface Platform {
   help: string;
 }
 
-const ALL: SportId[] = ['nfl', 'nba', 'wnba', 'nhl', 'mlb', 'epl', 'laliga', 'seriea', 'bundesliga', 'ligue1', 'mls'];
+const ALL: SportId[] = ['nfl', 'cfb', 'nba', 'wnba', 'nhl', 'mlb', 'epl', 'laliga', 'seriea', 'bundesliga', 'ligue1', 'mls'];
 
 export const PLATFORMS: Platform[] = [
   { id: 'sleeper', name: 'Sleeper', sports: ['nfl', 'nba'], sync: ['nfl', 'nba'], help: 'Enter your Sleeper username. No password needed.' },
@@ -29,7 +29,7 @@ export const PLATFORMS: Platform[] = [
     help: 'Paste your league\'s web address from espn.com (it contains "leagueId="). The league must be viewable to the public: League → Settings → Basic Settings.',
   },
   {
-    id: 'fantrax', name: 'Fantrax', sports: ['nfl', 'nba', 'nhl', 'mlb', 'epl', 'laliga', 'seriea', 'bundesliga', 'ligue1', 'mls'], sync: ['nfl', 'nba', 'nhl', 'mlb', 'epl', 'mls', 'laliga', 'seriea'],
+    id: 'fantrax', name: 'Fantrax', sports: ['nfl', 'cfb', 'nba', 'nhl', 'mlb', 'epl', 'laliga', 'seriea', 'bundesliga', 'ligue1', 'mls'], sync: ['nfl', 'cfb', 'nba', 'nhl', 'mlb', 'epl', 'mls', 'laliga', 'seriea'],
     help: 'Paste your league\'s web address from fantrax.com (fantrax.com/fantasy/league/…).',
   },
   { id: 'yahoo', name: 'Yahoo', sports: ['nfl', 'nba', 'nhl', 'mlb'], sync: [], help: 'Yahoo requires a Yahoo sign-in for every request, so copy your roster: open My Team in Yahoo, select the player list, copy, and paste below.' },
@@ -38,7 +38,7 @@ export const PLATFORMS: Platform[] = [
   { id: 'fleaflicker', name: 'Fleaflicker', sports: ['nfl', 'nba', 'nhl', 'mlb'], sync: [], help: "Fleaflicker doesn't let other websites read leagues, so copy your roster from your team page and paste it below." },
   { id: 'mfl', name: 'MyFantasyLeague', sports: ['nfl'], sync: [], help: "MyFantasyLeague doesn't let other websites read leagues, so copy your roster and paste it below." },
   { id: 'fpl', name: 'Fantasy Premier League', sports: ['epl'], sync: [], help: "FPL doesn't let other websites read teams, so open Pick Team or Points, copy your 15 players and paste them below." },
-  { id: 'underdog', name: 'Underdog', sports: ['nfl', 'nba', 'mlb'], sync: [], help: 'Copy your drafted team from Underdog and paste it below.' },
+  { id: 'underdog', name: 'Underdog', sports: ['nfl', 'cfb', 'nba', 'mlb'], sync: [], help: 'Copy your drafted team from Underdog and paste it below.' },
   { id: 'other', name: 'Other site', sports: ALL, sync: [], help: 'Copy your roster from any fantasy app and paste it below; one player per line works best.' },
 ];
 
@@ -146,7 +146,7 @@ export async function loadEspnAny(sport: SportId, input: string, season: string)
 
 // ---------- Fantrax ----------
 
-const FANTRAX_SPORT: Partial<Record<SportId, string>> = { nfl: 'NFL', nba: 'NBA', nhl: 'NHL', mlb: 'MLB', epl: 'EPL', mls: 'MLS', laliga: 'LIGA', seriea: 'ITA' };
+const FANTRAX_SPORT: Partial<Record<SportId, string>> = { nfl: 'NFL', cfb: 'NCAAF', nba: 'NBA', nhl: 'NHL', mlb: 'MLB', epl: 'EPL', mls: 'MLS', laliga: 'LIGA', seriea: 'ITA' };
 
 export function fantraxLeagueIdFrom(input: string): string | null {
   return input.match(/league\/([a-z0-9]{8,})/i)?.[1] ?? input.trim().match(/^[a-z0-9]{8,}$/i)?.[0] ?? null;

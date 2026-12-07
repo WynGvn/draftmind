@@ -418,6 +418,26 @@ function scale(line: StatLine, factor: number): StatLine {
   return out;
 }
 
+const quickPpr = (l: StatLine) =>
+  (l.pass_yd ?? 0) * 0.04 + (l.pass_td ?? 0) * 4 - (l.pass_int ?? 0) * 2 + (l.rush_yd ?? 0) * 0.1 + (l.rush_td ?? 0) * 6 +
+  (l.rec ?? 0) + (l.rec_yd ?? 0) * 0.1 + (l.rec_td ?? 0) * 6 - (l.fum_lost ?? 0) * 2;
+
+/**
+ * How far to raise a role-based projection toward what the player has actually scored
+ * this season (recent games count more). 1 = no change; at most +35%.
+ */
+export function realityLift(hist: History | undefined, line: StatLine): number {
+  if (!hist?.games.length) return 1;
+  const season = hist.games[0].log.season;
+  const current = hist.games.filter((g) => g.log.season === season);
+  if (current.length < 3) return 1;
+  const sumW = current.reduce((t, g) => t + g.weight, 0);
+  const actual = current.reduce((t, g) => t + quickPpr(g.log.stats) * g.weight, 0) / sumW;
+  const model = quickPpr(line);
+  if (model <= 1 || actual <= model) return 1;
+  return clamp((0.55 * model + 0.45 * actual) / model, 1, 1.35);
+}
+
 /** Kickers and defenses: recency-weighted per-game averages of every stat. */
 function averageLine(hist: History | undefined): StatLine {
   if (!hist || hist.weightSum === 0) return {};
@@ -508,12 +528,21 @@ export function projectAll(
         rush: (plan.rush.whenPlaying.get(id) ?? 0) * teamVol.rush_att,
         tgt: (plan.tgt.whenPlaying.get(id) ?? 0) * teamVol.rec_tgt,
       });
-      const healthyLine = skillLine(pr, vol(plans.week), weekPassFactor);
-      const seasonPerGame = skillLine(pr, vol(plans.season), seasonPassFactor);
+      let healthyLine = skillLine(pr, vol(plans.week), weekPassFactor);
+      let seasonPerGame = skillLine(pr, vol(plans.season), seasonPassFactor);
+      // Reality check: when a player has been outscoring his projected role this season,
+      // meet his actual production partway. Only upward: a player whose role just grew
+      // (a backup now starting) would otherwise be dragged back to his old numbers.
+      const lift = realityLift(histories.get(id), healthyLine);
+      if (lift > 1.02) {
+        healthyLine = scale(healthyLine, lift);
+        seasonPerGame = scale(seasonPerGame, lift);
+      }
       const availability = weekAvail.get(id) ?? 1;
       const games = expectedGames(pr.player, ctx.seasonGames);
 
       const notes = explain(pr, availability, games, ctx, plans.week, teamVol, byId, weekPassFactor, profiles);
+      if (lift > 1.02) notes.push(`Producing above his usual role lately: raised ${Math.round((lift - 1) * 100)}% toward his actual scoring.`);
       const age = ageFactor(pr.player);
       if (age < 0.97) notes.push(`Age ${pr.player.age}: trimmed ${Math.round((1 - age) * 100)}% for decline risk.`);
       if (age > 1.03) notes.push(`Early-career growth: bumped ${Math.round((age - 1) * 100)}%.`);

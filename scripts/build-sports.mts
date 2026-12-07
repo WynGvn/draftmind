@@ -73,6 +73,8 @@ const month = now.getUTCMonth() + 1;
 const year = now.getUTCFullYear();
 
 interface Built {
+  maxGames?: (pos: string) => number;
+  gamesLeftByTeam?: Record<string, number>;
   season: string;
   phase: SportData['phase'];
   seasonGames: number;
@@ -215,6 +217,7 @@ async function nba(): Promise<Built> {
         ftPct: totals.fta ? Math.round((totals.ftm / totals.fta) * 1000) / 10 : 0,
       },
       recent: rec && rec.gp >= 2 ? rec.pts / rec.gp : null,
+      recentGp: wk.length || wkPrev.length ? (rec?.gp ?? 0) : null,
       outsideWeek: outside.get(row.player_id) ?? null,
       adds: addMap.get(row.player_id),
       drops: dropMap.get(row.player_id),
@@ -430,6 +433,7 @@ async function nhl(): Promise<Built> {
       gp: s.gamesPlayed,
       totals: { gp: s.gamesPlayed, ...skaterLine(s, rt.get(s.playerId)) },
       recent: r && r.gamesPlayed >= 2 ? fantasyPoints(skaterLine(r, recentRtMap.get(s.playerId)), pos, sport) / r.gamesPlayed : null,
+      recentGp: recentSk.data.length ? (r?.gamesPlayed ?? 0) : null,
     });
   }
   for (const g of goalies.data) {
@@ -449,6 +453,7 @@ async function nhl(): Promise<Built> {
       totals: { gp: g.gamesPlayed, ...line(g) },
       display: { savePct: g.savePct != null ? Math.round(g.savePct * 1000) / 1000 : 0 },
       recent: r && r.gamesPlayed >= 2 ? fantasyPoints(line(r), 'G', sport) / r.gamesPlayed : null,
+      recentGp: recentG.data.length ? (r?.gamesPlayed ?? 0) : null,
     });
   }
   // Team games: the most any skater on the team has played.
@@ -560,6 +565,8 @@ async function mlb(): Promise<Built> {
     season: String(season),
     phase: offseason ? 'offseason' : 'in season',
     seasonGames: 162,
+    // A starter makes about 32 starts; a busy reliever about 65 appearances.
+    maxGames: (pos) => (pos === 'SP' ? 32 : pos === 'RP' ? 65 : 162),
     teamGames: offseason ? {} : teamGamesFrom(raw.filter((p) => !['SP', 'RP'].includes(p.pos))),
     week: {},
     raw: raw.map((p) => (p.pos === 'SP' ? { ...p } : p)),
@@ -641,9 +648,13 @@ async function epl(): Promise<Built> {
     .map((e) => {
       const pos = FPL_POS[e.element_type] ?? 'MID';
       const apps = Math.max(e.starts, Math.ceil(e.minutes / 90));
+      // Long official names ("Bruno Borges Fernandes"): first and last word, as fans say them.
+      const full = `${e.first_name} ${e.second_name}`.trim().replace(/\s+/g, ' ');
+      const words = full.split(' ');
+      const name = words.length > 3 ? (e.web_name.includes('.') ? `${words[0]} ${words[words.length - 1]}` : e.web_name) : full;
       return {
         id: String(e.id),
-        name: `${e.first_name} ${e.second_name}`.trim(),
+        name,
         team: team.get(e.team) ?? null,
         pos,
         status: FPL_STATUS[e.status] ?? null,
@@ -653,7 +664,7 @@ async function epl(): Promise<Built> {
         totals: {
           app: apps, min: e.minutes, min60: Math.min(e.starts, apps), goals: e.goals_scored, assists: e.assists,
           cleanSheets: e.clean_sheets, goalsConceded: e.goals_conceded, saves: e.saves, saves3: Math.floor(e.saves / 3),
-          yellow: e.yellow_cards, red: e.red_cards,
+          yellow: e.yellow_cards, red: e.red_cards, fpl: e.total_points,
         },
         recent: e.minutes > 0 ? Number(e.form) || 0 : null,
         chance: e.chance_of_playing_next_round != null ? e.chance_of_playing_next_round / 100 : e.status === 'a' ? 1 : null,
@@ -833,6 +844,118 @@ async function espnSoccer(id: SportId): Promise<Built> {
   };
 }
 
+// ---------- College football: ESPN ----------
+
+interface EspnCfbEvent {
+  date: string;
+  competitions: { competitors: { homeAway: string; team: { id: string; abbreviation: string; shortDisplayName?: string; location?: string } }[] }[];
+}
+
+const CFB_NAMES: Record<string, Record<string, string>> = {
+  passing: { passingYards: 'passYd', passingTouchdowns: 'passTd', interceptions: 'int' },
+  rushing: { rushingYards: 'rushYd', rushingTouchdowns: 'rushTd', rushingFumblesLost: 'fumLost' },
+  receiving: { receptions: 'rec', receivingYards: 'recYd', receivingTouchdowns: 'recTd', receivingFumblesLost: 'fumLost2' },
+  general: { gamesPlayed: 'gp' },
+};
+
+async function cfb(): Promise<Built> {
+  const sport = SPORTS.cfb;
+  const seasonYear = month >= 8 ? year : year - 1;
+  // Every FBS player with stats: ~9 pages of 1,000. Season stats change once a week.
+  const pages = await cached(`cfb-stats-${seasonYear}`, 6 * 3600_000, async () => {
+    const out: { athlete: { id: string; displayName: string; teamId?: string; teamShortName?: string; position?: { abbreviation?: string }; headshot?: { href?: string } }; cats: Record<string, Record<string, number>> }[] = [];
+    for (let page = 1; page <= 12; page++) {
+      const d = await json<EspnByAthlete & { pagination?: { pages?: number } }>(
+        `https://site.web.api.espn.com/apis/common/v3/sports/football/college-football/statistics/byathlete?limit=1000&season=${seasonYear}&isqualified=false&page=${page}`,
+        90_000,
+      );
+      for (const a of d.athletes) {
+        const pos = a.athlete.position?.abbreviation;
+        if (!pos || !['QB', 'RB', 'WR', 'TE'].includes(pos)) continue;
+        const cats: Record<string, Record<string, number>> = {};
+        for (const c of a.categories) {
+          const names = d.categories.find((x) => x.name === c.name)?.names ?? [];
+          const want = CFB_NAMES[c.name];
+          if (!want) continue;
+          names.forEach((n, i) => {
+            const v = c.values[i];
+            if (want[n] && v != null) (cats[c.name] ??= {})[want[n]] = v;
+          });
+        }
+        const at = a.athlete as typeof a.athlete & { teamId?: string };
+        out.push({ athlete: { id: at.id, displayName: at.displayName, teamId: at.teamId, teamShortName: at.teamShortName, position: at.position, headshot: at.headshot }, cats });
+      }
+      if (!d.pagination?.pages || page >= d.pagination.pages) break;
+    }
+    return out;
+  });
+
+  // Schedule for the next six weeks (bowls and the playoff), one day at a time.
+  const days = Array.from({ length: 45 }, (_, i) => inDays(i));
+  const events = await cached(`cfb-schedule-${today}`, 6 * 3600_000, async () =>
+    (
+      await pool(days, 6, (d) =>
+        soft(`cfb scoreboard ${d}`, { events: [] as EspnCfbEvent[] }, () =>
+          json<{ events: EspnCfbEvent[] }>(`https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?dates=${ymd(d)}&groups=80&limit=200`),
+        ),
+      )
+    ).flatMap((r) => r.events ?? []),
+  );
+  const abbrById = new Map<string, string>();
+  const week: Record<string, string[]> = {};
+  const gamesLeftByTeam: Record<string, number> = {};
+  const end = inDays(7);
+  for (const e of events) {
+    const c = e.competitions[0];
+    if (!c) continue;
+    for (const me of c.competitors) {
+      const them = c.competitors.find((x) => x !== me);
+      if (!them) continue;
+      abbrById.set(me.team.id, me.team.abbreviation);
+      gamesLeftByTeam[me.team.abbreviation] = (gamesLeftByTeam[me.team.abbreviation] ?? 0) + 1;
+      if (e.date.slice(0, 10) < end) (week[me.team.abbreviation] ??= []).push(me.homeAway === 'home' ? them.team.abbreviation : `@${them.team.abbreviation}`);
+    }
+  }
+  if (pages[0]) console.log(`  cfb sample athlete: ${JSON.stringify(pages[0].athlete).slice(0, 200)}`);
+  const raw: RawSPlayer[] = pages.map(({ athlete: a, cats }) => {
+    const t: Record<string, number> = { ...cats.passing, ...cats.rushing, ...cats.receiving };
+    t.fumLost = (t.fumLost ?? 0) + (t.fumLost2 ?? 0);
+    delete t.fumLost2;
+    const gp = cats.general?.gp ?? 0;
+    const team = (a.teamId && abbrById.get(String(a.teamId))) || a.teamShortName || null;
+    return {
+      id: a.id,
+      name: a.displayName,
+      team,
+      pos: a.position!.abbreviation!,
+      photo: a.headshot?.href ?? `https://a.espncdn.com/i/headshots/college-football/players/full/${a.id}.png`,
+      gp,
+      totals: { gp, ...t },
+    };
+  });
+  // Keep the players who matter: the top 900 by fantasy points.
+  raw.sort((x, y) => fantasyPoints(y.totals, y.pos, sport) - fantasyPoints(x.totals, x.pos, sport));
+  const kept = raw.slice(0, 900);
+  const anyGames = Object.keys(gamesLeftByTeam).length > 0;
+  return {
+    season: String(seasonYear),
+    phase: anyGames ? 'in season' : 'offseason',
+    seasonGames: 12,
+    teamGames: teamGamesFrom(kept),
+    gamesLeftByTeam: anyGames ? gamesLeftByTeam : undefined,
+    week,
+    raw: kept,
+    news: {
+      espn: 'football/college-football',
+      rss: [
+        { name: 'CBS Sports', url: 'https://www.cbssports.com/rss/headlines/college-football/' },
+        { name: 'Yahoo Sports', url: 'https://sports.yahoo.com/college-football/rss/' },
+      ],
+    },
+    sources: [{ name: 'ESPN', ok: kept.length > 0, items: kept.length }],
+  };
+}
+
 // ---------- Photos from Wikipedia ----------
 
 /**
@@ -974,6 +1097,7 @@ async function sportNews(b: Built, players: { id: string; name: string; team: st
 // ---------- Main ----------
 
 const BUILDERS: Record<Exclude<SportId, 'nfl'>, () => Promise<Built>> = {
+  cfb,
   nba,
   wnba,
   nhl,
@@ -992,8 +1116,10 @@ async function buildOne(id: Exclude<SportId, 'nfl'>) {
   const sport = SPORTS[id];
   const offseason = b.phase !== 'in season';
   // Photos for players the main source has none for; the app shows a silhouette otherwise.
-  await fillPhotos(b.raw, sport.group === 'Soccer' ? /football|soccer/i : sport.group === 'Basketball' ? /basketball/i : sport.group === 'Hockey' ? /hockey/i : /baseball/i, id);
-  const players = projectPlayers(b.raw, { sport, offseason, seasonGames: b.seasonGames, teamGames: b.teamGames, week: b.week })
+  if (id !== 'cfb') await fillPhotos(b.raw, sport.group === 'Soccer' ? /football|soccer/i : sport.group === 'Basketball' ? /basketball/i : sport.group === 'Hockey' ? /hockey/i : /baseball/i, id);
+  const players = projectPlayers(b.raw, {
+    sport, offseason, seasonGames: b.seasonGames, teamGames: b.teamGames, week: b.week, maxGames: b.maxGames, gamesLeftByTeam: b.gamesLeftByTeam,
+  })
     // Keep the pool to players who matter in fantasy.
     .filter((p, i) => i < 700 && (p.gp > 0 || p.week.proj > 0));
   const news = await sportNews(b, players);

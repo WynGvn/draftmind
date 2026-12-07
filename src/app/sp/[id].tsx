@@ -1,3 +1,4 @@
+import { plural } from '@/lib/multi/project';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo } from 'react';
 import { ScrollView, Text, View } from 'react-native';
@@ -61,7 +62,7 @@ export default function SportPlayerScreen() {
                 <H2>Fantasy Scout projection</H2>
                 <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
                   {[
-                    inSeason ? { label: 'This week', value: pts(weekValue(p)), sub: p.week.games ? `${p.week.games} ${sport.periodLabel}${p.week.games === 1 ? '' : 's'}` : 'no games' } : null,
+                    inSeason ? { label: 'This week', value: pts(weekValue(p)), sub: p.week.games ? `${p.week.games} ${p.week.games === 1 ? sport.periodLabel : plural(sport.periodLabel)}` : 'no games' } : null,
                     { label: `Per ${sport.periodLabel}`, value: pts(p.projPerGame), sub: `${pts(p.fppg)} this season` },
                     { label: inSeason ? 'Rest of season' : 'Next season', value: p.ros.toLocaleString(), sub: vor != null ? `${vor >= 0 ? '+' : ''}${Math.round(vor)} over replacement` : '' },
                   ]
@@ -103,7 +104,7 @@ export default function SportPlayerScreen() {
                     ))}
                   </View>
                 </ScrollView>
-                <Text style={[styles.muted, { marginTop: 6 }]}>{p.gp} {sport.periodLabel}s played · {pts(p.fppg)} fantasy points per {sport.periodLabel}</Text>
+                <Text style={[styles.muted, { marginTop: 6 }]}>{p.gp} {plural(sport.periodLabel)} played · {pts(p.fppg)} fantasy points per {sport.periodLabel}</Text>
               </Card>
 
               <H2>News</H2>

@@ -4,7 +4,7 @@
  * fantasy scoring.
  */
 
-export type SportId = 'nfl' | 'nba' | 'wnba' | 'nhl' | 'mlb' | 'epl' | 'laliga' | 'seriea' | 'bundesliga' | 'ligue1' | 'mls';
+export type SportId = 'nfl' | 'cfb' | 'nba' | 'wnba' | 'nhl' | 'mlb' | 'epl' | 'laliga' | 'seriea' | 'bundesliga' | 'ligue1' | 'mls';
 export type SportGroup = 'Football' | 'Basketball' | 'Hockey' | 'Baseball' | 'Soccer';
 
 export interface LineupSlot {
@@ -116,6 +116,41 @@ export const SPORTS: Record<SportId, SportConfig> = {
   nfl: {
     id: 'nfl', name: 'NFL', short: 'NFL', group: 'Football', icon: 'football', color: '#013369',
     positions: ['QB', 'RB', 'WR', 'TE', 'K', 'DEF'], slots: [], bench: 6, teams: 12, scoring: [], periodLabel: 'game', statColumns: [],
+  },
+  cfb: {
+    id: 'cfb', name: 'College Football', short: 'CFB', group: 'Football', icon: 'football-helmet', color: '#8C1D40',
+    positions: ['QB', 'RB', 'WR', 'TE'],
+    slots: [
+      { slot: 'QB', eligible: ['QB'], count: 1 },
+      { slot: 'RB', eligible: ['RB'], count: 2 },
+      { slot: 'WR', eligible: ['WR'], count: 3 },
+      { slot: 'TE', eligible: ['TE'], count: 1 },
+      { slot: 'FLEX', eligible: ['RB', 'WR', 'TE'], count: 1 },
+    ],
+    bench: 6, teams: 12,
+    scoring: [
+      { stat: 'passYd', label: 'Passing yard', points: 0.04 },
+      { stat: 'passTd', label: 'Passing TD', points: 4 },
+      { stat: 'int', label: 'Interception thrown', points: -2 },
+      { stat: 'rushYd', label: 'Rushing yard', points: 0.1 },
+      { stat: 'rushTd', label: 'Rushing TD', points: 6 },
+      { stat: 'rec', label: 'Reception (PPR)', points: 1 },
+      { stat: 'recYd', label: 'Receiving yard', points: 0.1 },
+      { stat: 'recTd', label: 'Receiving TD', points: 6 },
+      { stat: 'fumLost', label: 'Fumble lost', points: -2 },
+    ],
+    periodLabel: 'game',
+    statColumns: [
+      ['gp', 'GP'],
+      ['passYd', 'Pass Yd'],
+      ['passTd', 'Pass TD'],
+      ['int', 'INT'],
+      ['rushYd', 'Rush Yd'],
+      ['rushTd', 'Rush TD'],
+      ['rec', 'Rec'],
+      ['recYd', 'Rec Yd'],
+      ['recTd', 'Rec TD'],
+    ],
   },
   nba: {
     id: 'nba', name: 'NBA', short: 'NBA', group: 'Basketball', icon: 'basketball', color: '#C9471F',
@@ -242,7 +277,11 @@ export const SPORTS: Record<SportId, SportConfig> = {
       ['whip', 'WHIP'],
     ],
   },
-  epl: { id: 'epl', name: 'Premier League', short: 'EPL', color: '#3D195B', ...SOCCER_BASE },
+  epl: {
+    id: 'epl', name: 'Premier League', short: 'EPL', color: '#3D195B', ...SOCCER_BASE,
+    // The official Fantasy Premier League scoring, bonus points included.
+    scoring: [{ stat: 'fpl', label: 'Official Fantasy Premier League points (bonus included)', points: 1 }],
+  },
   laliga: { id: 'laliga', name: 'La Liga', short: 'La Liga', color: '#E03A3E', ...SOCCER_BASE },
   seriea: { id: 'seriea', name: 'Serie A', short: 'Serie A', color: '#0B5AA7', ...SOCCER_BASE },
   bundesliga: { id: 'bundesliga', name: 'Bundesliga', short: 'Bundesliga', color: '#D3010C', ...SOCCER_BASE },
@@ -251,7 +290,7 @@ export const SPORTS: Record<SportId, SportConfig> = {
 };
 
 export const SPORT_GROUPS: { group: SportGroup; sports: SportId[] }[] = [
-  { group: 'Football', sports: ['nfl'] },
+  { group: 'Football', sports: ['nfl', 'cfb'] },
   { group: 'Basketball', sports: ['nba', 'wnba'] },
   { group: 'Hockey', sports: ['nhl'] },
   { group: 'Baseball', sports: ['mlb'] },
