@@ -49,8 +49,23 @@ export interface PlayerProjection {
 
 /** Weight of each older game relative to the one after it. */
 const GAME_DECAY = 0.88;
-/** Extra discount for games from earlier seasons. */
+/** Extra discount for games from earlier seasons, when reading how well a player plays. */
 const PRIOR_SEASON = 0.7;
+/**
+ * Extra discount for games from earlier seasons, when reading how much work a player gets.
+ *
+ * Efficiency and role are not the same kind of thing, and weighting last season the same
+ * for both is what put Matthew Golden at six targets a game while he was running 83% of
+ * Green Bay's offensive snaps and sitting WR6 in PPR scoring.
+ *
+ * Efficiency travels with the player: a receiver who got 8.9 yards a target last year is
+ * likely to be good at it again, which is why last season still counts for 0.7 there.
+ * A role does not travel. It is a job, handed out every August and taken away in October,
+ * and a second-year receiver's rookie snap count says almost nothing about the job he
+ * holds today. Carrying last season's role forward at 0.7 means a breakout is read as
+ * half of last year's bench player, forever.
+ */
+const PRIOR_SEASON_ROLE = 0.25;
 
 const LEAGUE_TEAM = { pass_att: 34, rush_att: 26, rec_tgt: 32 };
 
@@ -135,6 +150,28 @@ const ROLE_PRIOR: Record<'rush' | 'tgt' | 'pass', Partial<Record<Position, numbe
  * the prior is derived from observed usage rather than a published depth chart.
  */
 const PRIOR_GAMES = 1.5;
+
+/**
+ * Games of current-season usage after which the depth-chart prior is retired entirely.
+ *
+ * These are stabilisation points for the role stats themselves, from the same split-half
+ * work as REGRESS: a receiver's targets per route run stabilises inside about seven games,
+ * a back's inside about twelve. Past that point his own usage is the better estimate of
+ * his role and the depth chart is only noise, so the prior is faded out linearly and gone.
+ *
+ * This matters more than the weight it carries, because the thing being shrunk toward is
+ * often simply false. On the current board Sleeper lists Tee Higgins at depth 6 and Brock
+ * Bowers at depth 4 — both are their team's primary target — and Matthew Golden at depth 2
+ * while he leads Green Bay in targets. Shrinking a twelve-game sample 16% of the way
+ * toward "third receiver" is not caution; it is importing someone else's data-entry error.
+ */
+const ROLE_STABLE_GAMES: Record<Position, number> = { QB: 4, RB: 12, WR: 7, TE: 7, K: 4, DEF: 4 };
+
+/** How much of the depth-chart prior survives, given how much the player has played. */
+function priorFade(pos: Position, currentSeasonGames: number): number {
+  const stable = ROLE_STABLE_GAMES[pos] ?? 7;
+  return PRIOR_GAMES * clamp(1 - currentSeasonGames / stable, 0, 1);
+}
 
 /**
  * Chance of playing the next game, by Sleeper injury status.
@@ -287,9 +324,15 @@ function ageFactor(p: Player): number {
 // ---------- Step 1: history ----------
 
 interface History {
-  /** Decay weight of each game played, newest first. */
-  games: { log: GameLog; weight: number }[];
+  /**
+   * Each game played, newest first, with two weights: `weight` for reading how well the
+   * player performed, `roleWeight` for reading how much work he was given. They differ
+   * only in how hard they discount earlier seasons — see PRIOR_SEASON_ROLE.
+   */
+  games: { log: GameLog; weight: number; roleWeight: number }[];
   weightSum: number;
+  /** Games played in the most recent season, which is what a current role is read from. */
+  currentSeasonGames: number;
 }
 
 function buildHistories(logs: GameLog[]): Map<string, History> {
@@ -307,8 +350,13 @@ function buildHistories(logs: GameLog[]): Map<string, History> {
     const games = list.map((log, i) => ({
       log,
       weight: GAME_DECAY ** i * PRIOR_SEASON ** (latestSeason - log.season),
+      roleWeight: GAME_DECAY ** i * PRIOR_SEASON_ROLE ** (latestSeason - log.season),
     }));
-    out.set(id, { games, weightSum: games.reduce((t, g) => t + g.weight, 0) });
+    out.set(id, {
+      games,
+      weightSum: games.reduce((t, g) => t + g.weight, 0),
+      currentSeasonGames: games.filter((g) => g.log.season === latestSeason).length,
+    });
   }
   return out;
 }
@@ -368,15 +416,48 @@ interface Profile {
   player: Player;
   share: Record<Usage, number>;
   eff: Efficiency;
+  /**
+   * How much of each share was measured rather than assumed, from 0 (pure depth-chart
+   * prior) to 1 (entirely his own recorded usage). Used when a team's shares add to more
+   * than one, so the excess is taken out of the guesswork before the evidence.
+   */
+  measured: Record<Usage, number>;
+  /**
+   * How far this player's own record has gone toward settling his role, 0 to 1. A player
+   * with no games has nothing contradicting his depth-chart prior and keeps it; a player
+   * with a full season of near-zero usage has answered the question himself.
+   */
+  settled: number;
   /** Decay-weighted games of history. */
   sample: number;
   /** Recency-weighted pass attempts per game played. */
   passPerGame: number;
 }
 
+/**
+ * How much of a depth-chart prior a player still deserves, given how much of the season
+ * his team has played without him.
+ *
+ * A depth chart says what a player's role would be. It says nothing about whether he is
+ * part of the offence at all. Green Bay's rows carry nine players who have not taken a
+ * snap this season — a third of the listed squad — and at full prior weight they claim
+ * something like an eighth of the team's targets between them. That claim has to be paid
+ * for out of the shares of the players who are actually playing, and on the live board it
+ * was costing Matthew Golden about a quarter of his targets.
+ *
+ * So the prior is discounted by participation. A player who has been on the field for most
+ * of his team's games keeps it in full; one who has not played keeps a little, because the
+ * depth chart is still the only thing we know about him and he may yet be called upon.
+ */
+function priorParticipation(gamesPlayed: number, teamGames: number): number {
+  if (teamGames <= 0) return 0;
+  return clamp(gamesPlayed / (teamGames * 0.6), 0, 1);
+}
+
 function buildProfile(
   p: Player,
   hist: History | undefined,
+  teamGames: number,
   teamTotals: Map<TeamGameKey, { pass_att: number; rush_att: number; rec_tgt: number }>,
   players: Record<string, Player>,
   usageDepth: Partial<Record<Usage, number>> = {},
@@ -387,7 +468,7 @@ function buildProfile(
   const share: Record<Usage, number> = { rush: 0, tgt: 0, pass: 0 };
   let shareWeight = 0;
 
-  for (const { log, weight } of hist?.games ?? []) {
+  for (const { log, weight, roleWeight } of hist?.games ?? []) {
     for (const key of ['pass_att', 'pass_cmp', 'pass_yd', 'pass_td', 'pass_int', 'rush_att', 'rush_yd', 'rush_td', 'rec_tgt', 'rec', 'rec_yd', 'rec_td', 'fum_lost']) {
       sums[key] = (sums[key] ?? 0) + n(log.stats, key) * weight;
     }
@@ -396,14 +477,26 @@ function buildProfile(
     if (totals && totals.pass_att + totals.rush_att >= 20) {
       for (const u of ['rush', 'tgt', 'pass'] as Usage[]) {
         const teamVol = totals[USAGE_KEY[u]];
-        if (teamVol > 0) share[u] += (n(log.stats, USAGE_KEY[u]) / teamVol) * weight;
+        if (teamVol > 0) share[u] += (n(log.stats, USAGE_KEY[u]) / teamVol) * roleWeight;
       }
-      shareWeight += weight;
+      shareWeight += roleWeight;
     }
   }
 
+  // A player with no usage on record is all prior; one past the stabilisation point for his
+  // position is all his own usage. In between the two are blended.
+  const prior = shareWeight > 0 ? priorFade(p.pos, hist?.currentSeasonGames ?? 0) : PRIOR_GAMES;
+  const measured: Record<Usage, number> = { rush: 0, tgt: 0, pass: 0 };
   for (const u of ['rush', 'tgt', 'pass'] as Usage[]) {
-    share[u] = (share[u] + priorShare(u, p, usageDepth[u]) * PRIOR_GAMES) / (shareWeight + PRIOR_GAMES);
+    const observed = share[u];
+    const assumed = priorShare(u, p, usageDepth[u]) * prior;
+    const denom = shareWeight + prior;
+    share[u] = denom > 0 ? (observed + assumed) / denom : 0;
+    // The split that matters is of the share itself, not of the weight behind it. A
+    // fifth receiver with two quiet games has plenty of sample and no targets: nearly
+    // all of the share he ends up with came from the depth chart, and it should be the
+    // first thing given up when a team is over-subscribed.
+    measured[u] = share[u] > 0 ? observed / denom / share[u] : 0;
   }
 
   // Quarterbacks: the depth chart decides who throws; history decides how well.
@@ -426,7 +519,19 @@ function buildProfile(
     fumPerTouch: shrink(s('fum_lost'), touches, league.fumPerTouch, REGRESS.touch),
   };
   const sample = hist?.weightSum ?? 0;
-  return { player: p, share, eff, sample, passPerGame: sample > 0 ? s('pass_att') / sample : 0 };
+  const played = hist?.currentSeasonGames ?? 0;
+  const settled = Math.max(
+    clamp(played / (ROLE_STABLE_GAMES[p.pos] ?? 7), 0, 1),
+    // A claim on a team's volume is earned by playing, or inherited from someone who
+    // left. It is never simply asserted. Once a season is under way, a player his team
+    // has done without gives up his depth-chart claim entirely rather than charge it to
+    // the players on the field — and he is still first in line for whatever a departing
+    // team-mate leaves behind, which is where a real new starter's role comes from.
+    // He keeps a sliver of it: being listed first is weak evidence, not no evidence, and
+    // a board that projects a listed starter at a flat zero is wrong in its own way.
+    0.95 * (1 - priorParticipation(played, teamGames)),
+  );
+  return { player: p, share, measured, settled, eff, sample, passPerGame: sample > 0 ? s('pass_att') / sample : 0 };
 }
 
 // ---------- Step 3: hand out a team's volume ----------
@@ -452,9 +557,37 @@ function allocate(usage: Usage, team: Profile[], availability: Map<string, numbe
 
   let base = team.map((pr) => ({ pr, s: pr.share[usage] }));
   const total = base.reduce((t, x) => t + x.s, 0);
-  // Too many mouths (a new arrival brought his old role): scale everyone down.
-  if (total > 1) base = base.map((x) => ({ ...x, s: x.s / total }));
-  const departed = usage === 'pass' ? 0 : Math.max(0, 1 - Math.min(total, 1));
+
+  /**
+   * A team's shares can add to more than one, and almost always do. Every player on the
+   * roster carries a depth-chart prior, so a squad with nine deep reserves who caught a
+   * pass in November is credited with more mouths than there is food.
+   *
+   * Scaling everyone down by the same factor is the obvious fix and the wrong one: it
+   * charges the players whose usage was *measured* for the appetite of players whose
+   * usage was *assumed*. On the live board that tax was costing Green Bay's lead receiver
+   * about a sixth of his targets to pay for reserves with three catches between them.
+   *
+   * So the excess comes out of the guesswork first. Only once every assumed share has
+   * been consumed does a genuine over-subscription — two lead backs after a trade, say —
+   * start eating into shares that were actually observed.
+   */
+  const excess = total - 1;
+  if (excess > 1e-9) {
+    // What each player gives up first: the part of his share that came from the depth
+    // chart rather than from anything he did, in proportion to how settled his role is.
+    const giveable = base.map((x) => x.s * (1 - x.pr.measured[usage]) * x.pr.settled);
+    const pool = giveable.reduce((t, g) => t + g, 0);
+    const fromPool = Math.min(excess, pool);
+    const poolScale = pool > 0 ? fromPool / pool : 0;
+    base = base.map((x, i) => ({ ...x, s: x.s - giveable[i] * poolScale }));
+    // Still over-subscribed — two lead backs after a trade, or a crowded unplayed roster.
+    // Now everyone scales together, because nothing distinguishes the claims any more.
+    const after = base.reduce((t, x) => t + x.s, 0);
+    if (after > 1) base = base.map((x) => ({ ...x, s: x.s / after }));
+  }
+  const claimed = base.reduce((t, x) => t + x.s, 0);
+  const departed = usage === 'pass' ? 0 : Math.max(0, 1 - Math.min(claimed, 1));
 
   const avail = (id: string) => availability.get(id) ?? 1;
   for (const { pr, s } of base) expected.set(pr.player.id, s * avail(pr.player.id));
@@ -639,6 +772,10 @@ export function projectAll(
   ctx: ProjectionContext,
 ): Map<string, PlayerProjection> {
   const histories = buildHistories(logs);
+  // How far into the current season we are, which is what a player's games played is
+  // measured against when deciding how much of a depth-chart prior he still deserves.
+  const latestSeason = logs.reduce((m, l) => Math.max(m, l.season), 0);
+  const weeksPlayed = logs.reduce((m, l) => (l.season === latestSeason ? Math.max(m, l.week) : m), 0);
   const { totals, perGame: teamPerGame } = buildTeamVolume(logs, players);
   const results = new Map<string, PlayerProjection>();
 
@@ -658,7 +795,7 @@ export function projectAll(
       // Players with no history and no depth-chart spot rarely matter.
       .filter((p) => histories.has(p.id) || (p.depth !== null && p.depth <= 4));
     const depths = usageDepths(squad, histories);
-    const profiles = squad.map((p) => buildProfile(p, histories.get(p.id), totals, players, depths.get(p.id)));
+    const profiles = squad.map((p) => buildProfile(p, histories.get(p.id), weeksPlayed, totals, players, depths.get(p.id)));
     const byId = new Map(profiles.map((pr) => [pr.player.id, pr]));
 
     // No QB listed first on the depth chart: the one who has thrown the most lately starts.

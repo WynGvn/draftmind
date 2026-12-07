@@ -180,3 +180,79 @@ test('a player with almost no history still falls back to the depth chart', () =
   const proj = projectAll(roster(), thin, ctx);
   assert.ok(proj.get('RB1')!.week.rush_att > proj.get('RB2')!.week.rush_att);
 });
+
+/**
+ * A second-year receiver who has taken over the offence, listed on the depth chart as the
+ * second option. This is Matthew Golden's week-13 2026 line: 115 targets in 12 games and
+ * WR6 in PPR scoring, while Sleeper listed him at depth 2 and the board projected him for
+ * six targets a game. Two things were pulling him down — a rookie season at a fraction of
+ * the role, and a depth-chart prior that was simply wrong — and neither should survive
+ * twelve games of contrary evidence.
+ */
+function breakoutLogs(): GameLog[] {
+  const logs: GameLog[] = [];
+  const g = (playerId: string, season: number, week: number, stats: Record<string, number>) =>
+    logs.push({ playerId, season, week, team: 'AAA', stats: { gp: 1, ...stats } });
+  // Rookie year: a bit part behind the incumbent.
+  for (let week = 1; week <= 15; week++) {
+    g('BREAK', 2025, week, { rec_tgt: 3, rec: 2, rec_yd: 25, rec_td: 0.1 });
+    g('OLDWR', 2025, week, { rec_tgt: 10, rec: 6.5, rec_yd: 85, rec_td: 0.5 });
+    g('WRX', 2025, week, { rec_tgt: 6, rec: 4, rec_yd: 45, rec_td: 0.2 });
+    g('TEY', 2025, week, { rec_tgt: 5, rec: 3.5, rec_yd: 38, rec_td: 0.2 });
+    g('RBZ', 2025, week, { rush_att: 18, rush_yd: 78, rush_td: 0.5, rec_tgt: 4, rec: 3, rec_yd: 22 });
+    g('QBA', 2025, week, { pass_att: 34, pass_cmp: 22, pass_yd: 250, pass_td: 1.6, pass_int: 0.8 });
+  }
+  // Year two: he is the offence. Same team volume, redistributed.
+  for (let week = 1; week <= 12; week++) {
+    g('BREAK', 2026, week, { rec_tgt: 10, rec: 6.5, rec_yd: 88, rec_td: 0.5 });
+    g('OLDWR', 2026, week, { rec_tgt: 5, rec: 3, rec_yd: 35, rec_td: 0.2 });
+    g('WRX', 2026, week, { rec_tgt: 5, rec: 3.2, rec_yd: 36, rec_td: 0.2 });
+    g('TEY', 2026, week, { rec_tgt: 4, rec: 2.8, rec_yd: 30, rec_td: 0.15 });
+    g('RBZ', 2026, week, { rush_att: 18, rush_yd: 78, rush_td: 0.5, rec_tgt: 4, rec: 3, rec_yd: 22 });
+    g('QBA', 2026, week, { pass_att: 34, pass_cmp: 22, pass_yd: 250, pass_td: 1.6, pass_int: 0.8 });
+  }
+  return logs;
+}
+
+function breakoutRoster(): Record<string, Player> {
+  const list = [
+    player('QBA', 'QB', 1),
+    player('RBZ', 'RB', 1),
+    // The depth chart still has last year's order. It is wrong, and it is what Sleeper serves.
+    player('BREAK', 'WR', 2, { age: 23, exp: 1 }),
+    player('OLDWR', 'WR', 1, { age: 29, exp: 7 }),
+    player('WRX', 'WR', 3),
+    player('TEY', 'TE', 1),
+  ];
+  return Object.fromEntries(list.map((p) => [p.id, p]));
+}
+
+test('a second-year breakout is projected from his own usage, not the depth chart', () => {
+  const proj = projectAll(breakoutRoster(), breakoutLogs(), ctx);
+  const tgt = proj.get('BREAK')!.perGame.rec_tgt ?? 0;
+  // He is running a ten-target role. Anything under eight is the rookie year and the
+  // depth chart outvoting twelve games of evidence.
+  assert.ok(tgt > 8.2, `breakout projected for ${tgt.toFixed(2)} targets, should track his ~10`);
+  assert.ok(tgt < 11, `breakout projected for ${tgt.toFixed(2)} targets, should not exceed his own rate`);
+  // And he should outrank the player listed above him.
+  assert.ok(
+    proj.get('BREAK')!.perGame.pts_ppr! > proj.get('OLDWR')!.perGame.pts_ppr!,
+    'breakout should outrank the receiver listed ahead of him',
+  );
+});
+
+test('a listed starter who has not played is a sliver, not a share of the offence', () => {
+  // He is listed first and has never been on the field, on a team whose targets are fully
+  // accounted for by four other players. The depth chart is the only thing we know about
+  // him, so he gets something — but not at the expense of the men actually playing.
+  const roster = breakoutRoster();
+  roster.ROOK = player('ROOK', 'WR', 1, { age: 22, exp: 0 });
+  const withHim = projectAll(roster, breakoutLogs(), ctx);
+  const withoutHim = projectAll(breakoutRoster(), breakoutLogs(), ctx);
+  const rook = withHim.get('ROOK')?.perGame.rec_tgt ?? 0;
+  assert.ok(rook > 0.05, `listed starter got ${rook.toFixed(2)} targets, should not be a flat zero`);
+  assert.ok(rook < 4, `listed starter got ${rook.toFixed(2)} targets without ever playing`);
+  // And he must not be paid for out of the established players' shares.
+  const cost = (withoutHim.get('BREAK')!.perGame.rec_tgt ?? 0) - (withHim.get('BREAK')!.perGame.rec_tgt ?? 0);
+  assert.ok(cost < 0.15, `adding an unplayed team-mate cost the lead receiver ${cost.toFixed(2)} targets`);
+});
