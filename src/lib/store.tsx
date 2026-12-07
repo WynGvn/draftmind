@@ -226,8 +226,23 @@ export function DataProvider({ children }: { children: ReactNode }) {
     return { news: organized, newsByPlayer: byPlayer(organized) };
   }, [rawNews, players]);
 
+  /** Games are being played, so August's draft order no longer describes anything. */
+  const seasonUnderway = nfl?.season_type === 'regular' || nfl?.season_type === 'post';
+  /**
+   * How many games a projection should cover. Before the season that is a full season;
+   * once it starts it is the games actually left, because in week 13 nobody cares what a
+   * player would do over a fresh seventeen. The trade analyzer always worked this way;
+   * the draft board did not, which is why it read like a preseason list in December.
+   */
+  const horizonGames = nfl?.season_type === 'post'
+    ? 1
+    : nfl?.season_type === 'regular'
+      ? Math.max(1, 18 - (nfl?.week ?? 1))
+      : SEASON_GAMES;
+  const adpInUse = !seasonUnderway && !!adp;
+
   const computedModel = useMemo(
-    () => (logs.length && Object.keys(players).length ? projectAll(players, logs, { seasonGames: SEASON_GAMES }) : new Map<string, PlayerProjection>()),
+    () => (logs.length && Object.keys(players).length ? projectAll(players, logs, { seasonGames: horizonGames }) : new Map<string, PlayerProjection>()),
     [players, logs],
   );
   const baseModel = hosted?.model ?? computedModel;
@@ -242,16 +257,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
     if (STATIC_WEB || !logs.length || Object.keys(players).length === 0) return new Map<string, PlayerProjection>();
     const healthy: Record<string, Player> = {};
     for (const [id, p] of Object.entries(players)) healthy[id] = p.injury ? { ...p, injury: null } : p;
-    return projectAll(healthy, logs, { seasonGames: SEASON_GAMES });
+    return projectAll(healthy, logs, { seasonGames: horizonGames });
   }, [players, logs]);
   const healthyModel = hosted?.healthy ?? computedHealthy;
 
   const projectionSource: ProjectionSource =
     model.size >= 100 ? 'model' : sleeperProjections && Object.keys(sleeperProjections.lines).length > 0 ? 'sleeper' : 'estimate';
 
-  /** Games are being played, so August's draft order no longer describes anything. */
-  const seasonUnderway = nfl?.season_type === 'regular' || nfl?.season_type === 'post';
-  const adpInUse = !seasonUnderway && !!adp;
 
   const { ranked, byId } = useMemo(() => {
     const pool = Object.values(viewPlayers);
@@ -259,7 +271,21 @@ export function DataProvider({ children }: { children: ReactNode }) {
     let draftable: Player[];
 
     if (projectionSource === 'model') {
-      projOf = (id) => pointsFor(model.get(id)?.season, settings);
+      // Two projections, averaged where both exist. Neither is reliably the better one:
+      // checked against this week's expert consensus, the model reads this season's
+      // breakouts well but overrates a player returning from injury on six hot games,
+      // while Sleeper's numbers hold the hot-streak veterans closer to earth. Averaging
+      // them beat either alone on every player checked, and it is what the published
+      // rest-of-season boards do when they anchor a model to the market.
+      projOf = (id) => {
+        const mine = model.get(id);
+        const mineRos = mine ? pointsFor(mine.season, settings) : null;
+        const market = sleeperProjections?.lines[id];
+        // Sleeper projects a whole season, so take the share of it that is still to come.
+        const marketRos = market ? pointsFor(market, settings) * (horizonGames / SEASON_GAMES) : null;
+        if (mineRos !== null && marketRos !== null && marketRos > 0) return (mineRos + marketRos) / 2;
+        return mineRos ?? marketRos ?? 0;
+      };
       draftable = pool.filter((p) => projOf(p.id) > 0);
     } else if (projectionSource === 'sleeper' && sleeperProjections) {
       projOf = (id) => pointsFor(sleeperProjections.lines[id], settings);
@@ -284,7 +310,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     // the board and the draft go by rest-of-season value instead.
     const list = rankPlayers(draftable, projOf, settings, adpInUse ? (id) => adp?.entries.get(id) : undefined);
     return { ranked: list, byId: new Map(list.map((p) => [p.id, p])) };
-  }, [viewPlayers, model, sleeperProjections, settings, projectionSource, adp, adpInUse]);
+  }, [viewPlayers, model, sleeperProjections, settings, projectionSource, adp, adpInUse, horizonGames]);
 
   const startSitResults = useMemo(() => {
     if (!matchups?.available) return new Map<string, StartSitResult>();
@@ -325,7 +351,11 @@ export function useData(): DataState {
 }
 
 export function sourceLabel(source: ProjectionSource): string {
-  return source === 'model' ? 'Fantasy Scout projections' : source === 'sleeper' ? 'Sleeper projections' : 'estimated values';
+  return source === 'model'
+    ? 'Fantasy Scout projections averaged with Sleeper\u2019s'
+    : source === 'sleeper'
+      ? 'Sleeper projections'
+      : 'estimated values';
 }
 
 /** Hosted model file: per player, the projection plus this week's line with everyone healthy. */

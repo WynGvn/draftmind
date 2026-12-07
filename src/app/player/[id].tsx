@@ -163,7 +163,7 @@ export default function PlayerScreen() {
             <View style={[styles.row, { marginTop: 4, justifyContent: 'space-between' }]}>
               {inSeason && <Big label={`Week ${nfl?.week}`} value={pointsFor(mine.week, settings).toFixed(1)} />}
               <Big label="Per game" value={pointsFor(mine.perGame, settings).toFixed(1)} />
-              <Big label={`Season (${mine.expectedGames} g)`} value={pointsFor(mine.season, settings).toFixed(0)} />
+              <Big label={`Rest of season (${mine.expectedGames} g)`} value={pointsFor(mine.season, settings).toFixed(0)} />
             </View>
             {mine.notes.length > 0 && (
               <View style={{ marginTop: 12 }}>

@@ -255,10 +255,17 @@ async function main() {
     gameLogs(state),
   ]);
 
-  const model = projectAll(players, logs, { seasonGames: SEASON_GAMES });
+  // Project the games that are actually left. A full-season projection in week 13
+  // ranks players as if the season restarted, which is not what anyone is deciding.
+  const horizonGames =
+    state.season_type === 'post' ? 1
+    : state.season_type === 'regular' ? Math.max(1, 18 - Number(state.week ?? 1))
+    : SEASON_GAMES;
+  console.log(`  projecting ${horizonGames} games (week ${state.week}, ${state.season_type})`);
+  const model = projectAll(players, logs, { seasonGames: horizonGames });
   const healthyPlayers: Record<string, Player> = {};
   for (const [id, p] of Object.entries(players)) healthyPlayers[id] = p.injury ? { ...p, injury: null } : p;
-  const healthy = projectAll(healthyPlayers, logs, { seasonGames: SEASON_GAMES });
+  const healthy = projectAll(healthyPlayers, logs, { seasonGames: horizonGames });
   console.log(`  projections for ${model.size} players`);
   const matchupData = await soft('matchups', { available: false, players: {} }, () => matchups(state, rawPlayers, players, logs));
 
