@@ -96,6 +96,67 @@ test('rookie starter with no history fills a departed player\'s role', () => {
 test('questionable player: partial availability, teammates gain a little', () => {
   const proj = projectAll(roster({ TE1: { injury: 'Questionable' } }), season(), ctx);
   const te = proj.get('TE1')!;
-  assert.equal(te.availability, 0.75);
-  assert.ok(Math.abs(te.week.rec_tgt - te.perGame.rec_tgt * 0.75) < 0.05);
+  // 70.7% — the measured rate for questionable players, not a round guess. See WEEK_AVAILABILITY.
+  assert.equal(te.availability, 0.707);
+  assert.ok(Math.abs(te.week.rec_tgt - te.perGame.rec_tgt * 0.707) < 0.05);
+});
+
+// --- The reality check: efficiency only, both directions ---
+
+/** A season where one receiver scores far above what his volume would normally return. */
+function hotSeason(mult: number): GameLog[] {
+  return season().map((l) =>
+    l.playerId === 'WR2'
+      ? { ...l, stats: { ...l.stats, rec: 4.5 * mult, rec_yd: 55 * mult, rec_td: 0.3 * mult } }
+      : l,
+  );
+}
+
+test('reality check cuts both ways', () => {
+  const base = projectAll(roster(), season(), ctx).get('WR2')!.perGame.pts_ppr;
+  const hot = projectAll(roster(), hotSeason(1.6), ctx).get('WR2')!.perGame.pts_ppr;
+  const cold = projectAll(roster(), hotSeason(0.5), ctx).get('WR2')!.perGame.pts_ppr;
+  assert.ok(hot > base, `hot ${hot} should beat base ${base}`);
+  assert.ok(cold < base, `cold ${cold} should trail base ${base}`);
+});
+
+test('the response to a hot stretch is strongly sub-linear', () => {
+  const base = projectAll(roster(), season(), ctx).get('WR2')!.perGame.pts_ppr;
+  const wild = projectAll(roster(), hotSeason(4), ctx).get('WR2')!.perGame.pts_ppr;
+  // Quadrupling a receiver's production over twelve games must not quadruple his
+  // projection. About 84 targets against a yards-per-target stabilisation point of 205
+  // earns him roughly a third of the credit; the rest regresses to the league. What
+  // matters is the shape: a large real gain registers, and most of an outlier does not.
+  assert.ok(wild > base * 1.3, `a genuine gain should register: ${wild} vs ${base}`);
+  assert.ok(wild < base * 2.2, `${wild} should be far short of 4x ${base}`);
+});
+
+test('reality check does not fight a role change: it adjusts yield, never volume', () => {
+  const healthy = projectAll(roster(), hotSeason(1.6), ctx);
+  const out = projectAll(roster({ WR1: { injury: 'Out' } }), hotSeason(1.6), ctx);
+  const gained = out.get('WR2')!.week.rec_tgt - healthy.get('WR2')!.week.rec_tgt;
+  // WR1 vacates about nine targets a game; WR2 is the WR2 and should inherit a real slice.
+  assert.ok(gained > 2.5, `WR2 gained only ${gained} targets`);
+});
+
+test('a questionable player is docked for playing hurt, not only for missing', () => {
+  const fit = projectAll(roster(), season(), ctx).get('WR2')!;
+  const hurt = projectAll(roster({ WR2: { injury: 'Questionable' } }), season(), ctx).get('WR2')!;
+  // perGame is conditional on playing, so the gap here is the haircut alone.
+  assert.ok(hurt.perGame.pts_ppr < fit.perGame.pts_ppr * 0.95, 'questionable WR should be trimmed when active');
+  assert.ok(hurt.perGame.pts_ppr > fit.perGame.pts_ppr * 0.8, 'the trim should be a haircut, not a halving');
+  assert.ok(hurt.notes.some((n) => n.includes('playing hurt')), hurt.notes.join(' | '));
+});
+
+test('yards per carry is regressed hard: a hot stretch does not make a back elite', () => {
+  const plain = season();
+  const elite = plain.map((l) =>
+    l.playerId === 'RB1' ? { ...l, stats: { ...l.stats, rush_yd: 80 * 1.75 } } : l,
+  );
+  const a = projectAll(roster(), plain, ctx).get('RB1')!.perGame.rush_yd;
+  const b = projectAll(roster(), elite, ctx).get('RB1')!.perGame.rush_yd;
+  // 12 games is ~215 carries against a stabilisation point of 1,978, so most of a 75%
+  // efficiency spike has to regress away. It should move, but nowhere near 75%.
+  assert.ok(b > a, 'a real gain should still register');
+  assert.ok(b < a * 1.3, `${b} should stay well under a 75% jump from ${a}`);
 });

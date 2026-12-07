@@ -114,11 +114,11 @@ const BASKETBALL_COLUMNS: [string, string][] = [
 
 export const SPORTS: Record<SportId, SportConfig> = {
   nfl: {
-    id: 'nfl', name: 'NFL', short: 'NFL', group: 'Football', icon: 'football', color: '#013369',
+    id: 'nfl', name: 'NFL', short: 'NFL', group: 'Football', icon: 'football', color: '#1284FF',
     positions: ['QB', 'RB', 'WR', 'TE', 'K', 'DEF'], slots: [], bench: 6, teams: 12, scoring: [], periodLabel: 'game', statColumns: [],
   },
   cfb: {
-    id: 'cfb', name: 'College Football', short: 'CFB', group: 'Football', icon: 'football-helmet', color: '#8C1D40',
+    id: 'cfb', name: 'College Football', short: 'CFB', group: 'Football', icon: 'football-helmet', color: '#E64F7E',
     positions: ['QB', 'RB', 'WR', 'TE'],
     slots: [
       { slot: 'QB', eligible: ['QB'], count: 1 },
@@ -153,7 +153,7 @@ export const SPORTS: Record<SportId, SportConfig> = {
     ],
   },
   nba: {
-    id: 'nba', name: 'NBA', short: 'NBA', group: 'Basketball', icon: 'basketball', color: '#C9471F',
+    id: 'nba', name: 'NBA', short: 'NBA', group: 'Basketball', icon: 'basketball', color: '#EC5121',
     positions: ['PG', 'SG', 'SF', 'PF', 'C'],
     slots: [
       { slot: 'PG', eligible: ['PG'], count: 1 },
@@ -168,7 +168,7 @@ export const SPORTS: Record<SportId, SportConfig> = {
     bench: 3, teams: 12, scoring: BASKETBALL_SCORING, periodLabel: 'game', statColumns: BASKETBALL_COLUMNS,
   },
   wnba: {
-    id: 'wnba', name: 'WNBA', short: 'WNBA', group: 'Basketball', icon: 'basketball', color: '#E0661B',
+    id: 'wnba', name: 'WNBA', short: 'WNBA', group: 'Basketball', icon: 'basketball', color: '#EF620C',
     positions: ['G', 'F', 'C'],
     slots: [
       { slot: 'G', eligible: ['G'], count: 2 },
@@ -179,7 +179,7 @@ export const SPORTS: Record<SportId, SportConfig> = {
     bench: 3, teams: 10, scoring: BASKETBALL_SCORING, periodLabel: 'game', statColumns: BASKETBALL_COLUMNS,
   },
   nhl: {
-    id: 'nhl', name: 'NHL', short: 'NHL', group: 'Hockey', icon: 'hockey-puck', color: '#2B4C9B',
+    id: 'nhl', name: 'NHL', short: 'NHL', group: 'Hockey', icon: 'hockey-puck', color: '#5D83DD',
     positions: ['C', 'LW', 'RW', 'D', 'G'],
     slots: [
       { slot: 'C', eligible: ['C'], count: 2 },
@@ -224,7 +224,7 @@ export const SPORTS: Record<SportId, SportConfig> = {
     ],
   },
   mlb: {
-    id: 'mlb', name: 'MLB', short: 'MLB', group: 'Baseball', icon: 'baseball', color: '#B5302B',
+    id: 'mlb', name: 'MLB', short: 'MLB', group: 'Baseball', icon: 'baseball', color: '#E25852',
     positions: ['C', '1B', '2B', '3B', 'SS', 'OF', 'DH', 'SP', 'RP'],
     slots: [
       { slot: 'C', eligible: ['C'], count: 1 },
@@ -278,15 +278,15 @@ export const SPORTS: Record<SportId, SportConfig> = {
     ],
   },
   epl: {
-    id: 'epl', name: 'Premier League', short: 'EPL', color: '#3D195B', ...SOCCER_BASE,
+    id: 'epl', name: 'Premier League', short: 'EPL', color: '#A969E0', ...SOCCER_BASE,
     // The official Fantasy Premier League scoring, bonus points included.
     scoring: [{ stat: 'fpl', label: 'Official Fantasy Premier League points (bonus included)', points: 1 }],
   },
-  laliga: { id: 'laliga', name: 'La Liga', short: 'La Liga', color: '#E03A3E', ...SOCCER_BASE },
-  seriea: { id: 'seriea', name: 'Serie A', short: 'Serie A', color: '#0B5AA7', ...SOCCER_BASE },
-  bundesliga: { id: 'bundesliga', name: 'Bundesliga', short: 'Bundesliga', color: '#D3010C', ...SOCCER_BASE },
-  ligue1: { id: 'ligue1', name: 'Ligue 1', short: 'Ligue 1', color: '#091C3E', ...SOCCER_BASE },
-  mls: { id: 'mls', name: 'MLS', short: 'MLS', color: '#1E3D73', ...SOCCER_BASE },
+  laliga: { id: 'laliga', name: 'La Liga', short: 'La Liga', color: '#EF4B4F', ...SOCCER_BASE },
+  seriea: { id: 'seriea', name: 'Serie A', short: 'Serie A', color: '#0584FF', ...SOCCER_BASE },
+  bundesliga: { id: 'bundesliga', name: 'Bundesliga', short: 'Bundesliga', color: '#FF323D', ...SOCCER_BASE },
+  ligue1: { id: 'ligue1', name: 'Ligue 1', short: 'Ligue 1', color: '#4784F1', ...SOCCER_BASE },
+  mls: { id: 'mls', name: 'MLS', short: 'MLS', color: '#5486DE', ...SOCCER_BASE },
 };
 
 export const SPORT_GROUPS: { group: SportGroup; sports: SportId[] }[] = [

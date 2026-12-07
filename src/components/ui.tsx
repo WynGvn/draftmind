@@ -17,41 +17,45 @@ import type { Position } from '@/lib/types';
  * twenty-one leagues across five sports looking like one product.
  */
 export const colors = {
-  bg: '#F2F5F9',
-  card: '#FFFFFF',
-  cardAlt: '#E9EEF6',
-  /** Segmented-control track: a notch darker than cardAlt so the thumb reads. */
-  track: '#DFE6F0',
-  border: '#DBE2EE',
+  /** Deep midnight navy. The app sits on this; nothing else is this dark. */
+  bg: '#0B131E',
+  /** Elevated slate blue. Only 1.13:1 against the bg, so every card also carries a border. */
+  card: '#15202E',
+  cardAlt: '#1C2938',
+  /** Segmented-control track: a notch darker than the card so the thumb reads. */
+  track: '#101B27',
+  border: '#24334A',
   /** For a rule that marks a real boundary rather than a row separator. */
-  borderStrong: '#C2CDDE',
-  text: '#0E1626',
+  borderStrong: '#35486616',
+  text: '#F8FAFC',
   /** Secondary body copy that should still read as body, not as a label. */
-  textSoft: '#2C374A',
-  muted: '#56627A',
-  /** Navy: every interactive element on a light surface. 9.7:1 both directions. */
-  accent: '#17457A',
-  accentDeep: '#0F3159',
-  accentDim: '#C9D8EC',
+  textSoft: '#CBD5E1',
+  muted: '#94A3B8',
+  /** Emerald turf: every interactive element. 7.35:1 on the bg, 6.48:1 on a card. */
+  accent: '#10B981',
+  accentDeep: '#0E9E6E',
+  accentDim: '#1E4D40',
   /** Pale fill behind an accent glyph. */
-  accentWash: '#E8EFF8',
-  /** The board: ink headers and ink surfaces. Identical in every league. */
-  brand: '#101A2E',
-  brandDeep: '#0A111F',
-  /** Ruling on ink. */
+  accentWash: '#10B9811F',
+  /** The board: headers and featured surfaces, a shade off the page. */
+  brand: '#101B29',
+  brandDeep: '#070D16',
+  /** Ruling on the board. */
   brandLine: 'rgba(255,255,255,0.09)',
-  /** Secondary text on ink. */
-  brandText: 'rgba(255,255,255,0.78)',
-  /** Brass: one highlight, and only ever on ink. Unusable on a light surface. */
-  gold: '#D59C2F',
-  /** Dark featured cards. */
-  ink: '#141C2E',
-  good: '#0F7A4B',
-  warn: '#9A5B00',
-  danger: '#C32B22',
-  info: '#1B5FB0',
-  /** Shadows are tinted with the ink, never neutral grey. */
-  shadow: '#101A2E',
+  /** Secondary text on the board. */
+  brandText: 'rgba(248,250,252,0.74)',
+  /** Championship gold: the crown in the mark. One highlight, never a whole surface. */
+  gold: '#F59E0B',
+  /** Featured cards, a step above the page. */
+  ink: '#1A2636',
+  good: '#10A463',
+  warn: '#D17B00',
+  danger: '#E7665E',
+  info: '#4790E7',
+  /** Text and glyphs drawn on top of the accent. White would be 2.4:1; this is 7.3:1. */
+  onAccent: '#06211A',
+  /** Shadows are tinted with the page, never neutral grey. */
+  shadow: '#000000',
 };
 
 /** 4-based, with 6 kept for the dense rows. */
@@ -62,8 +66,8 @@ export const radius = { xs: 5, sm: 8, md: 11, lg: 14, xl: 20, pill: 999 } as con
 
 /** Three levels, and at most one lifted surface per screen. */
 export const elev: { low: ViewStyle; lift: ViewStyle } = {
-  low: { shadowColor: colors.shadow, shadowOpacity: 0.06, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
-  lift: { shadowColor: colors.shadow, shadowOpacity: 0.13, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 6 },
+  low: { shadowColor: colors.shadow, shadowOpacity: 0.28, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
+  lift: { shadowColor: colors.shadow, shadowOpacity: 0.45, shadowRadius: 20, shadowOffset: { width: 0, height: 10 }, elevation: 8 },
 };
 
 /** System fonts only; hierarchy is size, weight and tracking. Numerals are the display face. */
@@ -84,26 +88,26 @@ export const typeScale: Record<
 
 /**
  * Position colour, drawn from one nine-hue family so no sport looks like a different
- * product. Every value sits between 5.2:1 and 7.6:1 on white, so it is legible as text
+ * product. Every value clears 5:1 on a card, so it is legible as text
  * at badge size. Only one sport is ever on screen at a time, which is why the letters
  * that mean different things in different sports (a goalkeeper, a guard and a goalie
  * are all 'G') can share an entry.
  */
 export const posColors: Record<string, string> = {
   // Football
-  QB: '#C0392F', RB: '#0F7A4B', WR: '#1C5AA8', TE: '#9A5B00', K: '#6B46C1', DEF: '#4A5568',
+  QB: '#DD6C64', RB: '#10A463', WR: '#4D91E6', TE: '#D17B00', K: '#9B81D7', DEF: '#818FA7',
   // Basketball
-  PG: '#1C5AA8', SG: '#146A86', SF: '#0F7A4B', PF: '#9A5B00',
+  PG: '#4D91E6', SG: '#199BC5', SF: '#10A463', PF: '#D17B00',
   // Hockey
-  LW: '#1C5AA8', RW: '#146A86', D: '#0E6E45', W: '#1C5AA8',
+  LW: '#4D91E6', RW: '#199BC5', D: '#11A364', W: '#4D91E6',
   // Baseball
-  '1B': '#9A5B00', '2B': '#0F7A4B', '3B': '#1C5AA8', SS: '#146A86', OF: '#6B46C1',
-  DH: '#4A5568', SP: '#0E6E45', RP: '#AD4F1E', P: '#0E6E45',
+  '1B': '#D17B00', '2B': '#10A463', '3B': '#4D91E6', SS: '#199BC5', OF: '#9B81D7',
+  DH: '#818FA7', SP: '#11A364', RP: '#E06D31', P: '#11A364',
   // Soccer, and the letters several sports share
-  G: '#6B46C1', M: '#0F7A4B', F: '#C0392F', C: '#C0392F',
+  G: '#9B81D7', M: '#10A463', F: '#DD6C64', C: '#DD6C64',
 };
 
-const POS_FALLBACK = ['#1C5AA8', '#0F7A4B', '#9A5B00', '#C0392F', '#6B46C1', '#146A86', '#4A5568'];
+const POS_FALLBACK = ['#4D91E6', '#10A463', '#D17B00', '#DD6C64', '#9B81D7', '#199BC5', '#818FA7'];
 
 /** The colour a position is drawn in; anything unlisted gets a stable colour of its own. */
 export function posColor(pos: string): string {
@@ -169,9 +173,9 @@ export function Metric({
 
 export function PosBadge({ pos }: { pos: string }) {
   const color = posColor(pos);
-  // Colour as a mark, never as a block: text, an 8% tint and a 35% hairline.
+  // Colour as a mark, never as a block: text, a 15% tint and a 40% hairline.
   return (
-    <View style={[styles.badge, { backgroundColor: color + '14', borderColor: color + '59' }]}>
+    <View style={[styles.badge, { backgroundColor: color + '26', borderColor: color + '66' }]}>
       <Text style={[styles.badgeText, { color }]}>{pos}</Text>
     </View>
   );
@@ -182,7 +186,7 @@ export function InjuryTag({ status }: { status: string | null }) {
   const color = /out|ir|pup|sus/i.test(status) ? colors.danger : colors.warn;
   // One line always: a long status such as "Questionable" must not wrap and double a row's height.
   return (
-    <Text numberOfLines={1} style={[styles.injury, { color, backgroundColor: color + '14', borderColor: color + '4D' }]}>
+    <Text numberOfLines={1} style={[styles.injury, { color, backgroundColor: color + '26', borderColor: color + '5C' }]}>
       {status}
     </Text>
   );
@@ -223,9 +227,9 @@ export function Button({
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={primary ? '#FFFFFF' : colors.text} />
+        <ActivityIndicator color={primary ? colors.onAccent : colors.text} />
       ) : (
-        <Text style={[styles.buttonText, { color: primary ? '#FFFFFF' : colors.text }]}>{label}</Text>
+        <Text style={[styles.buttonText, { color: primary ? colors.onAccent : colors.text }]}>{label}</Text>
       )}
     </Pressable>
   );
@@ -314,7 +318,7 @@ export const styles = StyleSheet.create({
   },
   chipActive: { backgroundColor: colors.accent, borderColor: colors.accent },
   chipText: { fontFamily: FONT, fontSize: 13, fontWeight: '600', color: colors.text, letterSpacing: -0.1 },
-  chipTextActive: { fontFamily: FONT, color: '#FFFFFF', fontWeight: '700' },
+  chipTextActive: { fontFamily: FONT, color: colors.onAccent, fontWeight: '700' },
   button: {
     borderRadius: radius.md,
     minHeight: 48,

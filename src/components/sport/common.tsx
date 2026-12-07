@@ -19,7 +19,7 @@ export function SportIcon({ sport, size = 22, color }: { sport: SportConfig; siz
   return <MaterialCommunityIcons name={sport.icon as IconName} size={size} color={color ?? sport.color} />;
 }
 
-const POS_COLORS = ['#1F6FD1', '#16A36A', '#D98B0B', '#C8372D', '#7A3FC4', '#167A99', '#5B667A', '#B9740A', '#8B5CD6'];
+const POS_COLORS = ['#4790E8', '#12A76B', '#DE8C06', '#E06B63', '#A57CDA', '#189BC4', '#838FA4', '#CC7E06', '#A27BE1'];
 export function posColor(sport: SportConfig, pos: string): string {
   const i = sport.positions.indexOf(pos);
   return POS_COLORS[(i < 0 ? 0 : i) % POS_COLORS.length];

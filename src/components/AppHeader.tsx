@@ -6,6 +6,7 @@ import { FONT } from '@/components/typography';
 import { SportIcon } from '@/components/sport/common';
 import { colors, Rule, styles } from '@/components/ui';
 import { SPORTS, type SportId } from '@/lib/sports';
+import { Logo } from '@/components/Logo';
 
 /**
  * The top of Home for every sport: the app name, one sport switch, one line of
@@ -20,7 +21,10 @@ export function AppHeader({ sport, subtitle, onSearch, bg }: { sport: SportId; s
         <View key={i} style={{ position: 'absolute', top: 0, bottom: 0, left: 24 + i * 72, width: 1, backgroundColor: 'rgba(255,255,255,0.07)' }} />
       ))}
       <View style={[styles.row, { justifyContent: 'space-between' }]}>
-        <Text style={{ fontFamily: FONT, color: '#FFFFFF', fontSize: 22, fontWeight: '900', letterSpacing: -0.5 }}>Fantasy Scout</Text>
+        <View style={styles.row}>
+          <Logo size={27} style={{ marginRight: 8 }} />
+          <Text style={{ fontFamily: FONT, color: '#FFFFFF', fontSize: 22, fontWeight: '900', letterSpacing: -0.5 }}>Fantasy Scout</Text>
+        </View>
         <Pressable
           onPress={() => router.push('/start')}
           accessibilityRole="button"

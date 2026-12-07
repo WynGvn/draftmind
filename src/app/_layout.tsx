@@ -3,6 +3,7 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { Platform } from 'react-native';
 import { colors } from '@/components/ui';
 import { FONT_FACES } from '@/components/typography';
 import { DataProvider } from '@/lib/store';
@@ -17,13 +18,20 @@ export default function RootLayout() {
   // The app renders either way: a font that loads slowly or fails shows the system face
   // for a moment rather than holding a blank screen, which matters most on the website.
   useEffect(() => {
-    if (fontsLoaded || fontError) SplashScreen.hideAsync().catch(() => {});
+    if (!fontsLoaded && !fontError) return;
+    SplashScreen.hideAsync().catch(() => {});
+    // The website's boot screen (scripts/boot-screen.mjs) covers the gap between the
+    // document painting and React mounting. Take it down once there is something behind
+    // it — after the fonts resolve, so the first frame is not drawn in the system face.
+    if (Platform.OS === 'web') {
+      (globalThis as { __fsBootDone?: () => void }).__fsBootDone?.();
+    }
   }, [fontsLoaded, fontError]);
 
   return (
     <SportProvider>
     <DataProvider>
-      <StatusBar style="dark" />
+      <StatusBar style="light" />
       <Stack
         screenOptions={{
           headerStyle: { backgroundColor: colors.bg },

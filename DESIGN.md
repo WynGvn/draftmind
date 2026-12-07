@@ -5,7 +5,7 @@
 Fantasy Scout is not the game, it is the person watching the game with a clipboard. The
 interface is built as a **scout's board**: a ruled, column-aligned sheet where ranks sit in
 a left gutter, names in the body, and the number that decides the call in a right-hand
-metric column. Chrome is deep ink navy and carries no sport or position hue at all, so every
+metric column. The page is deep midnight navy and carries no sport or position hue at all, so every
 saturated colour in the app is data: a position, an injury, a gain or a loss. The one thing
 allowed to be loud is the numeral — set large, tight and tabular, because a stats app's
 product is the number. The result should feel like a professional instrument that happens to
@@ -13,72 +13,84 @@ be about sport, rather than a team-coloured fan skin.
 
 ## Palette
 
-Light theme throughout. Ink navy is chrome, never the page.
+Dark throughout. The mark — a crowned magnifier, silver on navy — sets it: midnight navy
+is the page, emerald is the one interactive colour, and championship gold is the crown and
+nothing else.
 
 ### Surfaces and text
 
 | Token | Hex | Role |
 |---|---|---|
-| `bg` | `#F2F5F9` | page ground, cool paper |
-| `card` | `#FFFFFF` | data surfaces |
-| `cardAlt` | `#E9EEF6` | pressed rows, secondary buttons |
-| `track` | `#DFE6F0` | segmented-control track |
-| `border` | `#DBE2EE` | hairline rules and separators |
-| `borderStrong` | `#C2CDDE` | rules that mark a real boundary |
-| `text` | `#0E1626` | primary ink |
-| `textSoft` | `#2C374A` | secondary body |
-| `muted` | `#56627A` | labels, units, meta |
+| `bg` | `#0B131E` | page ground, deep midnight navy |
+| `card` | `#15202E` | data surfaces, elevated slate blue |
+| `cardAlt` | `#1C2938` | pressed rows, secondary buttons |
+| `track` | `#101B27` | segmented-control track |
+| `border` | `#24334A` | hairline rules and separators |
+| `text` | `#F8FAFC` | primary, crisp off-white |
+| `textSoft` | `#CBD5E1` | secondary body |
+| `muted` | `#94A3B8` | labels, units, meta, cool pewter |
 
 Contrast (WCAG 2.1, measured):
 
-- `text` on `card` **18.1:1**, on `bg` **16.5:1**, on `cardAlt` **15.5:1** — AAA.
-- `muted` on `card` **6.1:1**, on `bg` **5.6:1**, on `cardAlt` **5.3:1** — AA at 13px (the
-  old `#667085` sat at 4.2:1 on `bg` and failed; this is why muted was darkened).
-- `textSoft` on `card` **12.0:1** — AAA.
+- `text` on `bg` **17.8:1**, on `card` **15.7:1** — AAA.
+- `muted` on `bg` **7.3:1**, on `card` **6.4:1** — AAA at 13px.
+
+`card` sits only **1.13:1** against `bg`, which is deliberate — the elevation is nearly
+invisible on its own — so every card carries a `border` as well. On a dark page a surface
+is defined by its edge, not by its fill, and shadows were raised from 6% to 28% opacity
+for the same reason: a shadow tuned for white paper does nothing over near-black.
 
 ### Chrome
 
 | Token | Hex | Role |
 |---|---|---|
-| `brand` | `#101A2E` | the board: headers, ink surfaces |
-| `brandDeep` | `#0A111F` | the ground under the board |
-| `brandLine` | `rgba(255,255,255,0.09)` | ruling on ink |
-| `brandText` | `rgba(255,255,255,0.78)` | secondary text on ink |
-| `accent` | `#17457A` | every interactive element on light |
-| `accentDeep` | `#0F3159` | pressed primary |
-| `accentDim` | `#C9D8EC` | border of a highlighted card |
-| `accentWash` | `#E8EFF8` | fill behind an accent glyph |
-| `gold` | `#D59C2F` | brass: one highlight, only on ink |
+| `brand` | `#101B29` | the board: headers, featured surfaces |
+| `brandDeep` | `#070D16` | the ground under the board |
+| `brandLine` | `rgba(255,255,255,0.09)` | ruling on the board |
+| `brandText` | `rgba(248,250,252,0.74)` | secondary text on the board |
+| `accent` | `#10B981` | emerald turf: every interactive element |
+| `accentDeep` | `#0E9E6E` | pressed primary |
+| `accentWash` | `#10B9811F` | fill behind an accent glyph |
+| `onAccent` | `#06211A` | text and glyphs drawn on the accent |
+| `gold` | `#F59E0B` | championship gold: one highlight, never a surface |
 
 Contrast:
 
-- white on `brand` **17.3:1**; `brandText` on `brand` **10.9:1** — AAA.
-- `gold` on `brand` **7.1:1** — AA for 11px upward. Brass is **never** used on a light
-  surface, where it would sit near 2:1.
-- `accent` on `card` **9.7:1**, white on `accent` **9.7:1**, `accent` on `accentWash`
-  **8.3:1** — AAA both directions, so the same accent serves link text and button fill.
+- `accent` on `bg` **7.4:1**, on `card` **6.5:1** — AAA for large text, AA throughout.
+- `onAccent` on `accent` **7.3:1**. This is the one that catches people out: white on
+  emerald is **2.4:1** and fails outright, so every button label, active chip and spinner
+  drawn on the accent uses the deep ink instead. A green button with white text would have
+  looked normal and been unreadable in sunlight.
+- `gold` on `bg` **8.7:1**, on `card` **7.7:1** — the strongest colour in the set, which is
+  why it is rationed to the crown and a single highlight rather than spent on surfaces.
+
+Two of the three greens offered for the brand were rejected on measurement: field green
+`#16A34A` reads 5.7:1 on the page and stadium pine `#15803D` only **3.7:1**, which fails
+AA for body text on a card. Emerald was both the brightest and the one already in the mark's
+family, so it stayed.
 
 ### Data colours
 
-One family, deliberately held inside a narrow 5.4–7.6:1 band on white, so a column of
+One family, lifted for the dark page and held inside a narrow band above 5:1 on a card, so a column of
 badges reads as a set instead of a party.
 
-| Token | Hex | On white |
+| Token | Hex | On card |
 |---|---|---|
-| `good` | `#0F7A4B` | 5.4:1 |
-| `warn` | `#9A5B00` | 5.4:1 |
-| `danger` | `#C32B22` | 5.7:1 |
-| `info` | `#1B5FB0` | 6.3:1 |
+| `good` | `#10A463` | 5.1:1 |
+| `warn` | `#D17B00` | 5.1:1 |
+| `danger` | `#E7665E` | 5.1:1 |
+| `info` | `#4790E7` | 5.0:1 |
 
-Position hues (set per league in `src/lib/sports.ts`) are drawn from the same band:
-crimson `#C0392F` 5.4, grass `#0F7A4B` 5.4, pitch `#0E6E45` 6.3, cobalt `#1C5AA8` 6.8,
-ochre `#9A5B00` 5.4, violet `#6B46C1` 6.4, teal `#146A86` 6.1, slate `#4A5568` 7.5,
-clay `#AD4F1E` 5.4. Every one of them is legible as 11px text on white and on its own 8%
-tint, which is the only way the badge uses it.
+Position hues keep their hues from the light build and were re-lightened against the dark
+card until each cleared 5:1, rather than being re-picked: crimson `#DD6C64`, grass
+`#10A463`, pitch `#11A364`, cobalt `#4D91E6`, ochre `#D17B00`, violet `#9B81D7`, teal
+`#199BC5`, slate `#818FA7`, clay `#E06D31`. Every one is legible as 11px text on a card and
+on its own tint — raised from 8% to 15%, because an 8% tint that read as a soft wash on
+white is invisible on navy.
 
-Sport hues, likewise rebalanced to one lightness so no sport shouts louder than another:
-football `#0E6E45` 6.3, basketball `#AD4F1E` 5.4, soccer `#1C5AA8` 6.8, hockey `#146A86`
-6.1, baseball `#8C3A2B` 7.6.
+Sport hues are the leagues' own marks, lifted the same way. Several are near-black at source
+(the NFL's `#013369`, Ligue 1's `#091C3E`) and would have disappeared entirely on the page,
+so each was raised in place, keeping its hue: `#1284FF`, `#4784F1` and so on.
 
 ## Type
 

@@ -375,7 +375,7 @@ function DraftButton({ onPress }: { onPress: () => void }) {
         paddingVertical: 7,
       })}
     >
-      <Text style={{ fontFamily: FONT, color: '#FFFFFF', fontWeight: '800', fontSize: 13 }}>Draft</Text>
+      <Text style={{ fontFamily: FONT, color: colors.onAccent, fontWeight: '800', fontSize: 13 }}>Draft</Text>
     </Pressable>
   );
 }

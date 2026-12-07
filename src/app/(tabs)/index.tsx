@@ -24,10 +24,10 @@ const withStamp = (to: Href): Href =>
   typeof to === 'string' ? to : { ...to, params: { ...(to.params ?? {}), t: String(Date.now()) } };
 
 const QUICK: { label: string; icon: IconName; color: string; to: Href }[] = [
-  { label: 'Start / Sit', icon: 'checkmark-circle', color: '#167A99', to: { pathname: '/week', params: { view: 'startsit' } } },
-  { label: 'Waivers', icon: 'trending-up', color: '#16A36A', to: { pathname: '/week', params: { view: 'waivers' } } },
-  { label: 'Report Card', icon: 'ribbon', color: '#C8372D', to: { pathname: '/team', params: { view: 'report' } } },
-  { label: 'Trades', icon: 'swap-horizontal', color: '#7A3FC4', to: { pathname: '/team', params: { view: 'trade' } } },
+  { label: 'Start / Sit', icon: 'checkmark-circle', color: '#189BC4', to: { pathname: '/week', params: { view: 'startsit' } } },
+  { label: 'Waivers', icon: 'trending-up', color: '#12A76B', to: { pathname: '/week', params: { view: 'waivers' } } },
+  { label: 'Report Card', icon: 'ribbon', color: '#E06B63', to: { pathname: '/team', params: { view: 'report' } } },
+  { label: 'Trades', icon: 'swap-horizontal', color: '#A57CDA', to: { pathname: '/team', params: { view: 'trade' } } },
 ];
 
 interface Edge {
@@ -48,7 +48,7 @@ function HomeScreen() {
   useFocusEffect(
     useCallback(() => {
       setStatusBarStyle('light');
-      return () => setStatusBarStyle('dark');
+      return () => setStatusBarStyle('light');
     }, []),
   );
 
@@ -63,7 +63,7 @@ function HomeScreen() {
     const up = findNextManUp(players, model, healthyModel, settings, 1)[0];
     if (up) {
       out.push({
-        key: 'up', label: `Next man up · ${up.role.toLowerCase()}`, icon: 'people', color: '#B9740A', player: up.player,
+        key: 'up', label: `Next man up · ${up.role.toLowerCase()}`, icon: 'people', color: '#CC7E06', player: up.player,
         reason: `Filling in for ${up.causes[0].name} (${up.causes[0].injury})`, value: up.pts.toFixed(1), unit: 'proj pts',
       });
     }
@@ -72,7 +72,7 @@ function HomeScreen() {
     const hot = adds.find((a) => players[a.player_id] && !used().has(a.player_id));
     if (hot) {
       out.push({
-        key: 'hot', label: 'Waiver pickup', icon: 'trending-up', color: '#16A36A', player: players[hot.player_id],
+        key: 'hot', label: 'Waiver pickup', icon: 'trending-up', color: '#12A76B', player: players[hot.player_id],
         reason: `Added in ${hot.count.toLocaleString()} Sleeper leagues today`,
         value: hot.count >= 1000 ? `${(hot.count / 1000).toFixed(1)}k` : String(hot.count), unit: 'adds',
       });
@@ -81,7 +81,7 @@ function HomeScreen() {
     if (hurt) {
       const chance = model.get(hurt.id)?.availability;
       out.push({
-        key: 'hurt', label: 'Injury watch', icon: 'medkit', color: '#C8372D', player: hurt,
+        key: 'hurt', label: 'Injury watch', icon: 'medkit', color: '#E06B63', player: hurt,
         reason: hurt.injuryNotes ? `${hurt.injury} · ${hurt.injuryNotes}` : `${hurt.injury} on the injury report`,
         value: chance !== undefined ? `${Math.round(chance * 100)}%` : hurt.injury ?? '', unit: chance !== undefined ? 'to play' : '',
       });
@@ -91,7 +91,7 @@ function HomeScreen() {
     if (top) {
       const pts = inSeason ? weekPoints(top.id) ?? top.proj : top.proj;
       out.push({
-        key: 'top', label: inSeason ? 'Top projection' : 'Top draft value', icon: 'star', color: '#1F6FD1', player: top,
+        key: 'top', label: inSeason ? 'Top projection' : 'Top draft value', icon: 'star', color: '#4790E8', player: top,
         reason: inSeason ? `Highest projected player in ${formatLabel(settings)}` : `+${top.vor.toFixed(0)} over a replacement ${top.pos}`,
         value: pts.toFixed(inSeason ? 1 : 0), unit: inSeason ? 'proj pts' : 'season pts',
       });
@@ -131,7 +131,7 @@ function HomeScreen() {
       />
 
       {/* This week's edge */}
-      <View style={{ marginTop: -34, marginHorizontal: 16, backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.border, paddingTop: 14, shadowColor: '#0F3D2E', shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 4 }}>
+      <View style={{ marginTop: -34, marginHorizontal: 16, backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.border, paddingTop: 14, shadowColor: '#000000', shadowOpacity: 0.4, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 4 }}>
         <Text style={{ fontFamily: FONT, fontSize: 18, fontWeight: '800', color: colors.text, paddingHorizontal: 16, marginBottom: 4 }}>
           {inSeason ? "This week's edge" : 'Draft prep'}
         </Text>

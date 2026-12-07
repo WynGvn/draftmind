@@ -11,7 +11,7 @@ import { platformsFor, loadEspnAny, loadFantrax, makeMatcher, type PlatformId, t
 import { starterSlots, type SportId } from '@/lib/sports';
 import { pts, SPlayerPicker, SPlayerRow, SportGate, useSportBundle } from './common';
 
-const GRADE_COLOR: Record<Letter, string> = { 'A+': '#0E7C4A', A: '#0E7C4A', B: '#5A9E2F', C: '#8A8F9C', D: '#D98B0B', F: '#DC3B30' };
+const GRADE_COLOR: Record<Letter, string> = { 'A+': '#0EA35F', A: '#0EA35F', B: '#59A12C', C: '#9099A8', D: '#DE8C06', F: '#E7665D' };
 
 interface SavedTeam {
   source: 'sleeper' | 'espn' | 'fantrax' | 'manual';

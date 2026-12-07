@@ -1,4 +1,3 @@
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { router, Stack } from 'expo-router';
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,6 +6,7 @@ import { SportIcon } from '@/components/sport/common';
 import { colors } from '@/components/ui';
 import { useSport } from '@/lib/sportContext';
 import { SPORT_GROUPS, SPORTS, type SportId } from '@/lib/sports';
+import { Logo } from '@/components/Logo';
 
 const BLURB: Record<string, string> = {
   Football: 'Projections, matchups, start/sit, waivers, trades, report cards and mock drafts.',
@@ -39,7 +39,7 @@ export default function StartScreen() {
             <View key={i} style={{ position: 'absolute', top: 0, bottom: 0, left: 30 + i * 70, width: 1, backgroundColor: colors.brandLine }} />
           ))}
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <MaterialCommunityIcons name="binoculars" size={30} color={colors.gold} />
+            <Logo size={38} />
             <Text style={{ fontFamily: FONT, color: '#FFFFFF', fontSize: 30, fontWeight: '900', marginLeft: 10, letterSpacing: -0.5 }}>Fantasy Scout</Text>
           </View>
           <Text style={{ fontFamily: FONT, color: 'rgba(255,255,255,0.85)', fontSize: 16, marginTop: 8, lineHeight: 22 }}>
@@ -80,9 +80,9 @@ export default function StartScreen() {
                       })}
                     >
                       <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: active ? 'rgba(255,255,255,0.2)' : s.color + '1A', alignItems: 'center', justifyContent: 'center' }}>
-                        <SportIcon sport={s} size={24} color={active ? '#FFFFFF' : s.color} />
+                        <SportIcon sport={s} size={24} color={active ? colors.onAccent : s.color} />
                       </View>
-                      <Text style={{ fontFamily: FONT, fontWeight: '800', fontSize: 16, marginLeft: 10, flexShrink: 1, color: active ? '#FFFFFF' : colors.text }}>{s.name}</Text>
+                      <Text style={{ fontFamily: FONT, fontWeight: '800', fontSize: 16, marginLeft: 10, flexShrink: 1, color: active ? colors.onAccent : colors.text }}>{s.name}</Text>
                     </Pressable>
                   );
                 })}

@@ -18,10 +18,10 @@ type IconName = React.ComponentProps<typeof Ionicons>['name'];
 const withStamp = (to: Href): Href => (typeof to === 'string' ? to : { ...to, params: { ...(to.params ?? {}), t: String(Date.now()) } });
 
 const QUICK: { label: string; icon: IconName; color: string; to: Href }[] = [
-  { label: 'Start / Sit', icon: 'checkmark-circle', color: '#167A99', to: { pathname: '/week', params: { view: 'startsit' } } },
-  { label: 'Waivers', icon: 'trending-up', color: '#16A36A', to: { pathname: '/week', params: { view: 'waivers' } } },
-  { label: 'Report Card', icon: 'ribbon', color: '#C8372D', to: { pathname: '/team', params: { view: 'report' } } },
-  { label: 'Trades', icon: 'swap-horizontal', color: '#7A3FC4', to: { pathname: '/team', params: { view: 'trade' } } },
+  { label: 'Start / Sit', icon: 'checkmark-circle', color: '#189BC4', to: { pathname: '/week', params: { view: 'startsit' } } },
+  { label: 'Waivers', icon: 'trending-up', color: '#12A76B', to: { pathname: '/week', params: { view: 'waivers' } } },
+  { label: 'Report Card', icon: 'ribbon', color: '#E06B63', to: { pathname: '/team', params: { view: 'report' } } },
+  { label: 'Trades', icon: 'swap-horizontal', color: '#A57CDA', to: { pathname: '/team', params: { view: 'trade' } } },
 ];
 
 interface Edge {
@@ -41,7 +41,7 @@ export function SportHome() {
   useFocusEffect(
     useCallback(() => {
       setStatusBarStyle('light');
-      return () => setStatusBarStyle('dark');
+      return () => setStatusBarStyle('light');
     }, []),
   );
 
@@ -57,7 +57,7 @@ export function SportHome() {
       data.players.filter((p) => p.rank > starters && p.recent != null && p.recent > p.fppg * 1.25 && p.availability > 0.5).sort((a, b) => (b.recent ?? 0) - (a.recent ?? 0))[0];
     if (hot && inSeason) {
       out.push({
-        key: 'hot', label: 'Waiver pickup', icon: 'trending-up', color: '#16A36A', player: hot,
+        key: 'hot', label: 'Waiver pickup', icon: 'trending-up', color: '#12A76B', player: hot,
         reason: hot.adds ? `${hot.adds.toLocaleString()} ${sport.id === 'epl' ? 'FPL transfers in' : 'Sleeper adds'} this round` : `${pts(hot.recent ?? 0)} pts per ${sport.periodLabel} lately, ${pts(hot.fppg)} on the season`,
         value: hot.adds ? (hot.adds >= 1000 ? `${(hot.adds / 1000).toFixed(1)}k` : String(hot.adds)) : pts(hot.recent ?? 0),
         unit: hot.adds ? 'adds' : 'recent',
@@ -74,7 +74,7 @@ export function SportHome() {
     const top = [...data.players].filter((p) => !used().has(p.id)).sort((a, b) => weekValue(b) - weekValue(a))[0];
     if (top) {
       out.push({
-        key: 'top', label: inSeason ? 'Top projection this week' : 'Top player', icon: 'star', color: '#1F6FD1', player: top,
+        key: 'top', label: inSeason ? 'Top projection this week' : 'Top player', icon: 'star', color: '#4790E8', player: top,
         reason: inSeason && top.week.games ? `${top.week.games} ${top.week.games === 1 ? sport.periodLabel : plural(sport.periodLabel)}: ${top.week.opp.join(', ')}` : `#1 for ${data.season}: ${pts(top.fppg)} pts per ${sport.periodLabel}`,
         value: pts(inSeason ? weekValue(top) : top.fppg), unit: inSeason ? 'proj pts' : `per ${sport.periodLabel}`,
       });
@@ -85,7 +85,7 @@ export function SportHome() {
       const busy = data.players.filter((p) => p.week.games === busiest && busiest > 1 && p.rank > starters * 0.6 && p.availability > 0.6 && !used().has(p.id)).sort((a, b) => weekValue(b) - weekValue(a))[0];
       if (busy) {
         out.push({
-          key: 'busy', label: `${busiest}-${sport.periodLabel} week`, icon: 'calendar', color: '#B9740A', player: busy,
+          key: 'busy', label: `${busiest}-${sport.periodLabel} week`, icon: 'calendar', color: '#CC7E06', player: busy,
           reason: `Plays ${busy.week.opp.join(', ')}`, value: pts(weekValue(busy)), unit: 'proj pts',
         });
       }

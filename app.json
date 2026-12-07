@@ -6,18 +6,19 @@
     "scheme": "draftmind",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.draftmind.app",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
-      }
+      },
+      "backgroundColor": "#0B131E"
     },
     "android": {
       "package": "com.draftmind.app",
       "adaptiveIcon": {
-        "backgroundColor": "#0B1F3A",
+        "backgroundColor": "#0B131E",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -29,8 +30,9 @@
       "output": "single",
       "name": "Fantasy Scout",
       "shortName": "Fantasy Scout",
-      "themeColor": "#0B1F3A",
-      "backgroundColor": "#F3F5FA"
+      "themeColor": "#0B131E",
+      "backgroundColor": "#0B131E",
+      "description": "Rankings, projections and a draft board for 21 fantasy leagues."
     },
     "plugins": [
       "expo-router"
@@ -40,6 +42,12 @@
     },
     "extra": {
       "aiServerUrl": ""
+    },
+    "backgroundColor": "#0B131E",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0B131E"
     }
   }
 }

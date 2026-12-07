@@ -84,7 +84,7 @@ function isMine(t: { ownerId?: string; ownerIds?: string[] }, userId: string | n
 }
 
 const GRADE_COLOR: Record<Letter, string> = {
-  'A+': '#0E7C4A', A: '#0E7C4A', B: '#5A9E2F', C: '#8A8F9C', D: '#D98B0B', F: '#DC3B30',
+  'A+': '#0EA35F', A: '#0EA35F', B: '#59A12C', C: '#9099A8', D: '#DE8C06', F: '#E7665D',
 };
 
 export function ReportView() {
@@ -509,7 +509,7 @@ function Report({ team, onChange, onSwitch }: { team: MyTeam; onChange: () => vo
       <Section title="Strengths" icon="trending-up" color={colors.good} items={card.strengths} />
       <Section title="Weaknesses" icon="trending-down" color={colors.danger} items={card.weaknesses} />
       {card.alerts.length > 0 && <Section title="Watch out" icon="alert-circle" color={colors.warn} items={card.alerts} />}
-      {card.tradeIdeas.length > 0 && !(hasDraft && mode === 'draft') && <Section title="Trade ideas" icon="swap-horizontal" color="#7A3FC4" items={card.tradeIdeas} />}
+      {card.tradeIdeas.length > 0 && !(hasDraft && mode === 'draft') && <Section title="Trade ideas" icon="swap-horizontal" color="#A57CDA" items={card.tradeIdeas} />}
 
       {(card.waiverTargets.length > 0 || pickups.length > 0) && !(hasDraft && mode === 'draft') && (
         <Card>

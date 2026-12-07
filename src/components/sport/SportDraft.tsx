@@ -7,7 +7,7 @@ import { planSportDraft, type SDraftPlan } from '@/lib/multi/plan';
 import { starterSlots } from '@/lib/sports';
 import { pts, SPlayerRow, SportGate, useSportBundle } from './common';
 
-const GRADE_COLOR: Record<string, string> = { 'A+': '#0E7C4A', A: '#0E7C4A', B: '#5A9E2F', C: '#8A8F9C', D: '#D98B0B', F: '#DC3B30' };
+const GRADE_COLOR: Record<string, string> = { 'A+': '#0EA35F', A: '#0EA35F', B: '#59A12C', C: '#9099A8', D: '#DE8C06', F: '#E7665D' };
 
 /** Mock draft for any sport: you against computer teams that draft by value and need. */
 /** Any league size a real draft uses. */
@@ -140,7 +140,7 @@ export function SportDraft() {
         ) : (
           <View style={{ flex: 1 }}>
             <View style={{ padding: 12, backgroundColor: done ? colors.card : myTurn ? colors.brand : colors.card, borderBottomWidth: 1, borderBottomColor: colors.border }}>
-              <Text style={{ fontFamily: FONT, fontWeight: '900', fontSize: 16, color: myTurn ? '#FFFFFF' : colors.text }}>
+              <Text style={{ fontFamily: FONT, fontWeight: '900', fontSize: 16, color: myTurn ? colors.onAccent : colors.text }}>
                 {done ? 'Draft complete' : myTurn ? `You're on the clock · pick ${nextPick}` : `Team ${onClock} is picking… (pick ${nextPick})`}
               </Text>
               <Text style={{ fontFamily: FONT, color: myTurn ? 'rgba(255,255,255,0.85)' : colors.muted, fontSize: 12 }}>

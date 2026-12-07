@@ -76,8 +76,41 @@ const LEAGUE_EFF: Record<'QB' | 'RB' | 'WR' | 'TE', Efficiency> = {
 /** Backup quarterbacks are pulled toward a lower bar than starters. */
 const BACKUP_QB_EFF: Partial<Efficiency> = { cmp: 0.615, ypa: 6.3, tdPerAtt: 0.034, intPerAtt: 0.028 };
 
-/** Sample size (attempts, carries, targets) at which a player's own rate gets half the weight. */
-const REGRESS = { pass: 200, rush: 80, rec: 50, touch: 150 };
+/**
+ * Sample size at which a player's own rate gets half the weight, per stat.
+ *
+ * These are stabilisation points — the sample at which a rate's signal matches its noise —
+ * not round numbers. They come from Scott Tuccitto's split-half work on PFF charting
+ * (intentionalrounding.com) and Adam Harstad's Regression Alert series at Footballguys.
+ * The point of listing them one by one is that they differ by an order of magnitude, and
+ * treating them alike is what makes a projection chase a hot streak: yards per carry is
+ * essentially never a skill you can read off a season, while a target rate is readable
+ * inside seven games. An engine that regresses both at 80 attempts is badly wrong on both.
+ *
+ * Units are the stat's own denominator: attempts, carries or targets.
+ */
+const REGRESS = {
+  /** Catch rate. Receptions per route run stabilises near 188 routes, ~110 targets. */
+  catchRate: 110,
+  /** Yards per target: 1,027 routes, ~205 targets. The slowest of the receiving rates. */
+  ydPerTgt: 205,
+  /** Receiving TD rate: 882 routes. Touchdowns are the least stable thing a receiver does. */
+  tdPerTgt: 420,
+  /** Yards per carry: 1,978 carries. In a single season this is a prior, not an observation. */
+  ypc: 1978,
+  /** Rushing TD rate: ~667 carries (extrapolated; reliability never reached the threshold). */
+  tdPerRush: 667,
+  /** Completion rate, paired with yards per attempt. */
+  cmp: 396,
+  /** Passing yards per attempt: 396 attempts. */
+  ypa: 396,
+  /** Passing TD rate: ~1,100 attempts. */
+  tdPerAtt: 1100,
+  /** Interception rate: 1,681 attempts. */
+  intPerAtt: 1681,
+  /** Fumbles per touch: no published figure, so held at the old value. */
+  touch: 150,
+};
 
 /** Typical share of team volume by position and depth-chart spot, for players with little history. */
 const ROLE_PRIOR: Record<'rush' | 'tgt' | 'pass', Partial<Record<Position, number[]>>> = {
@@ -85,13 +118,56 @@ const ROLE_PRIOR: Record<'rush' | 'tgt' | 'pass', Partial<Record<Position, numbe
   tgt: { WR: [0.22, 0.17, 0.12, 0.05, 0.02], TE: [0.15, 0.06, 0.02], RB: [0.1, 0.05, 0.02] },
   pass: { QB: [1, 0, 0] },
 };
-/** How much history (in decay-weighted games) the role prior is worth. */
-const PRIOR_GAMES = 1.5;
+/**
+ * How much history (in decay-weighted games) the depth-chart role prior is worth.
+ *
+ * 1.5 was implausibly low — it let seven games of elevated usage stand as a player's
+ * settled role at 82% weight. The stabilisation work suggests something nearer seven
+ * games for a receiver's target rate, but there is no published split-half figure for
+ * *team target share* specifically, and tested against the live board the seven-game
+ * proxy did real damage: it dropped Puka Nacua, a consensus top-three receiver, to 39th,
+ * because a genuine alpha's 30%+ share gets dragged toward a league-average WR1's 22%.
+ * A constant that fixes one player by breaking a better one is not an improvement.
+ *
+ * 2.5 is where the sweep stops being free: it pulls small samples back without moving
+ * anyone whose role is well established. Beyond it the casualties start. The honest
+ * reading is that the last of this gap is not a constant to tune at all — it is market
+ * information about whether a hot stretch of usage will hold, which wants a consensus
+ * feed rather than another guess here.
+ */
+const PRIOR_GAMES = 2.5;
 
-/** Chance of playing the next game, by Sleeper injury status. */
+/**
+ * Chance of playing the next game, by Sleeper injury status.
+ *
+ * Questionable and doubtful are measured, not guessed: Footballguys tracked 2,000+ final
+ * injury reports across QB, RB, WR and TE from 2017 to 2024 and found questionable players
+ * active 70.7% of the time and doubtful players 6.9%. The gap between the two is the whole
+ * point — "questionable" is close to a coin flip in name only, and treating it as one
+ * halves a startable player for no reason. Figures before 2016 do not apply: the league
+ * dropped the "probable" tag that year and most of those players became questionable,
+ * which is why older studies put the rate nearer 55-65%.
+ */
 const WEEK_AVAILABILITY: Record<string, number> = {
-  questionable: 0.75, doubtful: 0.15, out: 0, ir: 0, pup: 0, sus: 0, na: 0, cov: 0, dnr: 0,
+  questionable: 0.707, doubtful: 0.069, out: 0, ir: 0, pup: 0, sus: 0, na: 0, cov: 0, dnr: 0,
 };
+
+/**
+ * What a player loses when he carries a designation and plays anyway, on top of the chance
+ * he does not play at all. 4for4's work on injured-player performance puts the drop for
+ * running backs and receivers at 12-15% when questionable, against 8-10% across all tags;
+ * quarterbacks are affected less. Without this a questionable player is priced as though
+ * being hurt costs him nothing once he is active, which is plainly not true.
+ */
+const INJURY_HAIRCUT: Record<string, Partial<Record<Position, number>>> = {
+  questionable: { QB: 0.95, RB: 0.87, WR: 0.88, TE: 0.89, K: 0.97, DEF: 1 },
+  doubtful: { QB: 0.92, RB: 0.84, WR: 0.85, TE: 0.86, K: 0.95, DEF: 1 },
+};
+
+/** The multiplier on a player's output given that he takes the field. */
+export function injuryHaircut(p: Player): number {
+  return INJURY_HAIRCUT[statusKey(p.injury)]?.[p.pos] ?? 1;
+}
 /** Expected games missed over a season, by injury status. */
 const SEASON_MISSED: Record<string, number> = {
   questionable: 0.4, doubtful: 1, out: 1.5, ir: 6, pup: 6, sus: 3, na: 4, cov: 1, dnr: 2,
@@ -292,15 +368,15 @@ function buildProfile(
   const passPrior = isBackupQb ? { ...league, ...BACKUP_QB_EFF } : league;
   const touches = s('rush_att') + s('rec');
   const eff: Efficiency = {
-    catchRate: shrink(s('rec'), s('rec_tgt'), league.catchRate, REGRESS.rec),
-    ydPerTgt: shrink(s('rec_yd'), s('rec_tgt'), league.ydPerTgt, REGRESS.rec),
-    tdPerTgt: shrink(s('rec_td'), s('rec_tgt'), league.tdPerTgt, REGRESS.rec * 2),
-    ypc: shrink(s('rush_yd'), s('rush_att'), league.ypc, REGRESS.rush),
-    tdPerRush: shrink(s('rush_td'), s('rush_att'), league.tdPerRush, REGRESS.rush * 2),
-    cmp: shrink(s('pass_cmp'), s('pass_att'), passPrior.cmp, REGRESS.pass),
-    ypa: shrink(s('pass_yd'), s('pass_att'), passPrior.ypa, REGRESS.pass),
-    tdPerAtt: shrink(s('pass_td'), s('pass_att'), passPrior.tdPerAtt, REGRESS.pass * 1.5),
-    intPerAtt: shrink(s('pass_int'), s('pass_att'), passPrior.intPerAtt, REGRESS.pass * 1.5),
+    catchRate: shrink(s('rec'), s('rec_tgt'), league.catchRate, REGRESS.catchRate),
+    ydPerTgt: shrink(s('rec_yd'), s('rec_tgt'), league.ydPerTgt, REGRESS.ydPerTgt),
+    tdPerTgt: shrink(s('rec_td'), s('rec_tgt'), league.tdPerTgt, REGRESS.tdPerTgt),
+    ypc: shrink(s('rush_yd'), s('rush_att'), league.ypc, REGRESS.ypc),
+    tdPerRush: shrink(s('rush_td'), s('rush_att'), league.tdPerRush, REGRESS.tdPerRush),
+    cmp: shrink(s('pass_cmp'), s('pass_att'), passPrior.cmp, REGRESS.cmp),
+    ypa: shrink(s('pass_yd'), s('pass_att'), passPrior.ypa, REGRESS.ypa),
+    tdPerAtt: shrink(s('pass_td'), s('pass_att'), passPrior.tdPerAtt, REGRESS.tdPerAtt),
+    intPerAtt: shrink(s('pass_int'), s('pass_att'), passPrior.intPerAtt, REGRESS.intPerAtt),
     fumPerTouch: shrink(s('fum_lost'), touches, league.fumPerTouch, REGRESS.touch),
   };
   const sample = hist?.weightSum ?? 0;
@@ -418,24 +494,83 @@ function scale(line: StatLine, factor: number): StatLine {
   return out;
 }
 
+/** The volume stats: how much work a player is given, as opposed to what he does with it. */
+const VOLUME_KEYS = new Set(['gp', 'rec_tgt', 'rush_att', 'pass_att', 'off_snp']);
+
+/**
+ * Scales what a player returns per opportunity, leaving the opportunities themselves alone.
+ * Used by the reality check, which is a judgement about efficiency and must not quietly
+ * rewrite a player's role: his targets are his targets whatever his catch rate has been.
+ * Points are recomputed from the scaled stats rather than scaled directly, so the line
+ * stays internally consistent.
+ */
+function scaleYield(line: StatLine, factor: number): StatLine {
+  const out: StatLine = {};
+  for (const [k, v] of Object.entries(line)) {
+    out[k] = VOLUME_KEYS.has(k) ? v : round(v * factor);
+  }
+  return withPoints(out);
+}
+
 const quickPpr = (l: StatLine) =>
   (l.pass_yd ?? 0) * 0.04 + (l.pass_td ?? 0) * 4 - (l.pass_int ?? 0) * 2 + (l.rush_yd ?? 0) * 0.1 + (l.rush_td ?? 0) * 6 +
   (l.rec ?? 0) + (l.rec_yd ?? 0) * 0.1 + (l.rec_td ?? 0) * 6 - (l.fum_lost ?? 0) * 2;
 
 /**
- * How far to raise a role-based projection toward what the player has actually scored
- * this season (recent games count more). 1 = no change; at most +35%.
+ * How far to move a projection toward what the player has actually scored this season,
+ * measured **per opportunity** rather than per game. 1 = no change.
+ *
+ * Two things were wrong with the version this replaces. It was one-sided — it raised a
+ * projection toward a hot streak and did nothing about a cold one, which is a thumb on the
+ * scale, and it was on 135 players at once, every one nudged up and none down. And it
+ * compared points per game, which conflates two things that behave nothing alike. How much
+ * work a player gets settles quickly: a target rate is readable inside about seven games,
+ * a carry share likewise. How well he does with it barely settles at all: yards per carry
+ * takes something like 1,978 carries to become signal, receiving touchdowns 882 routes.
+ *
+ * Comparing per game meant the correction fought role changes. Give a receiver his injured
+ * teammate's targets and his projection rightly doubles — then this rule would see a number
+ * far above what he has averaged and drag him back toward his old job. The old comment knew
+ * that and only allowed the correction upward, which fixed the symptom and left the bias.
+ *
+ * Dividing by opportunities fixes the cause. Volume is left alone, so a changed role flows
+ * through untouched; only efficiency is corrected, and then only partly, weighted by sample
+ * size w = n / (n + K). K is large because what survives the per-stat regression above is
+ * mostly touchdown luck. Harstad's 2016 test of which blend best predicted rest-of-season
+ * output put 21% of the weight on in-season performance against 79% on projections and the
+ * market; a full season here lands near that.
  */
-export function realityLift(hist: History | undefined, line: StatLine): number {
+const REALITY_K = 14;
+const REALITY_CAP = 0.22;
+
+/** Chances to score: every target, carry and pass attempt counts as one. */
+function opportunities(line: StatLine): number {
+  return n(line, 'rec_tgt') + n(line, 'rush_att') + n(line, 'pass_att');
+}
+
+export function realityAdjust(hist: History | undefined, line: StatLine): number {
   if (!hist?.games.length) return 1;
   const season = hist.games[0].log.season;
   const current = hist.games.filter((g) => g.log.season === season);
-  if (current.length < 3) return 1;
+  // Below four games there is nothing here but noise, whichever way it points.
+  if (current.length < 4) return 1;
   const sumW = current.reduce((t, g) => t + g.weight, 0);
-  const actual = current.reduce((t, g) => t + quickPpr(g.log.stats) * g.weight, 0) / sumW;
-  const model = quickPpr(line);
-  if (model <= 1 || actual <= model) return 1;
-  return clamp((0.55 * model + 0.45 * actual) / model, 1, 1.35);
+  if (sumW <= 0) return 1;
+
+  const actualPts = current.reduce((t, g) => t + quickPpr(g.log.stats) * g.weight, 0) / sumW;
+  const actualOpp = current.reduce((t, g) => t + opportunities(g.log.stats) * g.weight, 0) / sumW;
+  const modelPts = quickPpr(line);
+  const modelOpp = opportunities(line);
+  // A player with almost no work either way has no readable efficiency.
+  if (actualOpp < 2 || modelOpp < 2 || modelPts <= 1) return 1;
+
+  const actualRate = actualPts / actualOpp;
+  const modelRate = modelPts / modelOpp;
+  if (modelRate <= 0) return 1;
+
+  const credibility = current.length / (current.length + REALITY_K);
+  const gap = actualRate / modelRate - 1;
+  return 1 + clamp(gap * credibility, -REALITY_CAP, REALITY_CAP);
 }
 
 /** Kickers and defenses: recency-weighted per-game averages of every stat. */
@@ -530,19 +665,26 @@ export function projectAll(
       });
       let healthyLine = skillLine(pr, vol(plans.week), weekPassFactor);
       let seasonPerGame = skillLine(pr, vol(plans.season), seasonPassFactor);
-      // Reality check: when a player has been outscoring his projected role this season,
-      // meet his actual production partway. Only upward: a player whose role just grew
-      // (a backup now starting) would otherwise be dragged back to his old numbers.
-      const lift = realityLift(histories.get(id), healthyLine);
-      if (lift > 1.02) {
-        healthyLine = scale(healthyLine, lift);
-        seasonPerGame = scale(seasonPerGame, lift);
+      // Reality check: meet the player's actual scoring this season partway, in whichever
+      // direction it points, weighted by how many games there are to read.
+      const lift = realityAdjust(histories.get(id), healthyLine);
+      if (Math.abs(lift - 1) > 0.02) {
+        healthyLine = scaleYield(healthyLine, lift);
+        seasonPerGame = scaleYield(seasonPerGame, lift);
       }
       const availability = weekAvail.get(id) ?? 1;
       const games = expectedGames(pr.player, ctx.seasonGames);
+      // Carrying a tag costs output even in the games he does play.
+      const hurt = injuryHaircut(pr.player);
+      if (hurt < 1) {
+        healthyLine = scale(healthyLine, hurt);
+        seasonPerGame = scale(seasonPerGame, hurt);
+      }
 
       const notes = explain(pr, availability, games, ctx, plans.week, teamVol, byId, weekPassFactor, profiles);
-      if (lift > 1.02) notes.push(`Producing above his usual role lately: raised ${Math.round((lift - 1) * 100)}% toward his actual scoring.`);
+      if (lift > 1.02) notes.push(`Outscoring his usual role lately: raised ${Math.round((lift - 1) * 100)}% toward his actual scoring.`);
+      if (lift < 0.98) notes.push(`Scoring under his usual role lately: trimmed ${Math.round((1 - lift) * 100)}% toward his actual scoring.`);
+      if (hurt < 1) notes.push(`${pr.player.injury}: trimmed ${Math.round((1 - hurt) * 100)}% for playing hurt.`);
       const age = ageFactor(pr.player);
       if (age < 0.97) notes.push(`Age ${pr.player.age}: trimmed ${Math.round((1 - age) * 100)}% for decline risk.`);
       if (age > 1.03) notes.push(`Early-career growth: bumped ${Math.round((age - 1) * 100)}%.`);
