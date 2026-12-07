@@ -4,15 +4,21 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - run: SPORTS=cfb,nba,nhl,epl node --experimental-strip-types scripts/build-sports.mts out .cache
       - run: |
-          for s in cfb nba nhl epl; do node -e "
-            const d=require('./out/sports/$s.json'); const ps=d.players;
-            console.log('== $s', d.season, d.phase, 'players', ps.length, 'playing', ps.filter(p=>p.week.games).length, 'news', d.news.length, 'nophoto', ps.filter(p=>!p.photo).length);
-            console.log('  top', ps.slice(0,10).map(p=>p.name+'('+p.pos+' '+p.team+' gp'+p.gp+' fppg'+p.fppg+' proj'+p.projPerGame+' wk'+p.week.proj+'/'+p.week.games+' ros'+p.ros+')').join('; '));
-            const odd=ps.filter(p=>p.gp>=5&&p.fppg>0&&p.projPerGame/p.fppg<0.75&&p.availability>0.5).slice(0,6); console.log('  low', odd.map(p=>p.name+' fppg'+p.fppg+' proj'+p.projPerGame+' '+p.note).join(' || '));
-            for (const n of ['Stephen Curry','Jaylen Brown','Connor Hellebuyck','Linus Ullmark','Cam Schlittler','Aaron Judge','Bruno Fernandes','Alisson Santos','David Pastrnak','Fernando Mendoza','Jeremiyah Love']) { const p=ps.find(x=>x.name===n); if(p) console.log('  ', n, JSON.stringify({gp:p.gp,fppg:p.fppg,proj:p.projPerGame,wk:p.week,ros:p.ros,note:p.note,rank:p.rank})); }
-          "; done
+          cat > p.py <<'PY'
+          import json,urllib.request
+          B='https://site.web.api.espn.com/apis/common/v3/sports/football/college-football/statistics/byathlete?limit=50&season=2026&isqualified=false'
+          for q in ['','&category=passing','&sort=passing.passingYards:desc','&category=offense','&category=receiving&sort=receiving.receivingYards:desc','&sort=receivingYards:desc','&sort=rushing.rushingYards:desc&category=rushing']:
+              try:
+                  d=json.load(urllib.request.urlopen(urllib.request.Request(B+q,headers={'User-Agent':'x'}),timeout=60))
+              except Exception as e:
+                  print(q,'ERR',e); continue
+              a=d['athletes'][:3]
+              cats={c['name']:c['names'] for c in d['categories']}
+              out=[]
+              for x in a:
+                  vals={c['name']:[v for v in c['values'] if v is not None][:4] for c in x['categories']}
+                  out.append((x['athlete']['displayName'],x['athlete'].get('position',{}).get('abbreviation'),vals))
+              print(q,'count',d.get('pagination',{}).get('count'),out)
+          PY
+          python3 p.py
