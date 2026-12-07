@@ -1,3 +1,4 @@
+import { FONT } from '@/components/typography';
 import { plural } from '@/lib/multi/project';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -60,8 +61,8 @@ export function SportStartSit() {
                     sub={inSeason ? `${p.week.games} ${p.week.games === 1 ? sport.periodLabel : plural(sport.periodLabel)}${p.week.opp.length ? `: ${p.week.opp.join(', ')}` : ''}` : `${pts(p.projPerGame)} per ${sport.periodLabel}`}
                     right={
                       <View style={{ alignItems: 'flex-end' }}>
-                        <Text style={{ fontWeight: '900', fontSize: 17, color: colors.text }}>{pts(v)}</Text>
-                        <Text style={{ color, fontWeight: '800', fontSize: 12 }}>{verdict}</Text>
+                        <Text style={{ fontFamily: FONT, fontWeight: '900', fontSize: 17, color: colors.text }}>{pts(v)}</Text>
+                        <Text style={{ fontFamily: FONT, color, fontWeight: '800', fontSize: 12 }}>{verdict}</Text>
                       </View>
                     }
                   />
@@ -78,7 +79,7 @@ export function SportStartSit() {
             <Button label={compared.length ? 'Add another player' : 'Add players to compare'} onPress={() => setPicking(true)} kind={compared.length ? 'secondary' : 'primary'} />
             {compared.length > 0 && (
               <Pressable onPress={() => save([])} accessibilityRole="button" style={{ alignSelf: 'center', marginTop: 10 }}>
-                <Text style={{ color: colors.muted, fontWeight: '600' }}>Clear</Text>
+                <Text style={{ fontFamily: FONT, color: colors.muted, fontWeight: '600' }}>Clear</Text>
               </Pressable>
             )}
           </Card>

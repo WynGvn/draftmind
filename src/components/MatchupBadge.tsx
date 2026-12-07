@@ -1,4 +1,5 @@
 import { Text, View } from 'react-native';
+import { FONT } from '@/components/typography';
 import type { PlayerMatchup } from '@/lib/matchups';
 import type { Verdict } from '@/lib/startSit';
 
@@ -21,7 +22,7 @@ export const VERDICT_COLORS: Record<Verdict, string> = {
 export function GradeBadge({ grade }: { grade: PlayerMatchup['grade'] }) {
   return (
     <View style={{ width: 30, height: 30, borderRadius: 8, backgroundColor: GRADE_COLORS[grade], alignItems: 'center', justifyContent: 'center' }}>
-      <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 16 }}>{grade}</Text>
+      <Text style={{ fontFamily: FONT, color: '#FFFFFF', fontWeight: '900', fontSize: 16 }}>{grade}</Text>
     </View>
   );
 }

@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { Pressable, Text, View } from 'react-native';
+import { FONT } from '@/components/typography';
 import { timeAgo, type NewsItem } from '@/lib/newsParse';
 import type { Player } from '@/lib/types';
 import { colors, styles } from './ui';
@@ -32,11 +33,11 @@ export function NewsCard({
         backgroundColor: pressed ? colors.cardAlt : 'transparent',
       })}
     >
-      <Text style={{ color: colors.accent, fontSize: 12, fontWeight: '700', marginBottom: 3 }}>
+      <Text style={{ fontFamily: FONT, color: colors.accent, fontSize: 12, fontWeight: '700', marginBottom: 3 }}>
         {item.sourceName}
-        <Text style={{ color: colors.muted, fontWeight: '400' }}>{item.publishedAt ? `  ·  ${timeAgo(item.publishedAt)}` : ''}</Text>
+        <Text style={{ fontFamily: FONT, color: colors.muted, fontWeight: '400' }}>{item.publishedAt ? `  ·  ${timeAgo(item.publishedAt)}` : ''}</Text>
       </Text>
-      <Text style={[styles.text, { fontWeight: '700', marginBottom: 3 }]}>{item.title}</Text>
+      <Text style={[styles.text, { fontFamily: FONT, fontWeight: '700', marginBottom: 3 }]}>{item.title}</Text>
       {!!item.summary && (
         <Text style={styles.muted} numberOfLines={3}>
           {item.summary}
@@ -51,7 +52,7 @@ export function NewsCard({
               accessibilityRole="button"
               style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3, marginRight: 6, marginTop: 4 }}
             >
-              <Text style={{ color: colors.text, fontSize: 12 }}>
+              <Text style={{ fontFamily: FONT, color: colors.text, fontSize: 12 }}>
                 {players![id].pos} {players![id].name}
               </Text>
             </Pressable>

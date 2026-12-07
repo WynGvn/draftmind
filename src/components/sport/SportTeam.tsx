@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { FONT } from '@/components/typography';
 import { Button, Card, Chip, colors, H2, styles } from '@/components/ui';
 import { analyzeTrade, gradeTeam, type Letter, type STeam } from '@/lib/multi/engine';
 import type { SPlayer } from '@/lib/multi/types';
@@ -152,7 +153,7 @@ function Setup({ onDone, sportId, season, players, sportName, teams }: { onDone:
         <H2>Connect your {sportName} league</H2>
         <Text style={styles.muted}>Connect once and Fantasy Scout remembers your team: report card, weak spots, injury alerts and free agents to grab.</Text>
       </Card>
-      <Text style={[styles.muted, { fontWeight: '700', marginBottom: 6 }]}>Where is your league?</Text>
+      <Text style={[styles.muted, { fontFamily: FONT, fontWeight: '700', marginBottom: 6 }]}>Where is your league?</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
         {platforms.map((p) => {
           const active = source === p.id;
@@ -169,8 +170,8 @@ function Setup({ onDone, sportId, season, players, sportName, teams }: { onDone:
               accessibilityState={{ selected: active }}
               style={{ width: '48%', flexGrow: 1, padding: 10, borderRadius: 12, borderWidth: 1.5, borderColor: active ? colors.accent : colors.border, backgroundColor: active ? colors.accentDim : colors.card }}
             >
-              <Text style={{ fontWeight: '800', color: colors.text }}>{p.name}</Text>
-              <Text style={{ fontSize: 12, color: auto ? colors.accent : colors.muted }}>{auto ? 'Syncs automatically' : 'Paste your roster'}</Text>
+              <Text style={{ fontFamily: FONT, fontWeight: '800', color: colors.text }}>{p.name}</Text>
+              <Text style={{ fontFamily: FONT, fontSize: 12, color: auto ? colors.accent : colors.muted }}>{auto ? 'Syncs automatically' : 'Paste your roster'}</Text>
             </Pressable>
           );
         })}
@@ -178,7 +179,7 @@ function Setup({ onDone, sportId, season, players, sportName, teams }: { onDone:
 
       {(source === 'espn' || source === 'fantrax') && syncs && !league && (
         <Card>
-          <Text style={[styles.text, { fontWeight: '700', marginBottom: 4 }]}>{platform?.name} league link</Text>
+          <Text style={[styles.text, { fontFamily: FONT, fontWeight: '700', marginBottom: 4 }]}>{platform?.name} league link</Text>
           <Text style={[styles.muted, { marginBottom: 8 }]}>{platform?.help}</Text>
           <TextInput value={link} onChangeText={setLink} placeholder={source === 'espn' ? 'fantasy.espn.com/…?leagueId=…' : 'fantrax.com/fantasy/league/…'} placeholderTextColor={colors.muted} autoCapitalize="none" autoCorrect={false} style={[styles.input, { marginBottom: 10 }]} />
           <Button
@@ -197,7 +198,7 @@ function Setup({ onDone, sportId, season, players, sportName, teams }: { onDone:
 
       {source === 'sleeper' && !league && (
         <Card>
-          <Text style={[styles.text, { fontWeight: '700', marginBottom: 8 }]}>Your Sleeper username</Text>
+          <Text style={[styles.text, { fontFamily: FONT, fontWeight: '700', marginBottom: 8 }]}>Your Sleeper username</Text>
           <TextInput value={username} onChangeText={setUsername} placeholder="username" placeholderTextColor={colors.muted} autoCapitalize="none" autoCorrect={false} style={[styles.input, { marginBottom: 10 }]} />
           <Button
             label="Find my leagues"
@@ -221,7 +222,7 @@ function Setup({ onDone, sportId, season, players, sportName, teams }: { onDone:
               accessibilityRole="button"
               style={{ marginTop: 10, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.cardAlt }}
             >
-              <Text style={[styles.text, { fontWeight: '700' }]}>{l.name}</Text>
+              <Text style={[styles.text, { fontFamily: FONT, fontWeight: '700' }]}>{l.name}</Text>
               <Text style={styles.muted}>{l.total_rosters} teams</Text>
             </Pressable>
           ))}
@@ -246,7 +247,7 @@ function Setup({ onDone, sportId, season, players, sportName, teams }: { onDone:
                 >
                   <Ionicons name={mine ? 'person-circle' : 'shield-outline'} size={22} color={colors.accent} />
                   <View style={{ flex: 1, marginLeft: 10 }}>
-                    <Text style={[styles.text, { fontWeight: mine ? '800' : '600' }]}>{t.name}{mine ? '  (you)' : ''}</Text>
+                    <Text style={[styles.text, { fontFamily: FONT, fontWeight: mine ? '800' : '600' }]}>{t.name}{mine ? '  (you)' : ''}</Text>
                     {top.length > 0 && <Text style={styles.muted} numberOfLines={1}>{top.map((p) => p.name).join(', ')}</Text>}
                   </View>
                   <Ionicons name="chevron-forward" size={18} color={colors.muted} />
@@ -258,7 +259,7 @@ function Setup({ onDone, sportId, season, players, sportName, teams }: { onDone:
 
       {!syncs && (
         <Card>
-          <Text style={[styles.text, { fontWeight: '700', marginBottom: 4 }]}>Paste your {platform?.name ?? ''} roster</Text>
+          <Text style={[styles.text, { fontFamily: FONT, fontWeight: '700', marginBottom: 4 }]}>Paste your {platform?.name ?? ''} roster</Text>
           <Text style={[styles.muted, { marginBottom: 8 }]}>{platform?.help} Or add players one by one.</Text>
           <TextInput value={paste} onChangeText={setPaste} placeholder="Paste your roster here" placeholderTextColor={colors.muted} multiline autoCorrect={false} style={[styles.input, { minHeight: 110, textAlignVertical: 'top', marginBottom: 10 }]} />
           <Button
@@ -282,7 +283,7 @@ function Setup({ onDone, sportId, season, players, sportName, teams }: { onDone:
           ))}
           <Pressable onPress={() => setPicking(true)} accessibilityRole="button" style={[styles.row, { paddingVertical: 10 }]}>
             <Ionicons name="add" size={20} color={colors.accent} />
-            <Text style={{ color: colors.accent, fontWeight: '700', marginLeft: 4 }}>Add a player</Text>
+            <Text style={{ fontFamily: FONT, color: colors.accent, fontWeight: '700', marginLeft: 4 }}>Add a player</Text>
           </Pressable>
           <Button label={`Grade my team (${ids.length} players)`} disabled={ids.length < Math.min(5, starterSlots(sport))} onPress={() => onDone({ source: 'manual', platform: source, playerIds: ids })} />
           <Text style={[styles.muted, { marginTop: 8 }]}>Compared with a typical team in a {teams}-team league. Change league size in League.</Text>
@@ -342,7 +343,7 @@ function Report({ saved, onChange, onSwitch }: { saved: SavedTeam; onChange: () 
       <Card style={{ alignItems: 'center', borderColor: GRADE_COLOR[report.grade], borderWidth: 2 }}>
         <Text style={styles.muted}>{saved.leagueName ? `${saved.leagueName} · ` : ''}{sport.name}</Text>
         <Text style={[styles.h2, { marginTop: 4 }]}>{name}</Text>
-        <Text style={{ fontSize: 64, fontWeight: '900', color: GRADE_COLOR[report.grade], lineHeight: 72 }}>{report.grade}</Text>
+        <Text style={{ fontFamily: FONT, fontSize: 64, fontWeight: '900', color: GRADE_COLOR[report.grade], lineHeight: 72 }}>{report.grade}</Text>
         <Text style={[styles.text, { textAlign: 'center' }]}>
           {report.rank ? `${report.rank} of ${report.of} teams · ` : ''}
           {report.points.toLocaleString()} projected starter points {data!.phase === 'in season' ? 'for the rest of the season' : 'next season'}
@@ -352,7 +353,7 @@ function Report({ saved, onChange, onSwitch }: { saved: SavedTeam; onChange: () 
       {league && (
         <Pressable onPress={() => setSwitching(!switching)} accessibilityRole="button" style={[styles.row, { justifyContent: 'center', marginTop: -4, marginBottom: 12 }]}>
           <Ionicons name="swap-horizontal" size={16} color={colors.accent} />
-          <Text style={{ color: colors.accent, fontWeight: '700', marginLeft: 4 }}>{switching ? 'Close' : 'Not your team? Switch team'}</Text>
+          <Text style={{ fontFamily: FONT, color: colors.accent, fontWeight: '700', marginLeft: 4 }}>{switching ? 'Close' : 'Not your team? Switch team'}</Text>
         </Pressable>
       )}
       {league && switching && (
@@ -369,7 +370,7 @@ function Report({ saved, onChange, onSwitch }: { saved: SavedTeam; onChange: () 
             >
               <Ionicons name={t.id === saved.teamId ? 'checkmark-circle' : saved.userId && t.ownerIds.includes(saved.userId) ? 'person-circle' : 'shield-outline'} size={20} color={colors.accent} />
               <View style={{ flex: 1, marginLeft: 8 }}>
-                <Text style={[styles.text, { fontWeight: t.id === saved.teamId ? '800' : '600' }]}>{t.name}</Text>
+                <Text style={[styles.text, { fontFamily: FONT, fontWeight: t.id === saved.teamId ? '800' : '600' }]}>{t.name}</Text>
                 <Text style={styles.muted} numberOfLines={1}>{t.playerIds.map((id) => byId.get(id)).filter((p): p is SPlayer => !!p).sort((a, b) => a.rank - b.rank).slice(0, 3).map((p) => p.name).join(', ')}</Text>
               </View>
             </Pressable>
@@ -379,8 +380,8 @@ function Report({ saved, onChange, onSwitch }: { saved: SavedTeam; onChange: () 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
         {report.groups.map((g) => (
           <View key={g.pos} style={{ flexGrow: 1, minWidth: 70, backgroundColor: colors.card, borderRadius: 12, borderWidth: 1, borderColor: colors.border, padding: 10, alignItems: 'center' }}>
-            <Text style={{ color: colors.muted, fontWeight: '700' }}>{g.pos}</Text>
-            <Text style={{ fontSize: 26, fontWeight: '900', color: GRADE_COLOR[g.grade] }}>{g.grade}</Text>
+            <Text style={{ fontFamily: FONT, color: colors.muted, fontWeight: '700' }}>{g.pos}</Text>
+            <Text style={{ fontFamily: FONT, fontSize: 26, fontWeight: '900', color: GRADE_COLOR[g.grade] }}>{g.grade}</Text>
           </View>
         ))}
       </View>
@@ -452,7 +453,7 @@ export function SportTrade() {
           sub={`${p.ros.toLocaleString()} proj pts`}
           right={
             <Pressable onPress={() => set(ids.filter((x) => x !== p.id))} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Remove ${p.name}`} style={styles.row}>
-              <Text style={{ fontWeight: '800', color: colors.text, marginRight: 8 }}>{Math.round(vor.get(p.id) ?? 0)}</Text>
+              <Text style={{ fontFamily: FONT, fontWeight: '800', color: colors.text, marginRight: 8 }}>{Math.round(vor.get(p.id) ?? 0)}</Text>
               <Ionicons name="close-circle" size={20} color={colors.muted} />
             </Pressable>
           }
@@ -460,7 +461,7 @@ export function SportTrade() {
       ))}
       <Pressable onPress={() => setPicking(which)} accessibilityRole="button" style={[styles.row, { paddingHorizontal: 14, paddingTop: 10 }]}>
         <Ionicons name="add" size={20} color={colors.accent} />
-        <Text style={{ color: colors.accent, fontWeight: '700', marginLeft: 4 }}>Add a player</Text>
+        <Text style={{ fontFamily: FONT, color: colors.accent, fontWeight: '700', marginLeft: 4 }}>Add a player</Text>
       </Pressable>
     </Card>
   );
@@ -473,7 +474,7 @@ export function SportTrade() {
           <Side title="You get" ids={get} set={setGet} which="get" />
           {result ? (
             <Card style={{ borderColor: color, borderWidth: 2 }}>
-              <Text style={{ fontSize: 28, fontWeight: '900', color }}>{result.verdict}</Text>
+              <Text style={{ fontFamily: FONT, fontSize: 28, fontWeight: '900', color }}>{result.verdict}</Text>
               <Text style={[styles.text, { marginTop: 4 }]}>{result.summary}</Text>
               <Text style={[styles.muted, { marginTop: 6 }]}>Value over replacement: you give {result.give}, you get {result.get}. Extra players in a deal count less because they take roster spots.</Text>
             </Card>
@@ -517,18 +518,18 @@ export function SportLeague() {
         <H2>Lineup</H2>
         {sport.slots.map((s) => (
           <View key={s.slot} style={[styles.row, { justifyContent: 'space-between', paddingVertical: 5 }]}>
-            <Text style={[styles.text, { fontWeight: '700' }]}>{s.count} × {s.slot}</Text>
+            <Text style={[styles.text, { fontFamily: FONT, fontWeight: '700' }]}>{s.count} × {s.slot}</Text>
             <Text style={styles.muted}>{s.eligible.join(', ')}</Text>
           </View>
         ))}
-        <Text style={[styles.text, { fontWeight: '700', marginTop: 5 }]}>{sport.bench} × Bench</Text>
+        <Text style={[styles.text, { fontFamily: FONT, fontWeight: '700', marginTop: 5 }]}>{sport.bench} × Bench</Text>
       </Card>
       <Card>
         <H2>Scoring</H2>
         {sport.scoring.map((r) => (
           <View key={r.label} style={[styles.row, { justifyContent: 'space-between', paddingVertical: 4 }]}>
             <Text style={styles.text}>{r.label}</Text>
-            <Text style={{ fontWeight: '800', color: r.points < 0 ? colors.danger : colors.text }}>{r.points > 0 ? '+' : ''}{r.points}</Text>
+            <Text style={{ fontFamily: FONT, fontWeight: '800', color: r.points < 0 ? colors.danger : colors.text }}>{r.points > 0 ? '+' : ''}{r.points}</Text>
           </View>
         ))}
         <Text style={[styles.muted, { marginTop: 8 }]}>A common points format for {sport.name}. Your league may score a little differently; rankings stay close.</Text>

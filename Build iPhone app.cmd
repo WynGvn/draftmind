@@ -1,8 +1,8 @@
 @echo off
-title DraftMind - build the iPhone app
+title Fantasy Scout - build the iPhone app
 cd /d "%~dp0"
 echo.
-echo  DraftMind: build the iPhone app and send it to TestFlight
+echo  Fantasy Scout: build the iPhone app and send it to TestFlight
 echo  ---------------------------------------------------------
 echo.
 echo  You need:
@@ -34,6 +34,6 @@ echo.
 call npx --yes eas-cli@latest build --platform ios --profile production --auto-submit
 echo.
 echo  When Apple finishes processing (up to an hour), open the TestFlight app
-echo  on your iPhone and install DraftMind from there.
+echo  on your iPhone and install Fantasy Scout from there.
 echo.
 pause

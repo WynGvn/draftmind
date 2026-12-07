@@ -1,5 +1,6 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { Pressable, ScrollView, Text, View } from 'react-native';
+import { FONT } from '@/components/typography';
 import { GradeBadge, VERDICT_COLORS } from '@/components/MatchupBadge';
 import { NewsCard, openArticle } from '@/components/NewsCard';
 import { Card, colors, H2, InjuryTag, PosBadge, Screen, styles } from '@/components/ui';
@@ -79,7 +80,7 @@ export default function PlayerScreen() {
               accessibilityRole="link"
               style={{ marginTop: 10, padding: 10, borderRadius: 10, backgroundColor: (player.update.playing ? colors.good : colors.danger) + '18' }}
             >
-              <Text style={{ color: player.update.playing ? colors.good : colors.danger, fontWeight: '800' }}>
+              <Text style={{ fontFamily: FONT, color: player.update.playing ? colors.good : colors.danger, fontWeight: '800' }}>
                 {player.update.playing ? 'Expected to play' : 'Ruled out'} (was listed {player.update.listed})
               </Text>
               <Text style={[styles.text, { marginTop: 2 }]}>{player.update.text}</Text>
@@ -100,7 +101,7 @@ export default function PlayerScreen() {
                 </Text>
                 {ss && (
                   <Text style={styles.muted}>
-                    <Text style={{ color: VERDICT_COLORS[ss.verdict], fontWeight: '800' }}>{ss.verdict}</Text>
+                    <Text style={{ fontFamily: FONT, color: VERDICT_COLORS[ss.verdict], fontWeight: '800' }}>{ss.verdict}</Text>
                     {ss.adjusted > 0 ? ` · ${ss.adjusted.toFixed(1)} pts after matchup · ${player.pos}${ss.posRank}` : ''}
                   </Text>
                 )}
@@ -140,7 +141,7 @@ export default function PlayerScreen() {
                 accessibilityRole="link"
                 style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, marginRight: 6, marginBottom: 8 }}
               >
-                <Text style={{ color: colors.info, fontSize: 13, fontWeight: '600' }}>{l.label} ↗</Text>
+                <Text style={{ fontFamily: FONT, color: colors.info, fontSize: 13, fontWeight: '600' }}>{l.label} ↗</Text>
               </Pressable>
             ))}
           </View>
@@ -166,7 +167,7 @@ export default function PlayerScreen() {
             </View>
             {mine.notes.length > 0 && (
               <View style={{ marginTop: 12 }}>
-                <Text style={[styles.text, { fontWeight: '700', marginBottom: 4 }]}>Why</Text>
+                <Text style={[styles.text, { fontFamily: FONT, fontWeight: '700', marginBottom: 4 }]}>Why</Text>
                 {mine.notes.map((note) => (
                   <Text key={note} style={[styles.muted, { marginBottom: 3 }]}>• {note}</Text>
                 ))}
@@ -198,8 +199,8 @@ export default function PlayerScreen() {
 function Big({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <View style={{ alignItems: 'center', flex: 1 }}>
-      <Text style={{ color: colors.text, fontSize: 24, fontWeight: '800' }}>{value}</Text>
-      {sub && <Text style={{ color: colors.accent, fontWeight: '700' }}>{sub}</Text>}
+      <Text style={{ fontFamily: FONT, color: colors.text, fontSize: 24, fontWeight: '800' }}>{value}</Text>
+      {sub && <Text style={{ fontFamily: FONT, color: colors.accent, fontWeight: '700' }}>{sub}</Text>}
       <Text style={[styles.muted, { textAlign: 'center' }]}>{label}</Text>
     </View>
   );
@@ -210,13 +211,13 @@ function StatCard({ title, line, points }: { title: string; line: StatLine; poin
   return (
     <Card>
       <H2>{title}</H2>
-      <Text style={[styles.text, { color: colors.accent, fontWeight: '700', marginBottom: 8 }]}>
+      <Text style={[styles.text, { fontFamily: FONT, color: colors.accent, fontWeight: '700', marginBottom: 8 }]}>
         {points.toFixed(1)} fantasy pts
       </Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
         {rows.map(([k, label]) => (
           <View key={k} style={{ width: '33%', paddingVertical: 6 }}>
-            <Text style={[styles.text, { fontWeight: '700' }]}>{Math.round(line[k] * 10) / 10}</Text>
+            <Text style={[styles.text, { fontFamily: FONT, fontWeight: '700' }]}>{Math.round(line[k] * 10) / 10}</Text>
             <Text style={styles.muted}>{label}</Text>
           </View>
         ))}

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, ScrollView, Text, View } from 'react-native';
+import { FONT } from '@/components/typography';
 import { Button, Card, Chip, colors, H2, styles } from '@/components/ui';
 import { cpuPick, gradeTeam, rosterOf, suggestPicks, teamForPick, type DraftState } from '@/lib/multi/engine';
 import { starterSlots } from '@/lib/sports';
@@ -85,10 +86,10 @@ export function SportDraft() {
         ) : (
           <View style={{ flex: 1 }}>
             <View style={{ padding: 12, backgroundColor: done ? colors.card : myTurn ? colors.brand : colors.card, borderBottomWidth: 1, borderBottomColor: colors.border }}>
-              <Text style={{ fontWeight: '900', fontSize: 16, color: myTurn ? '#FFFFFF' : colors.text }}>
+              <Text style={{ fontFamily: FONT, fontWeight: '900', fontSize: 16, color: myTurn ? '#FFFFFF' : colors.text }}>
                 {done ? 'Draft complete' : myTurn ? `You're on the clock · pick ${nextPick}` : `Team ${onClock} is picking… (pick ${nextPick})`}
               </Text>
-              <Text style={{ color: myTurn ? 'rgba(255,255,255,0.85)' : colors.muted, fontSize: 12 }}>
+              <Text style={{ fontFamily: FONT, color: myTurn ? 'rgba(255,255,255,0.85)' : colors.muted, fontSize: 12 }}>
                 Round {Math.min(rounds, Math.ceil(nextPick / teams))} of {rounds} · your roster: {mine.length} players
               </Text>
             </View>
@@ -96,7 +97,7 @@ export function SportDraft() {
               <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 40 }}>
                 <Card style={{ alignItems: 'center', borderColor: GRADE_COLOR[result.grade], borderWidth: 2 }}>
                   <Text style={styles.muted}>Your draft grade</Text>
-                  <Text style={{ fontSize: 60, fontWeight: '900', color: GRADE_COLOR[result.grade] }}>{result.grade}</Text>
+                  <Text style={{ fontFamily: FONT, fontSize: 60, fontWeight: '900', color: GRADE_COLOR[result.grade] }}>{result.grade}</Text>
                   <Text style={styles.text}>{result.rank} of {result.of} teams · {result.points.toLocaleString()} projected starter points</Text>
                 </Card>
                 {result.strengths.map((s) => <Text key={s} style={[styles.text, { marginBottom: 6 }]}>✓ {s}</Text>)}
@@ -114,13 +115,13 @@ export function SportDraft() {
               <>
                 {myTurn && suggestions.length > 0 && (
                   <View style={{ paddingHorizontal: 12, paddingTop: 8 }}>
-                    <Text style={[styles.muted, { fontWeight: '700' }]}>Suggested</Text>
+                    <Text style={[styles.muted, { fontFamily: FONT, fontWeight: '700' }]}>Suggested</Text>
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0 }}>
                       {suggestions.map((s) => (
                         <Pressable key={s.player.id} onPress={() => draft(s.player.id)} accessibilityRole="button" style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.accent, borderRadius: 12, padding: 10, marginRight: 8, marginTop: 6, width: 170 }}>
-                          <Text style={{ fontWeight: '800', color: colors.text }} numberOfLines={1}>{s.player.name}</Text>
+                          <Text style={{ fontFamily: FONT, fontWeight: '800', color: colors.text }} numberOfLines={1}>{s.player.name}</Text>
                           <Text style={styles.muted} numberOfLines={1}>{s.player.pos} {s.player.team ?? ''} · {s.player.ros.toLocaleString()} pts</Text>
-                          <Text style={{ color: colors.accent, fontSize: 12, fontWeight: '700' }} numberOfLines={1}>{s.reason}</Text>
+                          <Text style={{ fontFamily: FONT, color: colors.accent, fontSize: 12, fontWeight: '700' }} numberOfLines={1}>{s.reason}</Text>
                         </Pressable>
                       ))}
                     </ScrollView>
@@ -145,8 +146,8 @@ export function SportDraft() {
                         onPress={() => draft(item.player.id)}
                         right={
                           <View style={{ alignItems: 'flex-end' }}>
-                            <Text style={{ fontWeight: '800', color: myTurn ? colors.accent : colors.text }}>{myTurn ? 'Draft' : item.player.ros.toLocaleString()}</Text>
-                            <Text style={{ color: colors.muted, fontSize: 11 }}>{myTurn ? `${item.player.ros.toLocaleString()} pts` : 'proj pts'}</Text>
+                            <Text style={{ fontFamily: FONT, fontWeight: '800', color: myTurn ? colors.accent : colors.text }}>{myTurn ? 'Draft' : item.player.ros.toLocaleString()}</Text>
+                            <Text style={{ fontFamily: FONT, color: colors.muted, fontSize: 11 }}>{myTurn ? `${item.player.ros.toLocaleString()} pts` : 'proj pts'}</Text>
                           </View>
                         }
                       />

@@ -1,4 +1,5 @@
 import { Pressable, Text, View } from 'react-native';
+import { FONT } from '@/components/typography';
 import { colors } from './ui';
 
 /** A row of equal-width options at the top of a tab, like iOS's segmented control. */
@@ -25,7 +26,7 @@ export function Segmented<T extends string>({ options, value, onChange }: { opti
               shadowOffset: { width: 0, height: 1 },
             }}
           >
-            <Text style={{ fontWeight: active ? '800' : '600', color: active ? colors.text : colors.muted, fontSize: 14 }}>{o.label}</Text>
+            <Text style={{ fontFamily: FONT, fontWeight: active ? '800' : '600', color: active ? colors.text : colors.muted, fontSize: 14 }}>{o.label}</Text>
           </Pressable>
         );
       })}

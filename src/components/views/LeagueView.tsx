@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
+import { FONT } from '@/components/typography';
 import { Card, Chip, colors, H2, Screen, styles } from '@/components/ui';
 import {
   formatLabel, isSuperflex, PRESET_LABELS, STANDARD_SLOTS, SUPERFLEX_SLOTS,
@@ -97,7 +98,7 @@ export function LeagueView() {
           {newsStatus.length === 0 && <Text style={styles.muted}>Not checked yet.</Text>}
           {newsStatus.map((s) => (
             <View key={s.source.id} style={[styles.row, { paddingVertical: 4 }]}>
-              <Text style={{ width: 22, color: s.ok ? colors.accent : colors.danger }}>{s.ok ? '✓' : '✗'}</Text>
+              <Text style={{ fontFamily: FONT, width: 22, color: s.ok ? colors.accent : colors.danger }}>{s.ok ? '✓' : '✗'}</Text>
               <Text style={[styles.text, { flex: 1 }]}>{s.source.name}</Text>
               <Text style={styles.muted}>{s.ok ? `${s.count} stories` : 'unavailable'}</Text>
             </View>

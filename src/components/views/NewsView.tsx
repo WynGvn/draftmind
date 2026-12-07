@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { RefreshControl, ScrollView, Text, View } from 'react-native';
+import { FONT } from '@/components/typography';
 import { NewsCard } from '@/components/NewsCard';
 import { PlayerRow } from '@/components/PlayerRow';
 import { Card, Chip, colors, H2, Screen, styles } from '@/components/ui';
@@ -140,8 +141,8 @@ export function NewsView({ tabs = ['headlines', 'opportunity', 'adds', 'drops', 
                 onPress={() => router.push({ pathname: '/player/[id]', params: { id: o.player.id } })}
               />
               <Text style={[styles.muted, { paddingHorizontal: 14, paddingBottom: 10, marginTop: -4 }]}>
-                <Text style={{ color: colors.accent, fontWeight: '800' }}>{o.role}. </Text>
-                <Text style={{ color: colors.text, fontWeight: '600' }}>
+                <Text style={{ fontFamily: FONT, color: colors.accent, fontWeight: '800' }}>{o.role}. </Text>
+                <Text style={{ fontFamily: FONT, color: colors.text, fontWeight: '600' }}>
                   Filling in for {o.causes.map((c) => `${c.name} (${c.injury})`).join(' and ')}.{' '}
                 </Text>
                 {o.notes.join(' ')}

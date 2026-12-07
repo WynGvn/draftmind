@@ -67,6 +67,12 @@ async function cached<T>(key: string, maxAgeMs: number, fn: () => Promise<T>): P
 
 const now = new Date();
 const today = now.toISOString().slice(0, 10);
+
+/**
+ * Players published per sport. Sports with fewer (the WNBA has about 150 under contract,
+ * a 20-club soccer league about 550) publish everyone they have.
+ */
+const PUBLISHED_PLAYER_CAP = 1200;
 const inDays = (d: number) => new Date(now.getTime() + d * 86_400_000).toISOString().slice(0, 10);
 const ymd = (iso: string) => iso.replace(/-/g, '');
 const month = now.getUTCMonth() + 1;
@@ -949,9 +955,11 @@ async function cfb(): Promise<Built> {
       totals: { gp, ...t },
     };
   });
-  // Keep the players who matter: the top 900 by fantasy points.
+  // Keep the players who matter, ordered by fantasy points. College football has
+  // thousands of skill players, so this is the one sport that needs trimming before
+  // projection; the shared cap trims again afterwards.
   raw.sort((x, y) => fantasyPoints(y.totals, y.pos, sport) - fantasyPoints(x.totals, x.pos, sport));
-  const kept = raw.slice(0, 900);
+  const kept = raw.slice(0, 1800);
   // Fantasy leagues end with the regular season: once only bowl teams are left,
   // rank players for a full season (next year's drafts) and keep bowl games in This Week.
   const busy = Object.keys(week).length;
@@ -1142,8 +1150,11 @@ async function buildOne(id: Exclude<SportId, 'nfl'>) {
     // Healthy regulars play every game, except where rotation is real: goalies, pitchers, soccer.
     regulars: b.regulars ?? ((pos) => sport.group === 'Basketball' || sport.group === 'Football' || (sport.group === 'Hockey' && pos !== 'G') || (sport.group === 'Baseball' && pos !== 'SP' && pos !== 'RP')),
   })
-    // Keep the pool to players who matter in fantasy.
-    .filter((p, i) => i < 700 && (p.gp > 0 || p.week.proj > 0));
+    // Keep the pool to players who matter in fantasy. A thousand is the floor worth
+    // publishing: deep leagues, two-quarterback formats and waiver digging all reach
+    // past the first few hundred, and every value here is already rounded, so the extra
+    // rows cost little once the file is served gzipped.
+    .filter((p, i) => i < PUBLISHED_PLAYER_CAP && (p.gp > 0 || p.week.proj > 0));
   const news = await sportNews(b, players);
   const played = Object.values(b.teamGames).sort((a, c) => a - c);
   const median = played.length ? played[Math.floor(played.length / 2)] : 0;

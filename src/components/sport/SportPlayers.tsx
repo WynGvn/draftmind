@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { FlatList, ScrollView, Text, TextInput, View } from 'react-native';
+import { FONT } from '@/components/typography';
 import { Chip, colors, styles } from '@/components/ui';
 import { weekValue } from '@/lib/multi/engine';
 import { pts, SPlayerRow, SportGate, useSportBundle } from './common';
@@ -53,8 +54,8 @@ export function SportPlayers() {
                 sub={`#${item.rank} · ${item.pos}${item.posRank}`}
                 right={
                   <View style={{ alignItems: 'flex-end' }}>
-                    <Text style={{ fontWeight: '800', color: colors.text }}>{sort === 'week' ? pts(weekValue(item)) : sort === 'season' ? pts(item.fppg) : item.ros.toLocaleString()}</Text>
-                    <Text style={{ color: colors.muted, fontSize: 11 }}>{sort === 'week' ? 'this week' : sort === 'season' ? `per ${sport.periodLabel}` : 'proj pts'}</Text>
+                    <Text style={{ fontFamily: FONT, fontWeight: '800', color: colors.text }}>{sort === 'week' ? pts(weekValue(item)) : sort === 'season' ? pts(item.fppg) : item.ros.toLocaleString()}</Text>
+                    <Text style={{ fontFamily: FONT, color: colors.muted, fontSize: 11 }}>{sort === 'week' ? 'this week' : sort === 'season' ? `per ${sport.periodLabel}` : 'proj pts'}</Text>
                   </View>
                 }
               />

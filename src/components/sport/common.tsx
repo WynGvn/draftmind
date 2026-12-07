@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { FlatList, Image, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { FONT } from '@/components/typography';
 import { Silhouette } from '@/components/Silhouette';
 import { Button, Chip, colors, ErrorState, LoadingState, styles } from '@/components/ui';
 import { valuePlayers, type Valued } from '@/lib/multi/engine';
@@ -59,7 +60,7 @@ export function SPlayerRow({ player, sport, right, sub, onPress }: { player: SPl
       <SPhoto player={player} sport={sport} size={40} />
       <View style={{ flex: 1, marginLeft: 10 }}>
         <View style={styles.row}>
-          <Text style={[styles.text, { fontWeight: '700', flexShrink: 1 }]} numberOfLines={1}>{player.name}</Text>
+          <Text style={[styles.text, { fontFamily: FONT, fontWeight: '700', flexShrink: 1 }]} numberOfLines={1}>{player.name}</Text>
           <StatusTag player={player} />
         </View>
         <Text style={styles.muted} numberOfLines={1}>
@@ -67,7 +68,7 @@ export function SPlayerRow({ player, sport, right, sub, onPress }: { player: SPl
           {sub ? ` · ${sub}` : ''}
         </Text>
       </View>
-      {typeof right === 'string' || typeof right === 'number' ? <Text style={{ fontWeight: '800', color: colors.text, marginLeft: 8 }}>{right}</Text> : right}
+      {typeof right === 'string' || typeof right === 'number' ? <Text style={{ fontFamily: FONT, fontWeight: '800', color: colors.text, marginLeft: 8 }}>{right}</Text> : right}
     </Pressable>
   );
 }
@@ -133,7 +134,7 @@ export function SPlayerPicker({
         <View style={[styles.row, { justifyContent: 'space-between', paddingHorizontal: 16 }]}>
           <Text style={[styles.h2, { marginBottom: 0 }]}>{title}</Text>
           <Pressable onPress={onClose} accessibilityRole="button" hitSlop={10}>
-            <Text style={{ color: colors.accent, fontWeight: '700', fontSize: 16 }}>Done</Text>
+            <Text style={{ fontFamily: FONT, color: colors.accent, fontWeight: '700', fontSize: 16 }}>Done</Text>
           </Pressable>
         </View>
         <View style={{ paddingHorizontal: 16, paddingTop: 12 }}>

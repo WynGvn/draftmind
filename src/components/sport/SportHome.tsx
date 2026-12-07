@@ -1,3 +1,4 @@
+import { FONT } from '@/components/typography';
 import { plural } from '@/lib/multi/project';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect, type Href } from 'expo-router';
@@ -122,16 +123,16 @@ export function SportHome() {
                       <View style={{ flex: 1, marginLeft: 10 }}>
                         <View style={styles.row}>
                           <Ionicons name={e.icon} size={13} color={e.color} />
-                          <Text style={{ color: e.color, fontWeight: '800', fontSize: 12, marginLeft: 4 }}>{e.label}</Text>
+                          <Text style={{ fontFamily: FONT, color: e.color, fontWeight: '800', fontSize: 12, marginLeft: 4 }}>{e.label}</Text>
                         </View>
-                        <Text style={[styles.text, { fontWeight: '800' }]} numberOfLines={1}>
+                        <Text style={[styles.text, { fontFamily: FONT, fontWeight: '800' }]} numberOfLines={1}>
                           {e.player.name} <Text style={styles.muted}>{e.player.pos} {e.player.team ?? ''}</Text>
                         </Text>
                         <Text style={styles.muted} numberOfLines={1}>{e.reason}</Text>
                       </View>
                       <View style={{ alignItems: 'flex-end', marginLeft: 8 }}>
-                        <Text style={{ fontSize: 20, fontWeight: '900', color: colors.text }}>{e.value}</Text>
-                        <Text style={{ color: colors.muted, fontSize: 11 }}>{e.unit}</Text>
+                        <Text style={{ fontFamily: FONT, fontSize: 20, fontWeight: '900', color: colors.text }}>{e.value}</Text>
+                        <Text style={{ fontFamily: FONT, color: colors.muted, fontSize: 11 }}>{e.unit}</Text>
                       </View>
                     </Pressable>
                   ))}
@@ -146,7 +147,7 @@ export function SportHome() {
                       style={({ pressed }) => ({ flex: 1, backgroundColor: colors.card, borderRadius: 14, borderWidth: 1, borderColor: colors.border, paddingVertical: 12, alignItems: 'center', opacity: pressed ? 0.7 : 1 })}
                     >
                       <Ionicons name={q.icon} size={22} color={q.color} />
-                      <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text, marginTop: 4 }} numberOfLines={1}>{q.label}</Text>
+                      <Text style={{ fontFamily: FONT, fontSize: 12, fontWeight: '700', color: colors.text, marginTop: 4 }} numberOfLines={1}>{q.label}</Text>
                     </Pressable>
                   ))}
                 </View>
@@ -154,7 +155,7 @@ export function SportHome() {
                 <View style={[styles.row, { justifyContent: 'space-between', marginBottom: 6 }]}>
                   <Text style={[styles.h2, { marginBottom: 0 }]}>Latest news</Text>
                   <Pressable onPress={() => router.push('/snews')} accessibilityRole="button" hitSlop={10}>
-                    <Text style={{ color: colors.accent, fontWeight: '700' }}>See all</Text>
+                    <Text style={{ fontFamily: FONT, color: colors.accent, fontWeight: '700' }}>See all</Text>
                   </Pressable>
                 </View>
                 <View style={{ backgroundColor: colors.card, borderRadius: 14, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' }}>

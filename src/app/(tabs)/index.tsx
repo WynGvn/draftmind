@@ -1,4 +1,5 @@
 import { Redirect } from 'expo-router';
+import { FONT } from '@/components/typography';
 import { useSport } from '@/lib/sportContext';
 import { SportHome } from '@/components/sport/SportHome';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -131,7 +132,7 @@ function HomeScreen() {
 
       {/* This week's edge */}
       <View style={{ marginTop: -34, marginHorizontal: 16, backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.border, paddingTop: 14, shadowColor: '#0F3D2E', shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 4 }}>
-        <Text style={{ fontSize: 18, fontWeight: '800', color: colors.text, paddingHorizontal: 16, marginBottom: 4 }}>
+        <Text style={{ fontFamily: FONT, fontSize: 18, fontWeight: '800', color: colors.text, paddingHorizontal: 16, marginBottom: 4 }}>
           {inSeason ? "This week's edge" : 'Draft prep'}
         </Text>
         {edges.length === 0 && (
@@ -152,16 +153,16 @@ function HomeScreen() {
             <View style={{ flex: 1, marginLeft: 12 }}>
               <View style={styles.row}>
                 <Ionicons name={e.icon} size={13} color={e.color} />
-                <Text style={{ color: e.color, fontWeight: '800', fontSize: 12, marginLeft: 4 }}>{e.label}</Text>
+                <Text style={{ fontFamily: FONT, color: e.color, fontWeight: '800', fontSize: 12, marginLeft: 4 }}>{e.label}</Text>
               </View>
-              <Text style={{ color: colors.text, fontWeight: '700', fontSize: 16, marginTop: 1 }} numberOfLines={1}>
-                {e.player.name} <Text style={{ color: colors.muted, fontWeight: '600', fontSize: 13 }}>{e.player.pos === 'DEF' ? 'DEF' : `${e.player.pos} ${e.player.team ?? 'FA'}`}</Text>
+              <Text style={{ fontFamily: FONT, color: colors.text, fontWeight: '700', fontSize: 16, marginTop: 1 }} numberOfLines={1}>
+                {e.player.name} <Text style={{ fontFamily: FONT, color: colors.muted, fontWeight: '600', fontSize: 13 }}>{e.player.pos === 'DEF' ? 'DEF' : `${e.player.pos} ${e.player.team ?? 'FA'}`}</Text>
               </Text>
               <Text style={styles.muted} numberOfLines={1}>{e.reason}</Text>
             </View>
             <View style={{ alignItems: 'flex-end', marginLeft: 8 }}>
-              <Text style={{ fontSize: 18, fontWeight: '900', color: colors.text }}>{e.value}</Text>
-              {!!e.unit && <Text style={{ fontSize: 11, color: colors.muted }}>{e.unit}</Text>}
+              <Text style={{ fontFamily: FONT, fontSize: 18, fontWeight: '900', color: colors.text }}>{e.value}</Text>
+              {!!e.unit && <Text style={{ fontFamily: FONT, fontSize: 11, color: colors.muted }}>{e.unit}</Text>}
             </View>
           </Pressable>
         ))}
@@ -186,7 +187,7 @@ function HomeScreen() {
             })}
           >
             <Ionicons name={q.icon} size={24} color={q.color} />
-            <Text style={{ color: colors.text, fontSize: 12, fontWeight: '700', marginTop: 4 }} numberOfLines={1}>
+            <Text style={{ fontFamily: FONT, color: colors.text, fontSize: 12, fontWeight: '700', marginTop: 4 }} numberOfLines={1}>
               {q.label}
             </Text>
           </Pressable>
@@ -195,9 +196,9 @@ function HomeScreen() {
 
       {/* Latest news */}
       <View style={[styles.row, { justifyContent: 'space-between', marginTop: 24, marginBottom: 10, marginHorizontal: 16 }]}>
-        <Text style={{ fontSize: 18, fontWeight: '800', color: colors.text }}>Latest news</Text>
+        <Text style={{ fontFamily: FONT, fontSize: 18, fontWeight: '800', color: colors.text }}>Latest news</Text>
         <Pressable onPress={() => router.push('/news')} accessibilityRole="link" hitSlop={8}>
-          <Text style={{ color: colors.accent, fontWeight: '700' }}>See all</Text>
+          <Text style={{ fontFamily: FONT, color: colors.accent, fontWeight: '700' }}>See all</Text>
         </Pressable>
       </View>
       <View style={{ backgroundColor: colors.card, marginHorizontal: 16, borderRadius: 14, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' }}>

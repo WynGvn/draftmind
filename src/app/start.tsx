@@ -2,6 +2,7 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { router, Stack } from 'expo-router';
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { FONT } from '@/components/typography';
 import { SportIcon } from '@/components/sport/common';
 import { colors } from '@/components/ui';
 import { useSport } from '@/lib/sportContext';
@@ -39,21 +40,21 @@ export default function StartScreen() {
           ))}
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <MaterialCommunityIcons name="binoculars" size={30} color={colors.gold} />
-            <Text style={{ color: '#FFFFFF', fontSize: 30, fontWeight: '900', marginLeft: 10, letterSpacing: -0.5 }}>Fantasy Scout</Text>
+            <Text style={{ fontFamily: FONT, color: '#FFFFFF', fontSize: 30, fontWeight: '900', marginLeft: 10, letterSpacing: -0.5 }}>Fantasy Scout</Text>
           </View>
-          <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 16, marginTop: 8, lineHeight: 22 }}>
+          <Text style={{ fontFamily: FONT, color: 'rgba(255,255,255,0.85)', fontSize: 16, marginTop: 8, lineHeight: 22 }}>
             Pick your sport. Stats, news, projections, start/sit, trades, report cards and mock drafts follow your choice.
           </Text>
           {sport && (
-            <Text style={{ color: colors.gold, fontWeight: '700', marginTop: 10 }}>Now: {SPORTS[sport].name}. You can switch any time from Home.</Text>
+            <Text style={{ fontFamily: FONT, color: colors.gold, fontWeight: '700', marginTop: 10 }}>Now: {SPORTS[sport].name}. You can switch any time from Home.</Text>
           )}
         </View>
 
         <View style={{ paddingHorizontal: 14, paddingTop: 14, maxWidth: 900, width: '100%', alignSelf: 'center' }}>
           {SPORT_GROUPS.map((g) => (
             <View key={g.group} style={{ marginBottom: 14 }}>
-              <Text style={{ fontSize: 20, fontWeight: '800', color: colors.text }}>{g.group}</Text>
-              <Text style={{ color: colors.muted, marginBottom: 8, marginTop: 2 }}>{BLURB[g.group]}</Text>
+              <Text style={{ fontFamily: FONT, fontSize: 20, fontWeight: '800', color: colors.text }}>{g.group}</Text>
+              <Text style={{ fontFamily: FONT, color: colors.muted, marginBottom: 8, marginTop: 2 }}>{BLURB[g.group]}</Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
                 {g.sports.map((id) => {
                   const s = SPORTS[id];
@@ -81,7 +82,7 @@ export default function StartScreen() {
                       <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: active ? 'rgba(255,255,255,0.2)' : s.color + '1A', alignItems: 'center', justifyContent: 'center' }}>
                         <SportIcon sport={s} size={24} color={active ? '#FFFFFF' : s.color} />
                       </View>
-                      <Text style={{ fontWeight: '800', fontSize: 16, marginLeft: 10, flexShrink: 1, color: active ? '#FFFFFF' : colors.text }}>{s.name}</Text>
+                      <Text style={{ fontFamily: FONT, fontWeight: '800', fontSize: 16, marginLeft: 10, flexShrink: 1, color: active ? '#FFFFFF' : colors.text }}>{s.name}</Text>
                     </Pressable>
                   );
                 })}

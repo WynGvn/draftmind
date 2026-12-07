@@ -3,6 +3,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { FONT } from '@/components/typography';
 import { Headshot } from '@/components/Headshot';
 import { Segmented } from '@/components/Segmented';
 import { PlayerPicker } from '@/components/PlayerPicker';
@@ -58,7 +59,7 @@ function TeamList({ league, userId, players, onPick, current }: { league: Synced
             >
               <Ionicons name={mine ? 'person-circle' : current === t.id ? 'checkmark-circle' : 'shield-outline'} size={22} color={colors.accent} />
               <View style={{ flex: 1, marginLeft: 10 }}>
-                <Text style={[styles.text, { fontWeight: mine || current === t.id ? '800' : '600' }]}>
+                <Text style={[styles.text, { fontFamily: FONT, fontWeight: mine || current === t.id ? '800' : '600' }]}>
                   {t.name}
                   {mine ? '  (you)' : ''}
                 </Text>
@@ -180,7 +181,7 @@ function Setup({ onDone }: { onDone: (t: MyTeam) => void }) {
         </Text>
       </Card>
 
-      <Text style={[styles.muted, { fontWeight: '700', marginBottom: 6 }]}>Where is your league?</Text>
+      <Text style={[styles.muted, { fontFamily: FONT, fontWeight: '700', marginBottom: 6 }]}>Where is your league?</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
         {[...platforms.map((p) => ({ id: p.id as PlatformId | 'draft', name: p.name, sync: p.sync.includes('nfl') })), { id: 'draft' as const, name: 'Sleeper draft link', sync: true }].map((p) => {
           const active = source === p.id;
@@ -196,8 +197,8 @@ function Setup({ onDone }: { onDone: (t: MyTeam) => void }) {
               accessibilityState={{ selected: active }}
               style={{ width: '48%', flexGrow: 1, padding: 10, borderRadius: 12, borderWidth: 1.5, borderColor: active ? colors.accent : colors.border, backgroundColor: active ? colors.accentDim : colors.card }}
             >
-              <Text style={{ fontWeight: '800', color: colors.text }}>{p.name}</Text>
-              <Text style={{ fontSize: 12, color: p.sync ? colors.accent : colors.muted }}>{p.sync ? 'Syncs automatically' : 'Paste your roster'}</Text>
+              <Text style={{ fontFamily: FONT, fontWeight: '800', color: colors.text }}>{p.name}</Text>
+              <Text style={{ fontFamily: FONT, fontSize: 12, color: p.sync ? colors.accent : colors.muted }}>{p.sync ? 'Syncs automatically' : 'Paste your roster'}</Text>
             </Pressable>
           );
         })}
@@ -205,7 +206,7 @@ function Setup({ onDone }: { onDone: (t: MyTeam) => void }) {
 
       {source === 'sleeper' && !league && (
         <Card>
-          <Text style={[styles.text, { fontWeight: '700', marginBottom: 8 }]}>Your Sleeper username</Text>
+          <Text style={[styles.text, { fontFamily: FONT, fontWeight: '700', marginBottom: 8 }]}>Your Sleeper username</Text>
           <TextInput value={username} onChangeText={setUsername} placeholder="username" placeholderTextColor={colors.muted} autoCapitalize="none" autoCorrect={false} onSubmitEditing={findSleeperLeagues} style={[styles.input, { marginBottom: 10 }]} />
           <Button label="Find my leagues" onPress={findSleeperLeagues} loading={busy && !leagues} disabled={!username.trim()} />
           {leagues?.map((l) => (
@@ -215,7 +216,7 @@ function Setup({ onDone }: { onDone: (t: MyTeam) => void }) {
               accessibilityRole="button"
               style={{ marginTop: 10, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.cardAlt }}
             >
-              <Text style={[styles.text, { fontWeight: '700' }]}>{l.name}</Text>
+              <Text style={[styles.text, { fontFamily: FONT, fontWeight: '700' }]}>{l.name}</Text>
               <Text style={styles.muted}>{l.season} · {l.total_rosters} teams</Text>
             </Pressable>
           ))}
@@ -224,7 +225,7 @@ function Setup({ onDone }: { onDone: (t: MyTeam) => void }) {
 
       {source === 'espn' && !league && (
         <Card>
-          <Text style={[styles.text, { fontWeight: '700', marginBottom: 4 }]}>ESPN league ID or link</Text>
+          <Text style={[styles.text, { fontFamily: FONT, fontWeight: '700', marginBottom: 4 }]}>ESPN league ID or link</Text>
           <Text style={[styles.muted, { marginBottom: 8 }]}>
             Open your league on espn.com and copy the web address; the ID is the number after "leagueId=". Your league must be set to
             public (League → Settings → Basic Settings → Make League Viewable to Public).
@@ -236,7 +237,7 @@ function Setup({ onDone }: { onDone: (t: MyTeam) => void }) {
 
       {source === 'fantrax' && !league && (
         <Card>
-          <Text style={[styles.text, { fontWeight: '700', marginBottom: 4 }]}>Fantrax league link</Text>
+          <Text style={[styles.text, { fontFamily: FONT, fontWeight: '700', marginBottom: 4 }]}>Fantrax league link</Text>
           <Text style={[styles.muted, { marginBottom: 8 }]}>{platform?.help}</Text>
           <TextInput value={fantraxInput} onChangeText={setFantraxInput} placeholder="fantrax.com/fantasy/league/…" placeholderTextColor={colors.muted} autoCapitalize="none" autoCorrect={false} style={[styles.input, { marginBottom: 10 }]} />
           <Button label="Load league" onPress={() => run(async () => setLeague(await loadFantraxNfl(fantraxInput, players)))} loading={busy} disabled={!fantraxInput.trim()} />
@@ -245,7 +246,7 @@ function Setup({ onDone }: { onDone: (t: MyTeam) => void }) {
 
       {source === 'draft' && !league && (
         <Card>
-          <Text style={[styles.text, { fontWeight: '700', marginBottom: 4 }]}>Sleeper draft link</Text>
+          <Text style={[styles.text, { fontFamily: FONT, fontWeight: '700', marginBottom: 4 }]}>Sleeper draft link</Text>
           <Text style={[styles.muted, { marginBottom: 8 }]}>
             Open your draft board in Sleeper, tap Share or copy the web address, and paste it here. Works for league drafts and mock drafts,
             and grades every team exactly as drafted.
@@ -265,7 +266,7 @@ function Setup({ onDone }: { onDone: (t: MyTeam) => void }) {
 
       {manual && (
         <Card>
-          <Text style={[styles.text, { fontWeight: '700', marginBottom: 4 }]}>Paste your {platform?.name ?? ''} roster</Text>
+          <Text style={[styles.text, { fontFamily: FONT, fontWeight: '700', marginBottom: 4 }]}>Paste your {platform?.name ?? ''} roster</Text>
           <Text style={[styles.muted, { marginBottom: 8 }]}>
             {platform?.help} Positions, teams and stats around the names are fine. Set your scoring and league size in League.
           </Text>
@@ -302,7 +303,7 @@ function Setup({ onDone }: { onDone: (t: MyTeam) => void }) {
           ))}
           <Pressable onPress={() => setPicking(true)} accessibilityRole="button" style={[styles.row, { paddingVertical: 10 }]}>
             <Ionicons name="add" size={20} color={colors.accent} />
-            <Text style={{ color: colors.accent, fontWeight: '700', marginLeft: 4 }}>Add a player</Text>
+            <Text style={{ fontFamily: FONT, color: colors.accent, fontWeight: '700', marginLeft: 4 }}>Add a player</Text>
           </Pressable>
           <Button label={`Grade my team (${manualIds.length} players)`} onPress={() => onDone({ source: 'manual', platform: source as PlatformId, playerIds: manualIds })} disabled={manualIds.length < 5} />
         </Card>
@@ -445,7 +446,7 @@ function Report({ team, onChange, onSwitch }: { team: MyTeam; onChange: () => vo
                   style={[styles.row, { backgroundColor: colors.cardAlt, borderRadius: 999, paddingLeft: 3, paddingRight: 10, paddingVertical: 3 }]}
                 >
                   {pl && <Headshot player={pl} size={24} />}
-                  <Text style={{ marginLeft: 6, fontWeight: '600', color: colors.text, fontSize: 13 }}>
+                  <Text style={{ fontFamily: FONT, marginLeft: 6, fontWeight: '600', color: colors.text, fontSize: 13 }}>
                     {pl?.name ?? 'Unknown player'} <Text style={styles.muted}>R{p.round}{p.slot != null && mySlot != null && p.slot !== mySlot ? ' · traded pick' : ''}</Text>
                   </Text>
                 </Pressable>
@@ -462,7 +463,7 @@ function Report({ team, onChange, onSwitch }: { team: MyTeam; onChange: () => vo
       <Card style={{ alignItems: 'center', borderColor: GRADE_COLOR[o.grade], borderWidth: 2 }}>
         <Text style={styles.muted}>{league ? `${league.name} · ` : ''}{formatLabel(settings)}{hasDraft ? (mode === 'draft' ? ' · as drafted' : ' · current roster') : ''}</Text>
         <Text style={[styles.h2, { marginTop: 4 }]}>{name}</Text>
-        <Text style={{ fontSize: 64, fontWeight: '900', color: GRADE_COLOR[o.grade], lineHeight: 72 }}>{o.grade}</Text>
+        <Text style={{ fontFamily: FONT, fontSize: 64, fontWeight: '900', color: GRADE_COLOR[o.grade], lineHeight: 72 }}>{o.grade}</Text>
         <Text style={[styles.text, { textAlign: 'center' }]}>
           {o.rank && o.of ? `${o.rank} of ${o.of} teams · ` : ''}
           {o.points.toLocaleString()} projected starter points for the rest of the season ({gamesLeft} game{gamesLeft === 1 ? '' : 's'})
@@ -473,7 +474,7 @@ function Report({ team, onChange, onSwitch }: { team: MyTeam; onChange: () => vo
       {league && (
         <Pressable onPress={() => setSwitching(true)} accessibilityRole="button" style={[styles.row, { justifyContent: 'center', marginTop: -4, marginBottom: 12 }]}>
           <Ionicons name="swap-horizontal" size={16} color={colors.accent} />
-          <Text style={{ color: colors.accent, fontWeight: '700', marginLeft: 4 }}>Not your team? Switch team</Text>
+          <Text style={{ fontFamily: FONT, color: colors.accent, fontWeight: '700', marginLeft: 4 }}>Not your team? Switch team</Text>
         </Pressable>
       )}
       <Modal visible={switching} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setSwitching(false)}>
@@ -481,7 +482,7 @@ function Report({ team, onChange, onSwitch }: { team: MyTeam; onChange: () => vo
           <View style={[styles.row, { justifyContent: 'space-between', marginBottom: 8 }]}>
             <Text style={[styles.h2, { marginBottom: 0 }]}>Which team is yours?</Text>
             <Pressable onPress={() => setSwitching(false)} accessibilityRole="button" hitSlop={10}>
-              <Text style={{ color: colors.accent, fontWeight: '700', fontSize: 16 }}>Done</Text>
+              <Text style={{ fontFamily: FONT, color: colors.accent, fontWeight: '700', fontSize: 16 }}>Done</Text>
             </Pressable>
           </View>
           {league && (
@@ -525,7 +526,7 @@ function Report({ team, onChange, onSwitch }: { team: MyTeam; onChange: () => vo
       {card.draft && (
         <Card>
           <View style={[styles.row, { marginBottom: 6 }]}>
-            <Text style={{ fontSize: 34, fontWeight: '900', color: GRADE_COLOR[card.draft.grade], width: 54 }}>{card.draft.grade}</Text>
+            <Text style={{ fontFamily: FONT, fontSize: 34, fontWeight: '900', color: GRADE_COLOR[card.draft.grade], width: 54 }}>{card.draft.grade}</Text>
             <View style={{ flex: 1 }}>
               <H2>Draft grade</H2>
               <Text style={styles.muted}>
@@ -534,11 +535,11 @@ function Report({ team, onChange, onSwitch }: { team: MyTeam; onChange: () => vo
               </Text>
             </View>
           </View>
-          {card.draft.steals.length > 0 && <Text style={[styles.text, { fontWeight: '800', color: colors.good, marginTop: 6 }]}>Steals</Text>}
+          {card.draft.steals.length > 0 && <Text style={[styles.text, { fontFamily: FONT, fontWeight: '800', color: colors.good, marginTop: 6 }]}>Steals</Text>}
           {card.draft.steals.map((r) => <PickLine key={r.player.id} r={r} />)}
-          {card.draft.misses.length > 0 && <Text style={[styles.text, { fontWeight: '800', color: colors.danger, marginTop: 6 }]}>Misses</Text>}
+          {card.draft.misses.length > 0 && <Text style={[styles.text, { fontFamily: FONT, fontWeight: '800', color: colors.danger, marginTop: 6 }]}>Misses</Text>}
           {card.draft.misses.map((r) => <PickLine key={r.player.id} r={r} />)}
-          <Text style={[styles.text, { fontWeight: '800', marginTop: 10 }]}>All your picks</Text>
+          <Text style={[styles.text, { fontFamily: FONT, fontWeight: '800', marginTop: 10 }]}>All your picks</Text>
           {card.draft.picks.map((r) => <PickLine key={`${r.pickNo}`} r={r} compact />)}
         </Card>
       )}
@@ -565,9 +566,9 @@ function Report({ team, onChange, onSwitch }: { team: MyTeam; onChange: () => vo
 function GroupTile({ g }: { g: GroupGrade }) {
   return (
     <View style={{ flexGrow: 1, minWidth: 92, backgroundColor: colors.card, borderRadius: 12, borderWidth: 1, borderColor: colors.border, padding: 10, alignItems: 'center' }}>
-      <Text style={{ color: colors.muted, fontWeight: '700' }}>{g.pos}</Text>
-      <Text style={{ fontSize: 28, fontWeight: '900', color: GRADE_COLOR[g.grade] }}>{g.grade}</Text>
-      <Text style={{ color: colors.muted, fontSize: 12 }}>{g.rank && g.of ? `${g.rank} of ${g.of}` : g.score >= g.average ? 'above avg' : 'below avg'}</Text>
+      <Text style={{ fontFamily: FONT, color: colors.muted, fontWeight: '700' }}>{g.pos}</Text>
+      <Text style={{ fontFamily: FONT, fontSize: 28, fontWeight: '900', color: GRADE_COLOR[g.grade] }}>{g.grade}</Text>
+      <Text style={{ fontFamily: FONT, color: colors.muted, fontSize: 12 }}>{g.rank && g.of ? `${g.rank} of ${g.of}` : g.score >= g.average ? 'above avg' : 'below avg'}</Text>
     </View>
   );
 }
@@ -591,10 +592,10 @@ function PlayerLine({ player, right }: { player: Player; right: string }) {
   return (
     <Pressable onPress={() => router.push({ pathname: '/player/[id]', params: { id: player.id } })} accessibilityRole="button" style={[styles.row, { paddingVertical: 8, borderTopWidth: 1, borderTopColor: colors.border }]}>
       <Headshot player={player} size={34} />
-      <Text style={[styles.text, { flex: 1, marginLeft: 10, fontWeight: '600' }]}>
+      <Text style={[styles.text, { fontFamily: FONT, flex: 1, marginLeft: 10, fontWeight: '600' }]}>
         {player.name} <Text style={styles.muted}>{player.pos} {player.team ?? ''}</Text>
       </Text>
-      <Text style={{ fontWeight: '800', color: colors.text }}>{right}</Text>
+      <Text style={{ fontFamily: FONT, fontWeight: '800', color: colors.text }}>{right}</Text>
     </Pressable>
   );
 }
@@ -606,9 +607,9 @@ function PickLine({ r, compact }: { r: PickReview; compact?: boolean }) {
       <Text style={[styles.muted, { width: 52 }]}>Rd {r.round}</Text>
       <Text style={[styles.text, { flex: 1 }]} numberOfLines={1}>
         {r.player.name} <Text style={styles.muted}>{r.player.pos}</Text>
-        {r.player.injury ? <Text style={{ color: colors.danger, fontSize: 12, fontWeight: '700' }}> {r.player.injury}</Text> : null}
+        {r.player.injury ? <Text style={{ fontFamily: FONT, color: colors.danger, fontSize: 12, fontWeight: '700' }}> {r.player.injury}</Text> : null}
       </Text>
-      <Text style={{ fontSize: 12, color: Math.abs(r.delta) < 10 ? colors.muted : better ? colors.good : colors.danger, fontWeight: '700' }}>
+      <Text style={{ fontFamily: FONT, fontSize: 12, color: Math.abs(r.delta) < 10 ? colors.muted : better ? colors.good : colors.danger, fontWeight: '700' }}>
         pick {r.pickNo} · ranks #{r.valueRank} now
       </Text>
     </Pressable>

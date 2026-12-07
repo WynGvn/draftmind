@@ -1,3 +1,4 @@
+import { FONT } from '@/components/typography';
 import { plural } from '@/lib/multi/project';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo } from 'react';
@@ -40,20 +41,20 @@ export default function SportPlayerScreen() {
                 <SPhoto player={p} sport={sport} size={72} />
                 <View style={{ flex: 1, marginLeft: 12 }}>
                   <View style={styles.row}>
-                    <Text style={{ fontSize: 22, fontWeight: '900', color: colors.text, flexShrink: 1 }}>{p.name}</Text>
+                    <Text style={{ fontFamily: FONT, fontSize: 22, fontWeight: '900', color: colors.text, flexShrink: 1 }}>{p.name}</Text>
                     <StatusTag player={p} />
                   </View>
                   <Text style={styles.muted}>
                     {p.positions.join('/')} · {p.team ?? 'Free agent'}{p.age ? ` · ${p.age} yrs` : ''}
                   </Text>
-                  {p.photo?.includes('wikimedia.org') && <Text style={{ color: colors.muted, fontSize: 10 }}>Photo: Wikipedia / Wikimedia Commons</Text>}
+                  {p.photo?.includes('wikimedia.org') && <Text style={{ fontFamily: FONT, color: colors.muted, fontSize: 10 }}>Photo: Wikipedia / Wikimedia Commons</Text>}
                   <Text style={[styles.muted, { marginTop: 2 }]}>#{p.rank} overall · {p.pos}{p.posRank}{p.owned != null ? ` · ${p.owned}% owned in FPL` : ''}</Text>
                 </View>
               </Card>
 
               {p.status && (
                 <Card style={{ borderColor: p.availability === 0 ? colors.danger : colors.warn }}>
-                  <Text style={[styles.text, { fontWeight: '800' }]}>{p.status}{p.injury ? `: ${p.injury}` : ''}</Text>
+                  <Text style={[styles.text, { fontFamily: FONT, fontWeight: '800' }]}>{p.status}{p.injury ? `: ${p.injury}` : ''}</Text>
                   <Text style={styles.muted}>{Math.round(p.availability * 100)}% chance to play this {inSeason ? (sport.periodLabel === 'match' ? 'round' : 'week') : 'season opener'} in our projection.</Text>
                 </Card>
               )}
@@ -69,9 +70,9 @@ export default function SportPlayerScreen() {
                     .filter((x): x is { label: string; value: string; sub: string } => !!x)
                     .map((t) => (
                       <View key={t.label} style={{ flex: 1, backgroundColor: colors.cardAlt, borderRadius: 12, padding: 10 }}>
-                        <Text style={{ color: colors.muted, fontSize: 12, fontWeight: '700' }}>{t.label}</Text>
-                        <Text style={{ fontSize: 22, fontWeight: '900', color: colors.text }}>{t.value}</Text>
-                        <Text style={{ color: colors.muted, fontSize: 11 }}>{t.sub}</Text>
+                        <Text style={{ fontFamily: FONT, color: colors.muted, fontSize: 12, fontWeight: '700' }}>{t.label}</Text>
+                        <Text style={{ fontFamily: FONT, fontSize: 22, fontWeight: '900', color: colors.text }}>{t.value}</Text>
+                        <Text style={{ fontFamily: FONT, color: colors.muted, fontSize: 11 }}>{t.sub}</Text>
                       </View>
                     ))}
                 </View>
@@ -87,17 +88,17 @@ export default function SportPlayerScreen() {
                     <View style={[styles.row, { borderBottomWidth: 1, borderBottomColor: colors.border, paddingBottom: 6 }]}>
                       <Text style={[styles.muted, { width: 70 }]} />
                       {cols.map(([, label]) => (
-                        <Text key={label} style={{ width: 52, textAlign: 'right', fontWeight: '700', color: colors.muted, fontSize: 12 }}>{label}</Text>
+                        <Text key={label} style={{ fontFamily: FONT, width: 52, textAlign: 'right', fontWeight: '700', color: colors.muted, fontSize: 12 }}>{label}</Text>
                       ))}
                     </View>
                     {(['Total', `Per ${sport.periodLabel}`] as const).map((row, ri) => (
                       <View key={row} style={[styles.row, { paddingVertical: 6 }]}>
-                        <Text style={{ width: 70, color: colors.muted, fontSize: 12, fontWeight: '700' }}>{row}</Text>
+                        <Text style={{ fontFamily: FONT, width: 70, color: colors.muted, fontSize: 12, fontWeight: '700' }}>{row}</Text>
                         {cols.map(([key]) => {
                           const isRate = ['avg', 'ops', 'era', 'whip', 'savePct', 'fgPct', 'ftPct'].includes(key);
                           const v = key === 'gp' || key === 'app' ? (ri === 0 ? p.gp : undefined) : isRate ? (ri === 0 ? p.perGame[key] : undefined) : key === 'ip' ? (ri === 0 ? p.perGame.ip : (p.perGame.outs ?? 0) / 3) : ri === 0 ? (p.totals[key] ?? (p.perGame[key] != null ? p.perGame[key] * p.gp : undefined)) : p.perGame[key];
                           return (
-                            <Text key={key} style={{ width: 52, textAlign: 'right', color: colors.text, fontWeight: '600' }}>{fmt(v, key)}</Text>
+                            <Text key={key} style={{ fontFamily: FONT, width: 52, textAlign: 'right', color: colors.text, fontWeight: '600' }}>{fmt(v, key)}</Text>
                           );
                         })}
                       </View>

@@ -2,8 +2,9 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { FONT } from '@/components/typography';
 import { SportIcon } from '@/components/sport/common';
-import { colors, styles } from '@/components/ui';
+import { colors, Rule, styles } from '@/components/ui';
 import { SPORTS, type SportId } from '@/lib/sports';
 
 /**
@@ -19,7 +20,7 @@ export function AppHeader({ sport, subtitle, onSearch, bg }: { sport: SportId; s
         <View key={i} style={{ position: 'absolute', top: 0, bottom: 0, left: 24 + i * 72, width: 1, backgroundColor: 'rgba(255,255,255,0.07)' }} />
       ))}
       <View style={[styles.row, { justifyContent: 'space-between' }]}>
-        <Text style={{ color: '#FFFFFF', fontSize: 22, fontWeight: '900', letterSpacing: -0.5 }}>Fantasy Scout</Text>
+        <Text style={{ fontFamily: FONT, color: '#FFFFFF', fontSize: 22, fontWeight: '900', letterSpacing: -0.5 }}>Fantasy Scout</Text>
         <Pressable
           onPress={() => router.push('/start')}
           accessibilityRole="button"
@@ -28,12 +29,14 @@ export function AppHeader({ sport, subtitle, onSearch, bg }: { sport: SportId; s
           style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.16)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6 }}
         >
           <SportIcon sport={s} size={16} color={colors.gold} />
-          <Text style={{ color: '#FFFFFF', fontWeight: '800', marginHorizontal: 5 }}>{s.short}</Text>
+          <Text style={{ fontFamily: FONT, color: '#FFFFFF', fontWeight: '800', marginHorizontal: 5 }}>{s.short}</Text>
           <Ionicons name="chevron-down" size={14} color="#FFFFFF" />
         </Pressable>
       </View>
+      {/* The ledger rule: the one structural motif the whole app shares. */}
+      <Rule lead={colors.gold} tone="dark" style={{ marginTop: 10, marginBottom: 2 }} />
       {!!subtitle && (
-        <Text style={{ color: 'rgba(255,255,255,0.75)', marginTop: 4, fontSize: 13 }} numberOfLines={1}>
+        <Text style={{ fontFamily: FONT, color: 'rgba(255,255,255,0.75)', marginTop: 4, fontSize: 13 }} numberOfLines={1}>
           {subtitle}
         </Text>
       )}
@@ -43,7 +46,7 @@ export function AppHeader({ sport, subtitle, onSearch, bg }: { sport: SportId; s
         style={{ marginTop: 12, backgroundColor: '#FFFFFF', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 11, flexDirection: 'row', alignItems: 'center' }}
       >
         <Ionicons name="search" size={18} color={colors.muted} />
-        <Text style={{ color: colors.muted, fontSize: 15, marginLeft: 8 }}>Find a player, stats or news</Text>
+        <Text style={{ fontFamily: FONT, color: colors.muted, fontSize: 15, marginLeft: 8 }}>Find a player, stats or news</Text>
       </Pressable>
     </View>
   );

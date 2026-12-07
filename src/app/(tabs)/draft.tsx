@@ -1,3 +1,4 @@
+import { FONT } from '@/components/typography';
 import { useSport } from '@/lib/sportContext';
 import { SportDraft } from '@/components/sport/SportDraft';
 import { useMemo, useRef, useState } from 'react';
@@ -138,7 +139,7 @@ function LiveDraft({
           </Text>
         </View>
         <Pressable onPress={onQuit} accessibilityRole="button" hitSlop={10}>
-          <Text style={{ color: colors.muted, fontWeight: '600' }}>Quit</Text>
+          <Text style={{ fontFamily: FONT, color: colors.muted, fontWeight: '600' }}>Quit</Text>
         </Pressable>
       </View>
 
@@ -149,10 +150,10 @@ function LiveDraft({
             if (!pl) return null;
             return (
               <View key={p.overall} style={{ marginRight: 8, padding: 8, borderRadius: 10, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border }}>
-                <Text style={{ color: colors.muted, fontSize: 10 }}>
+                <Text style={{ fontFamily: FONT, color: colors.muted, fontSize: 10 }}>
                   {p.round}.{(p.overall % teams) + 1} · Team {p.team + 1}
                 </Text>
-                <Text style={{ color: colors.text, fontSize: 12, fontWeight: '600' }} numberOfLines={1}>
+                <Text style={{ fontFamily: FONT, color: colors.text, fontSize: 12, fontWeight: '600' }} numberOfLines={1}>
                   {pl.pos} {pl.name}
                 </Text>
               </View>
@@ -162,12 +163,12 @@ function LiveDraft({
       )}
 
       <Card style={{ borderColor: colors.accentDim }}>
-        <Text style={[styles.text, { fontWeight: '700', marginBottom: 6 }]}>You're on the clock — best picks for you</Text>
+        <Text style={[styles.text, { fontFamily: FONT, fontWeight: '700', marginBottom: 6 }]}>You're on the clock — best picks for you</Text>
         {suggestions.map((s, i) => (
           <View key={s.player.id} style={[styles.row, { paddingVertical: 8, borderTopWidth: i ? 1 : 0, borderTopColor: colors.border }]}>
             <PosBadge pos={s.player.pos} />
             <View style={{ flex: 1, marginHorizontal: 10 }}>
-              <Text style={[styles.text, { fontWeight: '600' }]} numberOfLines={1}>
+              <Text style={[styles.text, { fontFamily: FONT, fontWeight: '600' }]} numberOfLines={1}>
                 {s.player.name} <Text style={styles.muted}>{s.player.team ?? ''}</Text>
               </Text>
               <Text style={styles.muted}>{s.reason}</Text>
@@ -260,7 +261,7 @@ function DraftButton({ onPress }: { onPress: () => void }) {
         paddingVertical: 7,
       })}
     >
-      <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13 }}>Draft</Text>
+      <Text style={{ fontFamily: FONT, color: '#FFFFFF', fontWeight: '800', fontSize: 13 }}>Draft</Text>
     </Pressable>
   );
 }
@@ -268,8 +269,8 @@ function DraftButton({ onPress }: { onPress: () => void }) {
 function AiCard({ advice, player, onPick }: { advice: AiAdvice; player?: RankedPlayer; onPick: (id: string) => void }) {
   return (
     <View style={{ marginTop: 4, padding: 12, borderRadius: 12, backgroundColor: colors.cardAlt, borderWidth: 1, borderColor: colors.info }}>
-      <Text style={{ color: colors.info, fontWeight: '800', marginBottom: 4 }}>✨ AI pick: {player?.name ?? 'Unknown'}</Text>
-      {!!advice.headline && <Text style={[styles.text, { fontWeight: '600', marginBottom: 4 }]}>{advice.headline}</Text>}
+      <Text style={{ fontFamily: FONT, color: colors.info, fontWeight: '800', marginBottom: 4 }}>✨ AI pick: {player?.name ?? 'Unknown'}</Text>
+      {!!advice.headline && <Text style={[styles.text, { fontFamily: FONT, fontWeight: '600', marginBottom: 4 }]}>{advice.headline}</Text>}
       <Text style={[styles.muted, { marginBottom: 10 }]}>{advice.reasoning}</Text>
       {player && <Button label={`Draft ${player.name}`} onPress={() => onPick(player.id)} />}
     </View>
@@ -289,7 +290,7 @@ function Results({ draft, byId, onRestart }: { draft: DraftState; byId: Map<stri
       <ScrollView contentContainerStyle={{ padding: 14 }}>
         <Card style={{ alignItems: 'center', borderColor: colors.accentDim }}>
           <Text style={styles.muted}>Your draft grade</Text>
-          <Text style={{ color: colors.accent, fontSize: 56, fontWeight: '900' }}>{grade}</Text>
+          <Text style={{ fontFamily: FONT, color: colors.accent, fontSize: 56, fontWeight: '900' }}>{grade}</Text>
           <Text style={styles.text}>
             #{mine.rank} of {draft.settings.teams} · {mine.points.toFixed(0)} projected starter pts
           </Text>
@@ -323,7 +324,7 @@ function Results({ draft, byId, onRestart }: { draft: DraftState; byId: Map<stri
             .map((r) => (
               <View key={r.team} style={[styles.row, { paddingVertical: 5 }]}>
                 <Text style={[styles.muted, { width: 30 }]}>{r.rank}.</Text>
-                <Text style={[styles.text, { flex: 1, fontWeight: r.team === draft.userTeam ? '800' : '400', color: r.team === draft.userTeam ? colors.accent : colors.text }]}>
+                <Text style={[styles.text, { fontFamily: FONT, flex: 1, fontWeight: r.team === draft.userTeam ? '800' : '400', color: r.team === draft.userTeam ? colors.accent : colors.text }]}>
                   {r.team === draft.userTeam ? 'You' : `Team ${r.team + 1}`}
                 </Text>
                 <Text style={styles.text}>{r.points.toFixed(0)}</Text>

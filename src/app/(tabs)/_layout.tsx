@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Tabs } from 'expo-router';
 import { Platform, type ColorValue } from 'react-native';
+import { FONT } from '@/components/typography';
 import { colors } from '@/components/ui';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -34,7 +35,7 @@ export default function TabLayout() {
           borderTopColor: colors.border,
           ...(BOTTOM_GAP ? { height: 58 + BOTTOM_GAP, paddingBottom: BOTTOM_GAP, paddingTop: 6 } : {}),
         },
-        tabBarLabelStyle: { fontWeight: '600' },
+        tabBarLabelStyle: { fontFamily: FONT, fontWeight: '600' },
         tabBarActiveTintColor: colors.accent,
         tabBarInactiveTintColor: colors.muted,
         sceneStyle: { backgroundColor: colors.bg },
