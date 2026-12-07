@@ -75,6 +75,7 @@ const year = now.getUTCFullYear();
 interface Built {
   maxGames?: (pos: string) => number;
   gamesLeftByTeam?: Record<string, number>;
+  regulars?: (pos: string) => boolean;
   season: string;
   phase: SportData['phase'];
   seasonGames: number;
@@ -651,7 +652,9 @@ async function epl(): Promise<Built> {
       // Long official names ("Bruno Borges Fernandes"): first and last word, as fans say them.
       const full = `${e.first_name} ${e.second_name}`.trim().replace(/\s+/g, ' ');
       const words = full.split(' ');
-      const name = words.length > 3 ? (e.web_name.includes('.') ? `${words[0]} ${words[words.length - 1]}` : e.web_name) : full;
+      const particle = /^(van|von|de|da|dos|das|di|del|der|le|la|el|al|ben|bin|mac)$/i;
+      const shorten = words.length > 3 || (words.length === 3 && !particle.test(words[1]) && e.web_name.includes('.'));
+      const name = shorten ? (e.web_name.includes('.') || e.web_name.length < 3 ? `${words[0]} ${words[words.length - 1]}` : e.web_name) : full;
       return {
         id: String(e.id),
         name,
@@ -862,31 +865,37 @@ async function cfb(): Promise<Built> {
   const sport = SPORTS.cfb;
   const seasonYear = month >= 8 ? year : year - 1;
   // Every FBS player with stats: ~9 pages of 1,000. Season stats change once a week.
-  const pages = await cached(`cfb-stats-${seasonYear}`, 6 * 3600_000, async () => {
+  const pages = await cached(`cfb-stats-v2-${seasonYear}`, 6 * 3600_000, async () => {
     const out: { athlete: { id: string; displayName: string; teamId?: string; teamShortName?: string; position?: { abbreviation?: string }; headshot?: { href?: string } }; cats: Record<string, Record<string, number>> }[] = [];
-    for (let page = 1; page <= 12; page++) {
-      const d = await json<EspnByAthlete & { pagination?: { pages?: number } }>(
-        `https://site.web.api.espn.com/apis/common/v3/sports/football/college-football/statistics/byathlete?limit=1000&season=${seasonYear}&isqualified=false&page=${page}`,
-        90_000,
-      );
-      for (const a of d.athletes) {
-        const pos = a.athlete.position?.abbreviation;
-        if (!pos || !['QB', 'RB', 'WR', 'TE'].includes(pos)) continue;
-        const cats: Record<string, Record<string, number>> = {};
-        for (const c of a.categories) {
-          const names = d.categories.find((x) => x.name === c.name)?.names ?? [];
-          const want = CFB_NAMES[c.name];
-          if (!want) continue;
-          names.forEach((n, i) => {
-            const v = c.values[i];
-            if (want[n] && v != null) (cats[c.name] ??= {})[want[n]] = v;
-          });
+    // ESPN fills one stat category per request, so ask for passing, rushing and receiving
+    // leaders separately (top 2,000 each) and merge by player.
+    const byId = new Map<string, (typeof out)[number]>();
+    for (const category of ['passing', 'rushing', 'receiving']) {
+      for (let page = 1; page <= 2; page++) {
+        const d = await json<EspnByAthlete & { pagination?: { pages?: number } }>(
+          `https://site.web.api.espn.com/apis/common/v3/sports/football/college-football/statistics/byathlete?limit=1000&season=${seasonYear}&isqualified=false&category=${category}&sort=${category}.${category === 'passing' ? 'passingYards' : category === 'rushing' ? 'rushingYards' : 'receivingYards'}:desc&page=${page}`,
+          90_000,
+        );
+        for (const a of d.athletes) {
+          const pos = a.athlete.position?.abbreviation;
+          if (!pos || !['QB', 'RB', 'WR', 'TE'].includes(pos)) continue;
+          const at = a.athlete as typeof a.athlete & { teamId?: string };
+          const row = byId.get(at.id) ?? { athlete: { id: at.id, displayName: at.displayName, teamId: at.teamId, teamShortName: at.teamShortName, position: at.position, headshot: at.headshot }, cats: {} };
+          for (const c of a.categories) {
+            const names = d.categories.find((x) => x.name === c.name)?.names ?? [];
+            const want = CFB_NAMES[c.name];
+            if (!want) continue;
+            names.forEach((n, i) => {
+              const v = c.values[i];
+              if (want[n] && v != null) (row.cats[c.name] ??= {})[want[n]] = v;
+            });
+          }
+          byId.set(at.id, row);
         }
-        const at = a.athlete as typeof a.athlete & { teamId?: string };
-        out.push({ athlete: { id: at.id, displayName: at.displayName, teamId: at.teamId, teamShortName: at.teamShortName, position: at.position, headshot: at.headshot }, cats });
+        if (!d.pagination?.pages || page >= d.pagination.pages) break;
       }
-      if (!d.pagination?.pages || page >= d.pagination.pages) break;
     }
+    out.push(...byId.values());
     return out;
   });
 
@@ -916,7 +925,8 @@ async function cfb(): Promise<Built> {
       if (e.date.slice(0, 10) < end) (week[me.team.abbreviation] ??= []).push(me.homeAway === 'home' ? them.team.abbreviation : `@${them.team.abbreviation}`);
     }
   }
-  if (pages[0]) console.log(`  cfb sample athlete: ${JSON.stringify(pages[0].athlete).slice(0, 200)}`);
+  const sample = pages.find((p) => p.cats.passing?.passYd);
+  if (sample) console.log(`  cfb sample: ${JSON.stringify(sample).slice(0, 300)}`);
   const raw: RawSPlayer[] = pages.map(({ athlete: a, cats }) => {
     const t: Record<string, number> = { ...cats.passing, ...cats.rushing, ...cats.receiving };
     t.fumLost = (t.fumLost ?? 0) + (t.fumLost2 ?? 0);
@@ -1119,6 +1129,8 @@ async function buildOne(id: Exclude<SportId, 'nfl'>) {
   if (id !== 'cfb') await fillPhotos(b.raw, sport.group === 'Soccer' ? /football|soccer/i : sport.group === 'Basketball' ? /basketball/i : sport.group === 'Hockey' ? /hockey/i : /baseball/i, id);
   const players = projectPlayers(b.raw, {
     sport, offseason, seasonGames: b.seasonGames, teamGames: b.teamGames, week: b.week, maxGames: b.maxGames, gamesLeftByTeam: b.gamesLeftByTeam,
+    // Healthy regulars play every game, except where rotation is real: goalies, pitchers, soccer.
+    regulars: b.regulars ?? ((pos) => sport.group === 'Basketball' || sport.group === 'Football' || (sport.group === 'Hockey' && pos !== 'G') || (sport.group === 'Baseball' && pos !== 'SP' && pos !== 'RP')),
   })
     // Keep the pool to players who matter in fantasy.
     .filter((p, i) => i < 700 && (p.gp > 0 || p.week.proj > 0));

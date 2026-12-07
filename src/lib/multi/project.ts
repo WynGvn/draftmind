@@ -50,6 +50,11 @@ export interface ProjectOptions {
   maxGames?: (pos: string) => number;
   /** Games each team has left, when the schedule is known (college bowls). */
   gamesLeftByTeam?: Record<string, number>;
+  /**
+   * Positions where a healthy regular plays every game (basketball, hockey skaters):
+   * games he missed earlier were injuries, not benchings, so they don't lower his rate.
+   */
+  regulars?: (pos: string) => boolean;
 }
 
 const PLURAL: Record<string, string> = { match: 'matches', game: 'games' };
@@ -116,7 +121,8 @@ export function projectPlayers(raw: RawSPlayer[], o: ProjectOptions): SPlayer[] 
     const seasonRate = o.offseason ? Math.min(1, gp / Math.max(1, full)) : teamGp ? Math.min(1, (gp + 1) / (teamGp + 1)) : 1;
     const teamRecent = r.team ? (recentTeamGames.get(r.team) ?? 0) : 0;
     const recentRate = r.recentGp != null && teamRecent >= 3 ? Math.min(1, r.recentGp / teamRecent) : null;
-    const playRate = recentRate != null ? 0.35 * seasonRate + 0.65 * recentRate : seasonRate;
+    let playRate = recentRate != null ? 0.35 * seasonRate + 0.65 * recentRate : seasonRate;
+    if (!o.offseason && o.regulars?.(r.pos) && !r.status && gp >= 3) playRate = Math.max(playRate, 0.96);
     // Next season: last year's missed games were mostly injuries that won't repeat.
     const steadyRate = o.offseason ? Math.min(1, 0.5 * playRate + 0.5 * 0.92) : playRate;
     const status = r.status ?? null;

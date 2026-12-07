@@ -12,9 +12,9 @@ function raw(i: number, pos: string, ppg: number, extra: Partial<RawSPlayer> = {
 
 test('fantasy points follow the sport scoring, soccer goals by position', () => {
   assert.equal(fantasyPoints({ pts: 20, reb: 10, ast: 4, stl: 1, blk: 1, to: 2 }, 'PG', nba), 20 + 12 + 6 + 3 + 3 - 2);
-  assert.equal(fantasyPoints({ goals: 1 }, 'DEF', SPORTS.epl), 6);
-  assert.equal(fantasyPoints({ goals: 1 }, 'FWD', SPORTS.epl), 4);
-  assert.equal(fantasyPoints({ cleanSheets: 1 }, 'FWD', SPORTS.epl), 0);
+  assert.equal(fantasyPoints({ goals: 1 }, 'DEF', SPORTS.laliga), 6);
+  assert.equal(fantasyPoints({ goals: 1 }, 'FWD', SPORTS.laliga), 4);
+  assert.equal(fantasyPoints({ cleanSheets: 1 }, 'FWD', SPORTS.laliga), 0);
 });
 
 test('injury designations become a chance to play', () => {
