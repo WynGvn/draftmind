@@ -17,7 +17,7 @@ console.log('NFL players scoring 8+ PPR/game, lowest projection vs season averag
 for (const r of rows.slice(0, 40)) console.log(JSON.stringify(r));
 console.log('NFL count', rows.length, 'median ratio', rows[Math.floor(rows.length/2)].ratio, 'below 0.7:', rows.filter(r=>r.ratio<0.7).length);
 console.log('highest ratios:'); for (const r of rows.slice(-8)) console.log(JSON.stringify(r));
-for (const s of ['nba','wnba','nhl','mlb','epl','laliga','seriea','bundesliga','ligue1','mls']) {
+for (const s of ['cfb','nba','wnba','nhl','mlb','epl','laliga','seriea','bundesliga','ligue1','mls']) {
   const d = await g('sports/' + s + '.json');
   const ps = d.players;
   const odd = ps.filter(p => p.gp >= 5 && p.fppg > 0 && p.projPerGame / p.fppg < 0.6 && p.availability > 0.5).slice(0, 6);

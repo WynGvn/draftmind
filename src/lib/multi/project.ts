@@ -111,7 +111,9 @@ export function projectPlayers(raw: RawSPlayer[], o: ProjectOptions): SPlayer[] 
     const baseline = base.get(r.pos) ?? 0;
     // Regress toward a bit below the regular average: unknown players are usually not stars.
     let per = (fppg * gp + baseline * 0.7 * k) / (gp + k);
-    if (r.recent != null && gp >= 3) per = per * 0.7 + r.recent * 0.3;
+    // Recent form: hockey is noisy over two weeks, basketball less so.
+    const formWeight = sport.group === 'Hockey' ? 0.15 : sport.group === 'Soccer' ? 0.2 : 0.3;
+    if (r.recent != null && gp >= 3) per = per * (1 - formWeight) + r.recent * formWeight;
     const full = o.maxGames?.(r.pos) ?? o.seasonGames;
     // In the offseason the last season is complete: every team played all its games.
     const teamGp = o.offseason ? o.seasonGames : (r.team && o.teamGames[r.team]) || gp;
@@ -122,7 +124,9 @@ export function projectPlayers(raw: RawSPlayer[], o: ProjectOptions): SPlayer[] 
     const teamRecent = r.team ? (recentTeamGames.get(r.team) ?? 0) : 0;
     const recentRate = r.recentGp != null && teamRecent >= 3 ? Math.min(1, r.recentGp / teamRecent) : null;
     let playRate = recentRate != null ? 0.35 * seasonRate + 0.65 * recentRate : seasonRate;
-    if (!o.offseason && o.regulars?.(r.pos) && !r.status && gp >= 3) playRate = Math.max(playRate, 0.96);
+    // Regulars (not goalies, pitchers or soccer rotations) play whenever healthy; games
+    // they missed were injuries, which the injury status already covers.
+    if (!o.offseason && o.regulars?.(r.pos) && gp >= 3) playRate = 0.96;
     // Next season: last year's missed games were mostly injuries that won't repeat.
     const steadyRate = o.offseason ? Math.min(1, 0.5 * playRate + 0.5 * 0.92) : playRate;
     const status = r.status ?? null;

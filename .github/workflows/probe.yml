@@ -7,12 +7,4 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: SPORTS=cfb,nba,nhl,epl node --experimental-strip-types scripts/build-sports.mts out .cache
-      - run: |
-          for s in cfb nba nhl epl; do node -e "
-            const d=require('./out/sports/$s.json'); const ps=d.players;
-            console.log('== $s', d.season, d.phase, 'players', ps.length, 'playing', ps.filter(p=>p.week.games).length, 'news', d.news.length);
-            console.log('  top', ps.slice(0,12).map(p=>p.name+'('+p.pos+' '+p.team+' gp'+p.gp+' fppg'+p.fppg+' proj'+p.projPerGame+' wk'+p.week.proj+'/'+p.week.games+' ros'+p.ros+')').join('; '));
-            const odd=ps.filter(p=>p.gp>=5&&p.fppg>0&&p.projPerGame/p.fppg<0.75&&p.availability>0.5).slice(0,5); console.log('  low', odd.map(p=>p.name+' fppg'+p.fppg+' proj'+p.projPerGame+' '+p.note).join(' || '));
-            for (const n of ['Stephen Curry','Jaylen Brown','David Pastrnak','Bruno Fernandes','Fernando Mendoza','Jeremiyah Love','Julian Sayin']) { const p=ps.find(x=>x.name===n); if(p) console.log('  ', n, JSON.stringify({gp:p.gp,fppg:p.fppg,proj:p.projPerGame,wk:p.week,ros:p.ros,note:p.note,rank:p.rank})); }
-          "; done
+      - run: node scripts/audit.mjs

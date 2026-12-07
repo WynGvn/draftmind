@@ -952,13 +952,17 @@ async function cfb(): Promise<Built> {
   // Keep the players who matter: the top 900 by fantasy points.
   raw.sort((x, y) => fantasyPoints(y.totals, y.pos, sport) - fantasyPoints(x.totals, x.pos, sport));
   const kept = raw.slice(0, 900);
-  const anyGames = Object.keys(gamesLeftByTeam).length > 0;
+  // Fantasy leagues end with the regular season: once only bowl teams are left,
+  // rank players for a full season (next year's drafts) and keep bowl games in This Week.
+  const busy = Object.keys(week).length;
+  const anyGames = busy >= 40;
   return {
     season: String(seasonYear),
     phase: anyGames ? 'in season' : 'offseason',
     seasonGames: 12,
     teamGames: teamGamesFrom(kept),
     gamesLeftByTeam: anyGames ? gamesLeftByTeam : undefined,
+    maxGames: () => 12,
     week,
     raw: kept,
     news: {
