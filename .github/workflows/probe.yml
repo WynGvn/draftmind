@@ -1,0 +1,31 @@
+name: Probe
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node scripts/audit.mjs
+      - name: College football endpoints
+        run: |
+          set +e
+          s() { echo "== $1 $(curl -s -o /tmp/o -w '%{http_code}' --max-time 40 "$2") $(wc -c < /tmp/o)"; head -c ${3:-400} /tmp/o | tr '\n' ' '; echo; }
+          s byathlete 'https://site.web.api.espn.com/apis/common/v3/sports/football/college-football/statistics/byathlete?limit=5&season=2026' 1500
+          s byathlete_all 'https://site.web.api.espn.com/apis/common/v3/sports/football/college-football/statistics/byathlete?limit=1000&season=2026&isqualified=false' 300
+          s scoreboard 'https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?dates=20261212-20261231&groups=80&limit=100' 600
+          s news 'https://site.api.espn.com/apis/site/v2/sports/football/college-football/news?limit=5' 300
+          s teams 'https://site.api.espn.com/apis/site/v2/sports/football/college-football/teams?limit=500&groups=80' 300
+          s roster 'https://site.api.espn.com/apis/site/v2/sports/football/college-football/teams/333/roster' 600
+          s leaders 'https://sports.core.api.espn.com/v2/sports/football/leagues/college-football/seasons/2026/types/2/leaders?limit=200' 300
+          s cfbd 'https://api.collegefootballdata.com/stats/player/season?year=2026' 200
+          s ffl_cfb 'https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/2026/segments/0/leagues/1?view=mTeam' 100
+          python3 - <<'PY'
+          import json,urllib.request
+          u='https://site.web.api.espn.com/apis/common/v3/sports/football/college-football/statistics/byathlete?limit=1000&season=2026&isqualified=false'
+          d=json.load(urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':'x'})))
+          print('pagination',d.get('pagination'),'athletes',len(d.get('athletes',[])))
+          print('cats',[(c['name'],c.get('names')) for c in d.get('categories',[])][:6])
+          a=d['athletes'][0]; print(json.dumps(a['athlete'])[:600]); print(json.dumps(a['categories'])[:600])
+          PY
