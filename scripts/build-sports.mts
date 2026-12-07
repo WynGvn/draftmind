@@ -865,37 +865,45 @@ async function cfb(): Promise<Built> {
   const sport = SPORTS.cfb;
   const seasonYear = month >= 8 ? year : year - 1;
   // Every FBS player with stats: ~9 pages of 1,000. Season stats change once a week.
-  const pages = await cached(`cfb-stats-v2-${seasonYear}`, 6 * 3600_000, async () => {
+  const pages = await cached(`cfb-stats-v3-${seasonYear}`, 6 * 3600_000, async () => {
     const out: { athlete: { id: string; displayName: string; teamId?: string; teamShortName?: string; position?: { abbreviation?: string }; headshot?: { href?: string } }; cats: Record<string, Record<string, number>> }[] = [];
-    // ESPN fills one stat category per request, so ask for passing, rushing and receiving
-    // leaders separately (top 2,000 each) and merge by player.
+    // ESPN's player list (names, teams, positions, games) comes without yardage for
+    // college players, so take the stats from ESPN's season leaders, top 1,000 per stat.
     const byId = new Map<string, (typeof out)[number]>();
-    for (const category of ['passing', 'rushing', 'receiving']) {
-      for (let page = 1; page <= 2; page++) {
-        const d = await json<EspnByAthlete & { pagination?: { pages?: number } }>(
-          `https://site.web.api.espn.com/apis/common/v3/sports/football/college-football/statistics/byathlete?limit=1000&season=${seasonYear}&isqualified=false&category=${category}&sort=${category}.${category === 'passing' ? 'passingYards' : category === 'rushing' ? 'rushingYards' : 'receivingYards'}:desc&page=${page}`,
-          90_000,
-        );
-        for (const a of d.athletes) {
-          const pos = a.athlete.position?.abbreviation;
-          if (!pos || !['QB', 'RB', 'WR', 'TE'].includes(pos)) continue;
-          const at = a.athlete as typeof a.athlete & { teamId?: string };
-          const row = byId.get(at.id) ?? { athlete: { id: at.id, displayName: at.displayName, teamId: at.teamId, teamShortName: at.teamShortName, position: at.position, headshot: at.headshot }, cats: {} };
-          for (const c of a.categories) {
-            const names = d.categories.find((x) => x.name === c.name)?.names ?? [];
-            const want = CFB_NAMES[c.name];
-            if (!want) continue;
-            names.forEach((n, i) => {
-              const v = c.values[i];
-              if (want[n] && v != null) (row.cats[c.name] ??= {})[want[n]] = v;
-            });
-          }
-          byId.set(at.id, row);
-        }
-        if (!d.pagination?.pages || page >= d.pagination.pages) break;
+    for (let page = 1; page <= 4; page++) {
+      const d = await json<EspnByAthlete & { pagination?: { pages?: number } }>(
+        `https://site.web.api.espn.com/apis/common/v3/sports/football/college-football/statistics/byathlete?limit=1000&season=${seasonYear}&isqualified=false&category=offense&page=${page}`,
+        90_000,
+      );
+      for (const a of d.athletes) {
+        const pos = a.athlete.position?.abbreviation;
+        if (!pos || !['QB', 'RB', 'WR', 'TE'].includes(pos)) continue;
+        const at = a.athlete as typeof a.athlete & { teamId?: string };
+        const general = a.categories.find((c) => c.name === 'general');
+        const gp = general?.values[0] ?? 0;
+        byId.set(at.id, { athlete: { id: at.id, displayName: at.displayName, teamId: at.teamId, teamShortName: at.teamShortName, position: at.position, headshot: at.headshot }, cats: { general: { gp: gp ?? 0 } } });
+      }
+      if (!d.pagination?.pages || page >= d.pagination.pages) break;
+    }
+    const leaders = await json<EspnLeaders>(
+      `https://sports.core.api.espn.com/v2/sports/football/leagues/college-football/seasons/${seasonYear}/types/2/leaders?limit=1000`,
+      120_000,
+    );
+    const KEYS: Record<string, string> = {
+      passingYards: 'passYd', passingTouchdowns: 'passTd', rushingYards: 'rushYd', rushingTouchdowns: 'rushTd',
+      receivingYards: 'recYd', receivingTouchdowns: 'recTd', receptions: 'rec',
+    };
+    console.log(`  cfb leader categories: ${leaders.categories.map((c) => `${c.name}:${c.leaders.length}`).join(', ')}`);
+    for (const c of leaders.categories) {
+      const key = KEYS[c.name];
+      if (!key) continue;
+      for (const l of c.leaders) {
+        const aid = l.athlete.$ref.match(/athletes\/(\d+)/)?.[1];
+        const row = aid ? byId.get(aid) : undefined;
+        if (row) (row.cats.stats ??= {})[key] = l.value;
       }
     }
-    out.push(...byId.values());
+    out.push(...[...byId.values()].filter((r) => r.cats.stats));
     return out;
   });
 
@@ -925,12 +933,10 @@ async function cfb(): Promise<Built> {
       if (e.date.slice(0, 10) < end) (week[me.team.abbreviation] ??= []).push(me.homeAway === 'home' ? them.team.abbreviation : `@${them.team.abbreviation}`);
     }
   }
-  const sample = pages.find((p) => p.cats.passing?.passYd);
+  const sample = pages.find((p) => p.cats.stats?.passYd);
   if (sample) console.log(`  cfb sample: ${JSON.stringify(sample).slice(0, 300)}`);
   const raw: RawSPlayer[] = pages.map(({ athlete: a, cats }) => {
-    const t: Record<string, number> = { ...cats.passing, ...cats.rushing, ...cats.receiving };
-    t.fumLost = (t.fumLost ?? 0) + (t.fumLost2 ?? 0);
-    delete t.fumLost2;
+    const t: Record<string, number> = { ...cats.stats };
     const gp = cats.general?.gp ?? 0;
     const team = (a.teamId && abbrById.get(String(a.teamId))) || a.teamShortName || null;
     return {
