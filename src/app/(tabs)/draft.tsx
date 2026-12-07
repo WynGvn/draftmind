@@ -19,7 +19,7 @@ import { POSITIONS, type Position, type RankedPlayer } from '@/lib/types';
 const TEAM_SIZES = Array.from({ length: 13 }, (_, i) => i + 4);
 
 function DraftScreen() {
-  const { ranked, byId, settings, loading, projectionSource, adpYear } = useData();
+  const { ranked, byId, settings, loading, projectionSource, adpYear, adpInUse } = useData();
   const [draft, setDraft] = useState<DraftState | null>(null);
   const [slot, setSlot] = useState<number | 'random'>('random');
   // The draft can be any size without touching your league's own settings.
@@ -69,9 +69,11 @@ function DraftScreen() {
             </Text>
             <Text style={[styles.muted, { marginTop: 8 }]}>
               Player values: {sourceLabel(projectionSource)}.{' '}
-              {adpYear
+              {adpInUse && adpYear
                 ? `Computer teams draft from ${adpYear} ADP by Fantasy Football Calculator.`
-                : 'Computer teams draft by player value.'}
+                : adpYear
+                  ? `The season is under way, so the board and the computer teams use rest-of-season value, not ${adpYear} preseason ADP. A player who has broken out this year goes where he is worth now.`
+                  : 'Computer teams draft by player value.'}
             </Text>
             {projectionSource === 'estimate' && (
               <Text style={[styles.muted, { color: colors.warn, marginTop: 8 }]}>
@@ -350,7 +352,7 @@ function LiveDraft({
           <PlayerRow
             player={item}
             index={ranked.indexOf(item) + 1}
-            secondary={item.adp !== undefined ? { label: 'ADP', value: item.adp.toFixed(0) } : { label: 'proj', value: item.proj.toFixed(0) }}
+            secondary={item.adp !== undefined ? { label: 'ADP', value: item.adp.toFixed(0) } : { label: 'ROS', value: item.proj.toFixed(0) }}
             primary={{ label: 'value', value: `${item.vor > 0 ? '+' : ''}${item.vor.toFixed(0)}` }}
             right={<View style={{ marginLeft: 10 }}><DraftButton onPress={() => onPick(item.id)} /></View>}
           />

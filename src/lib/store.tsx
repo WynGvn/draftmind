@@ -39,6 +39,12 @@ interface DataState {
   modelProgress: { done: number; total: number } | null;
   projectionSource: ProjectionSource;
   adpYear: number | null;
+  /**
+   * Whether average draft position is steering the board. Preseason ADP describes how
+   * people drafted in August; once the season is under way it is a record of the past,
+   * not a guide to today, so the draft stops using it.
+   */
+  adpInUse: boolean;
   /** Players ranked for the current league settings (draft board order). */
   ranked: RankedPlayer[];
   byId: Map<string, RankedPlayer>;
@@ -243,6 +249,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const projectionSource: ProjectionSource =
     model.size >= 100 ? 'model' : sleeperProjections && Object.keys(sleeperProjections.lines).length > 0 ? 'sleeper' : 'estimate';
 
+  /** Games are being played, so August's draft order no longer describes anything. */
+  const seasonUnderway = nfl?.season_type === 'regular' || nfl?.season_type === 'post';
+  const adpInUse = !seasonUnderway && !!adp;
+
   const { ranked, byId } = useMemo(() => {
     const pool = Object.values(viewPlayers);
     let projOf: (id: string) => number;
@@ -268,9 +278,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
       draftable = pool.filter((p) => est.has(p.id));
     }
 
-    const list = rankPlayers(draftable, projOf, settings, (id) => adp?.entries.get(id));
+    // Preseason ADP is how August drafted, not how today would. Left in during the
+    // season it has the computer managers reaching for players whose value has since
+    // collapsed and letting this year's breakouts slide, so once games are being played
+    // the board and the draft go by rest-of-season value instead.
+    const list = rankPlayers(draftable, projOf, settings, adpInUse ? (id) => adp?.entries.get(id) : undefined);
     return { ranked: list, byId: new Map(list.map((p) => [p.id, p])) };
-  }, [viewPlayers, model, sleeperProjections, settings, projectionSource, adp]);
+  }, [viewPlayers, model, sleeperProjections, settings, projectionSource, adp, adpInUse]);
 
   const startSitResults = useMemo(() => {
     if (!matchups?.available) return new Map<string, StartSitResult>();
@@ -297,7 +311,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const value: DataState = {
     settings, setSettings, nfl, players: viewPlayers, sleeperProjections, stats, model, healthyModel, modelProgress, projectionSource,
-    adpYear: adp?.year ?? null, ranked, byId, seasonPoints, weekPoints,
+    adpYear: adp?.year ?? null,
+    adpInUse, ranked, byId, seasonPoints, weekPoints,
     matchups, startSitResults, dataUpdatedAt, news, newsByPlayer, newsStatus, newsLoading, refreshNews, loading, error, refresh,
   };
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
