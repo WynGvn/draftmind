@@ -91,3 +91,31 @@ test('a genuinely part-time player is still called part-time', () => {
   const { notes } = buildPlayerNotes({ SUB: P('SUB', 'WR'), STARTER: P('STARTER', 'WR') }, logs, 2026);
   assert.match(notes.SUB.join(' '), /part-time role: 25%/i, notes.SUB.join(' '));
 });
+
+test('a player who has been out for weeks is not described in the present tense', () => {
+  // He led the offence while he played, then disappeared in Week 9. Saying he "leads the
+  // receivers over the last 4 games" in Week 14 describes October, not now.
+  const logs: GameLog[] = [];
+  for (let w = 1; w <= 14; w++) {
+    logs.push(log('MATE', w, { rec_tgt: 6, rec: 4, rec_yd: 45, off_snp: 50, tm_off_snp: 60 }));
+    if (w <= 9) logs.push(log('GONE', w, { rec_tgt: 12, rec: 9, rec_yd: 120, rec_td: 1, off_snp: 55, tm_off_snp: 60 }));
+  }
+  const { notes } = buildPlayerNotes({ GONE: P('GONE', 'WR'), MATE: P('MATE', 'WR') }, logs, 2026);
+  const text = notes.GONE.join(' ');
+  assert.match(text, /last played in week 9/i, text);
+  assert.doesNotMatch(text, /leads the|lately|finding the end zone/i, text);
+  // His team-mate, who has played throughout, still gets the present-tense notes.
+  assert.match(notes.MATE.join(' '), /snaps lately|leads the/i, notes.MATE.join(' '));
+});
+
+test('a committee back is not called part-time in the same breath as leading the backfield', () => {
+  const logs: GameLog[] = [];
+  for (let w = 1; w <= 8; w++) {
+    logs.push(log('LEAD', w, { rush_att: 11, rush_yd: 45, off_snp: 18, tm_off_snp: 62 }));
+    logs.push(log('SPLIT', w, { rush_att: 8, rush_yd: 32, off_snp: 16, tm_off_snp: 62 }));
+  }
+  const { notes } = buildPlayerNotes({ LEAD: P('LEAD', 'RB'), SPLIT: P('SPLIT', 'RB') }, logs, 2026);
+  const text = notes.LEAD.join(' ');
+  assert.match(text, /leads the backfield/i, text);
+  assert.doesNotMatch(text, /part-time/i, text);
+});

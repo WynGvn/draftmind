@@ -62,6 +62,16 @@ interface Context {
   teamRank: (key: string, weeks: PlayerWeek[]) => { rank: number; of: number };
   lastPlayedWeek: number;
   seasonWeeks: number;
+  /**
+   * Whether his most recent appearance is old enough that "lately" would be a lie.
+   *
+   * The windows these writers use are his last N *appearances*, not the last N weeks.
+   * For a man playing every week those are the same thing; for one who has been out
+   * since Week 9 they are not, and "leads the receivers over the last 4 games" reads as
+   * a description of now when it describes October. Writers that claim a current state
+   * are held back when this is true; the ones that say he is absent still run.
+   */
+  stale: boolean;
 }
 
 const PLURAL: Record<string, [string, string]> = {
@@ -99,7 +109,7 @@ const scoringSoFar: Writer = (c) => {
 /** More work than he was getting, which is the note that moves a player up a board. */
 const trendingUp: Writer = (c) => {
   const w = c.log.weeks;
-  if (w.length < 6) return null;
+  if (w.length < 6 || c.stale) return null;
   const key = workKey(c.player.pos);
   const recent = w.slice(-3);
   const earlier = w.slice(0, -3);
@@ -112,7 +122,7 @@ const trendingUp: Writer = (c) => {
 
 const trendingDown: Writer = (c) => {
   const w = c.log.weeks;
-  if (w.length < 6) return null;
+  if (w.length < 6 || c.stale) return null;
   const key = workKey(c.player.pos);
   const a = avg(w.slice(-3), key);
   const b = avg(w.slice(0, -3), key);
@@ -123,7 +133,7 @@ const trendingDown: Writer = (c) => {
 
 /** Who is first in line on his own team — the note that settles a committee question. */
 const leadsTheGroup: Writer = (c) => {
-  if (c.player.pos === 'QB') return null;
+  if (c.player.pos === 'QB' || c.stale) return null;
   const key = workKey(c.player.pos);
   const recent = c.log.weeks.slice(-4);
   if (recent.length < 2) return null;
@@ -143,7 +153,7 @@ const leadsTheGroup: Writer = (c) => {
 /** Still not involved, which is what you want to know before you waste a roster spot. */
 const stillQuiet: Writer = (c) => {
   const w = c.log.weeks;
-  if (w.length < 3) return null;
+  if (w.length < 3 || c.stale) return null;
   const key = workKey(c.player.pos);
   const recent = w.slice(-3);
   const a = avg(recent, key);
@@ -159,7 +169,7 @@ const stillQuiet: Writer = (c) => {
 /** On the field, which is the precondition for everything else. */
 const snapShare: Writer = (c) => {
   const recent = c.log.weeks.slice(-3);
-  if (recent.length < 2) return null;
+  if (recent.length < 2 || c.stale) return null;
   // His own row carries his team's snap count for that game. Dividing his snaps by the
   // sum of his team-mates' would count eleven men on every play, which is how a receiver
   // on the field for 83% of the offence came out at 13%.
@@ -176,7 +186,7 @@ const snapShare: Writer = (c) => {
 /** Finding the end zone, or not, which is where most weekly scoring actually comes from. */
 const touchdowns: Writer = (c) => {
   const w = c.log.weeks;
-  if (w.length < 4) return null;
+  if (w.length < 4 || c.stale) return null;
   const tds = sum(w, 'rec_td') + sum(w, 'rush_td');
   const opps = sum(w, 'rec_tgt') + sum(w, 'rush_att');
   if (opps < 20) return null;
@@ -347,6 +357,7 @@ export function buildPlayerNotes(
       teamRank,
       lastPlayedWeek: weeks.length ? weeks[weeks.length - 1].week : 0,
       seasonWeeks,
+      stale: weeks.length > 0 && seasonWeeks - weeks[weeks.length - 1].week >= 2,
     };
 
     const written: string[] = [];
@@ -358,7 +369,11 @@ export function buildPlayerNotes(
       } catch {
         line = null;
       }
-      if (line && !written.includes(line)) written.push(line);
+      if (!line || written.includes(line)) continue;
+      // "Leads the backfield" and "a part-time role" are both true of a committee back
+      // and together they say nothing. The more informative one is already written.
+      if (/^A part-time role/.test(line) && written.some((w) => /^Leads the /.test(w))) continue;
+      written.push(line);
     }
     notes[player.id] = written;
   }
