@@ -396,14 +396,6 @@ async function main() {
         const k = await json<unknown>(
           'https://api.elections.kalshi.com/trade-api/v2/markets?limit=200&status=open&series_ticker=KXNFLGAME',
         );
-        const all = (k as { markets?: Record<string, unknown>[] }).markets ?? [];
-        const first = all.find((m) => Number(m.volume ?? 0) > 0) ?? all[0];
-        if (first) {
-          const priceish = Object.entries(first)
-            .filter(([key]) => /price|bid|ask|volume|status|interest/.test(key))
-            .map(([key, val]) => `${key}=${JSON.stringify(val)}`);
-          console.log(`  kalshi: ${all.length} returned; sample ${priceish.join(' ')}`);
-        }
         return parseKalshi(k);
       } catch (err) {
         console.warn(`  ! kalshi: ${err instanceof Error ? err.message : err}`);

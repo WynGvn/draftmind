@@ -126,3 +126,20 @@ test('Kalshi prices are read whether the field is cents or dollars', () => {
   const lastTraded = parseKalshi({ markets: [{ ticker: 'B', title: 'B', last_price_dollars: 0.53, volume: 9 }] });
   assert.equal(lastTraded[0].yesPrice, 53);
 });
+
+test('Kalshi quotes its prices as strings, and they still have to arrive as prices', () => {
+  // Exactly the shape the live exchange returns: dollar amounts, as strings.
+  const markets = parseKalshi({
+    markets: [
+      {
+        ticker: 'KXNFLGAME-A', title: 'Team A wins',
+        yes_bid_dollars: '0.1800', yes_ask_dollars: '0.1900', last_price_dollars: '0.1900',
+        volume_fp: '6571.64', status: 'active',
+      },
+    ],
+  });
+  assert.equal(markets.length, 1, 'a string price is a price');
+  assert.equal(markets[0].yesPrice, 19);
+  assert.equal(markets[0].noPrice, 81);
+  assert.equal(Math.round(markets[0].volume), 6572);
+});

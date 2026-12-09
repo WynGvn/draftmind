@@ -199,15 +199,27 @@ export function parseKalshi(raw: unknown): KalshiMarket[] {
       title: String(m.title ?? m.ticker ?? ''),
       yesPrice: Math.round(price),
       noPrice: 100 - Math.round(price),
-      volume: num(m.volume) ?? 0,
+      volume: num(m.volume_fp) ?? num(m.volume) ?? 0,
       closes: typeof m.close_time === 'string' ? m.close_time : null,
     });
   }
   return out.filter((m) => m.ticker).sort((a, b) => b.volume - a.volume);
 }
 
+/**
+ * A number from a field that may or may not be one.
+ *
+ * Kalshi quotes its prices as strings — `yes_bid_dollars: "0.1800"` — so a check for
+ * `typeof v === 'number'` silently discards every price on the exchange and leaves a
+ * board that looks merely empty rather than broken.
+ */
 function num(v: unknown): number | null {
-  return typeof v === 'number' && Number.isFinite(v) ? v : null;
+  if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+  if (typeof v === 'string' && v.trim() !== '') {
+    const parsed = Number(v);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
 }
 
 /**
