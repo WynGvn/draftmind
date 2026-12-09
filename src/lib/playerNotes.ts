@@ -216,7 +216,9 @@ const consistency: Writer = (c) => {
 /** Back in the lineup, which is usually the most important thing on the page. */
 const returning: Writer = (c) => {
   const missed = c.log.missed;
-  if (missed.length < 2) return null;
+  // He came back and then went out again: "back after missing 3 games" above "last
+  // played five weeks ago" is two true sentences that contradict each other.
+  if (missed.length < 2 || c.stale) return null;
   const last = c.log.weeks[c.log.weeks.length - 1];
   if (!last) return null;
   const gap = missed.filter((m) => m < last.week).length;

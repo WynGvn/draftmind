@@ -119,3 +119,14 @@ test('a committee back is not called part-time in the same breath as leading the
   assert.match(text, /leads the backfield/i, text);
   assert.doesNotMatch(text, /part-time/i, text);
 });
+
+test('a player who returned and then went out again is not called "back"', () => {
+  const logs: GameLog[] = [];
+  for (let w = 1; w <= 14; w++) logs.push(log('MATE', w, { pass_att: 30, pass_yd: 220, off_snp: 60, tm_off_snp: 62 }));
+  // Played early, missed three, returned for one week, then gone since Week 8.
+  for (const w of [1, 2, 3, 4, 8]) logs.push(log('INOUT', w, { pass_att: 32, pass_yd: 240, pass_td: 2, off_snp: 60, tm_off_snp: 62 }));
+  const { notes } = buildPlayerNotes({ INOUT: P('INOUT', 'QB'), MATE: P('MATE', 'QB') }, logs, 2026);
+  const text = notes.INOUT.join(' ');
+  assert.match(text, /last played in week 8/i, text);
+  assert.doesNotMatch(text, /back after missing/i, text);
+});
