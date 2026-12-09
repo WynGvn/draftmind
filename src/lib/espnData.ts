@@ -118,7 +118,6 @@ export function parseEspnPlayers(raw: unknown, season: number, fromWeek: number,
       rest += pts;
       weeksAhead++;
       byWeek[period] = Math.round(pts * 100) / 100;
-      // ESPN carries a bye as a projected zero rather than as a missing week.
       if (pts === 0) byes.push(period);
       if (period === fromWeek) week = pts;
     }
@@ -132,13 +131,29 @@ export function parseEspnPlayers(raw: unknown, season: number, fromWeek: number,
       restOfSeason: weeksAhead > 0 ? Math.round(rest * 100) / 100 : null,
       weeksAhead,
       byWeek,
-      byes: byes.sort((a, b) => a - b),
+      byes: realByes(byes, weeksAhead).sort((a, b) => a - b),
     });
   }
   return out;
 }
 
 /** Has ESPN actually scored this week yet? Used to decide where "rest of season" starts. */
+/**
+ * A zero means two different things and only one of them is a bye.
+ *
+ * ESPN carries a bye week as a projected zero, which is how a bye is spotted at all. But
+ * it also projects zero for every week of a third-string quarterback's season, and
+ * labelling Joe Flacco "BYE 14, 15, 16, 17, 18" is both wrong and daft. A bye is a gap in
+ * a season that is otherwise being played, so a player whose every week is zero is not on
+ * bye — he is simply not playing, which his projection of nothing already says.
+ */
+function realByes(zeroWeeks: number[], weeksAhead: number): number[] {
+  if (weeksAhead === 0) return [];
+  // No team has two byes left in the same stretch; more than one usually means a backup.
+  if (zeroWeeks.length >= weeksAhead || zeroWeeks.length > 1) return [];
+  return zeroWeeks;
+}
+
 export function espnScoredWeeks(raw: unknown, season: number): number {
   const entries = (raw as { players?: RawEntry[] })?.players ?? [];
   let latest = 0;

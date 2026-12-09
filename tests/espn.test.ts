@@ -98,3 +98,30 @@ test('summing ignores keys the board does not score', async () => {
   assert.equal(summed.x.pts_ppr, 10);
   assert.equal(summed.x.adp_ppr, undefined, 'ADP is not a projection and must not be added up');
 });
+
+test('a bye is a gap in a season being played, not a backup who never plays', () => {
+  const wk = (period: number, pts: number) =>
+    ({ statSourceId: 1, statSplitTypeId: 1, scoringPeriodId: period, seasonId: 2026, appliedTotal: pts });
+  const raw = {
+    players: [
+      {
+        id: 10,
+        player: {
+          fullName: 'Starter On Bye', defaultPositionId: 1, proTeamId: 6, ownership: { percentOwned: 95 },
+          stats: [wk(14, 0), wk(15, 18.2), wk(16, 19.1), wk(17, 20.4), wk(18, 21)],
+        },
+      },
+      {
+        id: 11,
+        player: {
+          fullName: 'Third String', defaultPositionId: 1, proTeamId: 6, ownership: { percentOwned: 0.1 },
+          stats: [wk(14, 0), wk(15, 0), wk(16, 0), wk(17, 0), wk(18, 0)],
+        },
+      },
+    ],
+  };
+  const [starter, backup] = parseEspnPlayers(raw, 2026, 14);
+  assert.deepEqual(starter.byes, [14], 'a single blank week in a played season is a bye');
+  assert.deepEqual(backup.byes, [], 'a man projected nothing all year is not on bye five times');
+  assert.equal(backup.restOfSeason, 0);
+});
