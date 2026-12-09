@@ -19,7 +19,7 @@ import { projectAll, type GameLog, type PlayerProjection } from '../src/lib/proj
 import { buildPlayerNotes } from '../src/lib/playerNotes.ts';
 import { espnFilter, espnScoredWeeks, espnUrl, matchEspnToSleeper, parseEspnPlayers } from '../src/lib/espnData.ts';
 import {
-  logWeeks, POSITION_QUERY, projectionSeasons, SLEEPER_UNDOCUMENTED, SLEEPER_V1, slimPlayers, slimStats, slimWeek,
+  logWeeks, POSITION_QUERY, projectionSeasons, SLEEPER_UNDOCUMENTED, SLEEPER_V1, slimPlayers, slimStats, slimWeek, sumWeeklyProjections,
   statsSeason, type NflState, type RawPlayer, type RawStatRow, type RawWeekRow, type WeekLogRow,
 } from '../src/lib/sleeperData.ts';
 import type { Player, StatLine } from '../src/lib/types.ts';
@@ -325,6 +325,27 @@ async function main() {
     return { season, fromWeek, weeksAhead: Math.max(0, 19 - fromWeek), matched, lines };
   });
   if (espnData) await write('espn.json', { generatedAt: new Date().toISOString(), ...espnData });
+
+  // Sleeper's weekly projections for the weeks still to be played. Its season-level
+  // projection is a preseason number that is never revised, so the share of it that is
+  // left is not a rest-of-season figure at all; these are.
+  const sleeperRos = await soft('sleeper rest-of-season', null, async () => {
+    if (state.season_type !== 'regular' && state.season_type !== 'post') return null;
+    const first = Number(state.week ?? 1);
+    const weeks: number[] = [];
+    for (let w = first; w <= LAST_WEEK; w++) weeks.push(w);
+    const pages = await Promise.all(
+      weeks.map((w) =>
+        json<RawWeekRow[] | Record<string, RawWeekRow>>(
+          `${SLEEPER_UNDOCUMENTED}/projections/nfl/${state.season}/${w}?season_type=regular&${POSITION_QUERY}`,
+        ).catch(() => [] as RawWeekRow[]),
+      ),
+    );
+    const lines = sumWeeklyProjections(pages);
+    console.log(`  sleeper rest-of-season: weeks ${first}-${LAST_WEEK}, ${Object.keys(lines).length} players`);
+    return { season: String(state.season), fromWeek: first, weeks: weeks.length, lines };
+  });
+  if (sleeperRos) await write('sleeper-ros.json', { generatedAt: new Date().toISOString(), ...sleeperRos });
   await write('meta.json', {
     generatedAt: new Date().toISOString(),
     newsItems: newsData.items.length,

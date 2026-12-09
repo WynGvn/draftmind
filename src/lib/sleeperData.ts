@@ -152,3 +152,34 @@ export function logWeeks(state: NflState): { season: number; week: number; recen
   }
   return jobs;
 }
+
+/**
+ * Sleeper's weekly projections for the weeks still to be played, added together.
+ *
+ * Sleeper publishes two different things and they are easy to confuse. The season-level
+ * projection is made in the preseason and is not revised: in week 14 it still had Matthew
+ * Golden down for 170 PPR points over the year, by which point he had already scored 206.
+ * Taking the remaining share of a number like that is not a rest-of-season projection, it
+ * is a record of what somebody expected in August — the same mistake as drafting off
+ * preseason ADP in December, which this app already stopped doing.
+ *
+ * The weekly endpoint is revised every week. Summed across the weeks that are left it is
+ * a current projection, and it can be compared with ESPN's like for like.
+ */
+export function sumWeeklyProjections(weeks: (RawWeekRow[] | Record<string, RawWeekRow>)[]): Record<string, StatLine> {
+  const out: Record<string, StatLine> = {};
+  for (const raw of weeks) {
+    const rows = Array.isArray(raw) ? raw : Object.values(raw ?? {});
+    for (const row of rows) {
+      if (!row.player_id || !row.stats) continue;
+      const line = out[row.player_id] ?? (out[row.player_id] = {});
+      for (const [k, v] of Object.entries(row.stats)) {
+        if (typeof v === 'number' && LOG_KEEP.test(k)) line[k] = (line[k] ?? 0) + v;
+      }
+    }
+  }
+  for (const line of Object.values(out)) {
+    for (const k of Object.keys(line)) line[k] = Math.round(line[k] * 100) / 100;
+  }
+  return out;
+}

@@ -32,7 +32,7 @@ const STAT_LABELS: [string, string][] = [
 
 export default function PlayerScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { players, byId, ranked, settings, stats, sleeperProjections, seasonPoints, model, nfl, newsByPlayer, newsStatus, newsLoading, matchups, startSitResults, playerNotes, espn } = useData();
+  const { players, byId, ranked, settings, stats, sleeperProjections, seasonPoints, model, nfl, newsByPlayer, newsStatus, newsLoading, matchups, startSitResults, playerNotes, espn, sleeperRos } = useData();
   const scouting = playerNotes?.players[id];
   const matchup = matchups?.available ? matchups.players[id] : undefined;
   const ss = startSitResults.get(id);
@@ -191,11 +191,15 @@ export default function PlayerScreen() {
             )}
             <View style={{ marginTop: 10 }}>
               <Text style={[styles.text, { fontFamily: FONT, fontWeight: '700', marginBottom: 4 }]}>The other opinions</Text>
-              {sleeperProjections?.lines[id] && (
+              {sleeperRos?.lines[id] ? (
+                <Text style={[styles.muted, { marginBottom: 2 }]}>
+                  • Sleeper: {pointsFor(sleeperRos.lines[id], settings).toFixed(0)} pts over the weeks left, from their weekly projections.
+                </Text>
+              ) : sleeperProjections?.lines[id] ? (
                 <Text style={[styles.muted, { marginBottom: 2 }]}>
                   • Sleeper: {pointsFor(sleeperProjections.lines[id], settings).toFixed(0)} pts for the {sleeperProjections.season} season.
                 </Text>
-              )}
+              ) : null}
               {espn?.lines[id]?.ros != null && (
                 <Text style={[styles.muted, { marginBottom: 2 }]}>
                   • ESPN: {espn.lines[id].ros!.toFixed(0)} PPR pts over the {espn.weeksAhead} weeks left

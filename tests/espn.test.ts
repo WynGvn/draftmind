@@ -82,3 +82,19 @@ test('the request filter asks for a real number of players, sorted', () => {
   assert.equal(filter.players.limit, 1500);
   assert.ok(filter.players.sortPercOwned, 'without a sort ESPN returns an arbitrary fifty');
 });
+
+test('Sleeper weekly projections sum across the weeks that are left', async () => {
+  const { sumWeeklyProjections } = await import('../src/lib/sleeperData.ts');
+  const week = (pts: number, tgt: number) => [{ player_id: '12501', stats: { pts_ppr: pts, rec_tgt: tgt, gp: 1 } }];
+  const summed = sumWeeklyProjections([week(18.9, 9.1), week(17.2, 8.6), week(19.4, 9.4)]);
+  assert.equal(summed['12501'].pts_ppr, 55.5);
+  assert.equal(summed['12501'].rec_tgt, 27.1);
+  assert.equal(summed['12501'].gp, 3, 'games are summed too, so the horizon is visible');
+});
+
+test('summing ignores keys the board does not score', async () => {
+  const { sumWeeklyProjections } = await import('../src/lib/sleeperData.ts');
+  const summed = sumWeeklyProjections([[{ player_id: 'x', stats: { pts_ppr: 10, adp_ppr: 125, some_junk: 3 } }]]);
+  assert.equal(summed.x.pts_ppr, 10);
+  assert.equal(summed.x.adp_ppr, undefined, 'ADP is not a projection and must not be added up');
+});

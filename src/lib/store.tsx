@@ -63,6 +63,8 @@ interface DataState {
   playerNotes: PlayerNotesData | null;
   /** ESPN's rest-of-season projections and ownership, as a second opinion on the board. */
   espn: EspnData | null;
+  /** Sleeper's weekly projections for the weeks still to be played, added up. */
+  sleeperRos: SeasonData | null;
   startSitResults: Map<string, StartSitResult>;
   /** All articles, newest first, with the players each one mentions. */
   news: NewsItem[];
@@ -96,6 +98,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [matchups, setMatchups] = useState<MatchupData | null>(null);
   const [playerNotes, setPlayerNotes] = useState<PlayerNotesData | null>(null);
   const [espn, setEspn] = useState<EspnData | null>(null);
+  const [sleeperRos, setSleeperRos] = useState<SeasonData | null>(null);
   const [dataUpdatedAt, setDataUpdatedAt] = useState<number | null>(null);
   /** Website: injury designations read live from Sleeper (game-day backup). */
   const [live, setLive] = useState<{ statuses: Map<string, string | null>; at: number } | null>(null);
@@ -158,6 +161,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
     staticJson<EspnData>('espn.json')
       .then(setEspn)
       .catch(() => setEspn(null));
+    staticJson<SeasonData>('sleeper-ros.json')
+      .then(setSleeperRos)
+      .catch(() => setSleeperRos(null));
 
     if (STATIC_WEB) {
       try {
@@ -303,10 +309,17 @@ export function DataProvider({ children }: { children: ReactNode }) {
         const parts: number[] = [];
         const mine = model.get(id);
         if (mine) parts.push(pointsFor(mine.season, settings));
-        // Sleeper projects a whole season, so take the share of it that is still to come.
-        const sleeper = sleeperProjections?.lines[id];
-        if (sleeper) {
-          const ros = pointsFor(sleeper, settings) * (horizonGames / SEASON_GAMES);
+        // Sleeper's weekly projections for the weeks left, added up. Its season-level
+        // number is made in the preseason and never revised — in week 14 it still had
+        // Matthew Golden down for 170 points on the year, after he had scored 206 — so
+        // the share of it that remains is a record of August, not a projection. Fall
+        // back to it only out of season, when it is the only thing Sleeper offers.
+        const sleeperLine = sleeperRos?.lines[id];
+        if (sleeperLine) {
+          const ros = pointsFor(sleeperLine, settings);
+          if (ros > 0) parts.push(ros);
+        } else if (!sleeperRos && sleeperProjections?.lines[id]) {
+          const ros = pointsFor(sleeperProjections.lines[id], settings) * (horizonGames / SEASON_GAMES);
           if (ros > 0) parts.push(ros);
         }
         // ESPN's number is already rest-of-season: it is their weekly projections for the
@@ -347,7 +360,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     // the board and the draft go by rest-of-season value instead.
     const list = rankPlayers(draftable, projOf, settings, adpInUse ? (id) => adp?.entries.get(id) : undefined);
     return { ranked: list, byId: new Map(list.map((p) => [p.id, p])) };
-  }, [viewPlayers, model, sleeperProjections, settings, projectionSource, adp, adpInUse, horizonGames, espn]);
+  }, [viewPlayers, model, sleeperProjections, sleeperRos, settings, projectionSource, adp, adpInUse, horizonGames, espn]);
 
   const startSitResults = useMemo(() => {
     if (!matchups?.available) return new Map<string, StartSitResult>();
@@ -376,7 +389,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     settings, setSettings, nfl, players: viewPlayers, sleeperProjections, stats, model, healthyModel, modelProgress, projectionSource,
     adpYear: adp?.year ?? null,
     adpInUse, ranked, byId, seasonPoints, weekPoints,
-    matchups, playerNotes, espn, startSitResults, dataUpdatedAt, news, newsByPlayer, newsStatus, newsLoading, refreshNews, loading, error, refresh,
+    matchups, playerNotes, espn, sleeperRos, startSitResults, dataUpdatedAt, news, newsByPlayer, newsStatus, newsLoading, refreshNews, loading, error, refresh,
   };
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
 }
