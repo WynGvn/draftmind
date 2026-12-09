@@ -16,6 +16,8 @@ import { join } from 'node:path';
 import { NEWS_SOURCES } from '../src/lib/newsSources.ts';
 import { buildNameIndex, organize, parseFeed, type NewsItem } from '../src/lib/newsParse.ts';
 import { projectAll, type GameLog, type PlayerProjection } from '../src/lib/projectionEngine.ts';
+import { buildPlayerNotes } from '../src/lib/playerNotes.ts';
+import { espnFilter, espnScoredWeeks, espnUrl, matchEspnToSleeper, parseEspnPlayers } from '../src/lib/espnData.ts';
 import {
   logWeeks, POSITION_QUERY, projectionSeasons, SLEEPER_UNDOCUMENTED, SLEEPER_V1, slimPlayers, slimStats, slimWeek,
   statsSeason, type NflState, type RawPlayer, type RawStatRow, type RawWeekRow, type WeekLogRow,
@@ -278,11 +280,54 @@ async function main() {
   await write('news.json', newsData);
   await write('matchups.json', { generatedAt: new Date().toISOString(), ...matchupData });
   await write('model.json', { generatedAt: new Date().toISOString(), players: compactModel(model, healthy) });
+
+  // A plain-language read and a week-by-week PPR line for every player on the board,
+  // written from his own game logs rather than from a news feed that only covers the
+  // famous. Game weeks are [week, points] pairs so the file stays small enough to ship.
+  const season = Number(statsSeason(state));
+  const { notes: playerNotes, season: seasonLogs } = buildPlayerNotes(players, logs, season);
+  const noteFile: Record<string, { notes: string[]; games: [number, number][]; total: number }> = {};
+  for (const [id, log] of Object.entries(seasonLogs)) {
+    const notes = playerNotes[id] ?? [];
+    if (!notes.length && !log.weeks.length) continue;
+    noteFile[id] = {
+      notes,
+      games: log.weeks.map((g) => [g.week, Math.round(g.pts * 10) / 10] as [number, number]),
+      total: Math.round(log.total * 10) / 10,
+    };
+  }
+  const withNotes = Object.values(noteFile).filter((p) => p.notes.length).length;
+  console.log(`  notes for ${withNotes} players, game logs for ${Object.values(noteFile).filter((p) => p.games.length).length}`);
+  await write('notes-player.json', { season, weeks: Number(state.week ?? 0), players: noteFile });
+
+  // ESPN's own projections, as a second opinion. Undocumented and unlicensed, so it is
+  // wrapped: if it fails the board still builds, one opinion lighter.
+  const espnData = await soft('espn projections', null, async () => {
+    const res = await fetch(espnUrl(season), {
+      headers: {
+        'X-Fantasy-Filter': espnFilter(1500),
+        accept: 'application/json',
+        'user-agent': 'Mozilla/5.0 (compatible; FantasyScout/1.0)',
+      },
+    });
+    if (!res.ok) throw new Error(`ESPN ${res.status}`);
+    const raw = await res.json();
+    const scored = espnScoredWeeks(raw, season);
+    const fromWeek = scored + 1;
+    const parsed = parseEspnPlayers(raw, season, fromWeek);
+    const { byId, matched, unmatched } = matchEspnToSleeper(parsed, players);
+    console.log(`  espn: ${parsed.length} players, ${matched} matched, ${unmatched} unmatched, ROS from week ${fromWeek}`);
+    const lines: Record<string, { ros: number | null; week: number | null; owned: number | null }> = {};
+    for (const [id, e] of Object.entries(byId)) lines[id] = { ros: e.restOfSeason, week: e.week, owned: e.owned };
+    return { season, fromWeek, weeksAhead: Math.max(0, 19 - fromWeek), matched, lines };
+  });
+  if (espnData) await write('espn.json', { generatedAt: new Date().toISOString(), ...espnData });
   await write('meta.json', {
     generatedAt: new Date().toISOString(),
     newsItems: newsData.items.length,
     modelPlayers: model.size,
     statusUpdates: updates.size,
+    playerNotes: withNotes,
   });
 }
 

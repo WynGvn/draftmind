@@ -14,9 +14,11 @@ interface Props {
   right?: React.ReactNode;
   /** Recent articles mentioning the player. */
   newsCount?: number;
+  /** One line on what he has been doing lately, from his game log. */
+  note?: string;
 }
 
-export const PlayerRow = memo(function PlayerRow({ player, index, primary, secondary, onPress, right, newsCount }: Props) {
+export const PlayerRow = memo(function PlayerRow({ player, index, primary, secondary, onPress, right, newsCount, note }: Props) {
   return (
     <Pressable
       onPress={onPress}
@@ -57,6 +59,11 @@ export const PlayerRow = memo(function PlayerRow({ player, index, primary, secon
         <Text style={styles.muted}>
           {player.pos === 'DEF' ? 'Team defense' : `${player.team ?? 'FA'}${player.age ? ` · ${player.age} yrs` : ''}`}
         </Text>
+        {!!note && (
+          <Text style={[styles.muted, { color: colors.textSoft, marginTop: 2 }]} numberOfLines={2}>
+            {note}
+          </Text>
+        )}
       </View>
       {secondary && <Stat {...secondary} dim />}
       {primary && <Stat {...primary} />}

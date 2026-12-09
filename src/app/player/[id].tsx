@@ -32,7 +32,8 @@ const STAT_LABELS: [string, string][] = [
 
 export default function PlayerScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { players, byId, ranked, settings, stats, sleeperProjections, seasonPoints, model, nfl, newsByPlayer, newsStatus, newsLoading, matchups, startSitResults } = useData();
+  const { players, byId, ranked, settings, stats, sleeperProjections, seasonPoints, model, nfl, newsByPlayer, newsStatus, newsLoading, matchups, startSitResults, playerNotes, espn } = useData();
+  const scouting = playerNotes?.players[id];
   const matchup = matchups?.available ? matchups.players[id] : undefined;
   const ss = startSitResults.get(id);
   const articles = newsByPlayer.get(id) ?? [];
@@ -118,6 +119,21 @@ export default function PlayerScreen() {
           </Card>
         )}
 
+        {!!scouting?.notes.length && (
+          <Card>
+            <H2>The read</H2>
+            <Text style={[styles.muted, { marginBottom: 8 }]}>From his {playerNotes?.season} game log, updated hourly.</Text>
+            {scouting.notes.map((note) => (
+              <View key={note} style={{ flexDirection: 'row', marginBottom: 7 }}>
+                <View style={{ width: 3, borderRadius: 2, backgroundColor: colors.accent, marginRight: 9, marginTop: 3, marginBottom: 1 }} />
+                <Text style={[styles.text, { flex: 1, lineHeight: 21 }]}>{note}</Text>
+              </View>
+            ))}
+          </Card>
+        )}
+
+        {!!scouting?.games.length && <PprCard games={scouting.games} total={scouting.total} season={playerNotes!.season} />}
+
         <Card style={{ paddingHorizontal: 0, paddingBottom: 4 }}>
           <View style={{ paddingHorizontal: 14 }}>
             <H2>Latest news</H2>
@@ -173,11 +189,23 @@ export default function PlayerScreen() {
                 ))}
               </View>
             )}
-            {sleeperProjections?.lines[id] && (
-              <Text style={[styles.muted, { marginTop: 10 }]}>
-                For comparison, Sleeper projects {pointsFor(sleeperProjections.lines[id], settings).toFixed(0)} pts for {sleeperProjections.season}.
+            <View style={{ marginTop: 10 }}>
+              <Text style={[styles.text, { fontFamily: FONT, fontWeight: '700', marginBottom: 4 }]}>The other opinions</Text>
+              {sleeperProjections?.lines[id] && (
+                <Text style={[styles.muted, { marginBottom: 2 }]}>
+                  • Sleeper: {pointsFor(sleeperProjections.lines[id], settings).toFixed(0)} pts for the {sleeperProjections.season} season.
+                </Text>
+              )}
+              {espn?.lines[id]?.ros != null && (
+                <Text style={[styles.muted, { marginBottom: 2 }]}>
+                  • ESPN: {espn.lines[id].ros!.toFixed(0)} PPR pts over the {espn.weeksAhead} weeks left
+                  {espn.lines[id].owned != null ? `, rostered in ${Math.round(espn.lines[id].owned!)}% of their leagues` : ''}.
+                </Text>
+              )}
+              <Text style={[styles.muted, { marginTop: 4, fontSize: 11 }]}>
+                The board averages these with the Fantasy Scout number rather than trusting any one of them.
               </Text>
-            )}
+            </View>
           </Card>
         )}
         {mine && <StatCard title="Projected per game" line={mine.perGame} points={pointsFor(mine.perGame, settings)} />}
@@ -193,6 +221,51 @@ export default function PlayerScreen() {
         )}
       </ScrollView>
     </Screen>
+  );
+}
+
+/**
+ * What he has actually scored, week by week, in standard PPR.
+ *
+ * Standard PPR regardless of the user's own scoring: it is the common currency people
+ * quote at each other, so a number here can be compared with any ranking page. The
+ * league-specific total is on the season card below.
+ */
+function PprCard({ games, total, season }: { games: [number, number][]; total: number; season: number }) {
+  const best = games.reduce((m, [, p]) => Math.max(m, p), 0);
+  const perGame = games.length ? total / games.length : 0;
+  const scale = Math.max(best, 1);
+  return (
+    <Card>
+      <H2>Fantasy points scored</H2>
+      <Text style={[styles.muted, { marginBottom: 10 }]}>{season} season, standard PPR</Text>
+      <View style={[styles.row, { justifyContent: 'space-between', marginBottom: 14 }]}>
+        <Big label="Total" value={total.toFixed(1)} />
+        <Big label="Per game" value={perGame.toFixed(1)} />
+        <Big label="Best week" value={best.toFixed(1)} />
+        <Big label="Games" value={String(games.length)} />
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', height: 76 }}>
+        {games.map(([week, pts]) => (
+          <View key={week} style={{ flex: 1, alignItems: 'center', marginHorizontal: 1 }}>
+            <Text style={{ fontFamily: FONT, color: colors.muted, fontSize: 9, marginBottom: 2, fontVariant: ['tabular-nums'] }}>
+              {pts >= 10 ? Math.round(pts) : pts.toFixed(1)}
+            </Text>
+            <View
+              accessibilityLabel={`Week ${week}: ${pts.toFixed(1)} points`}
+              style={{
+                width: '100%',
+                height: Math.max(2, (pts / scale) * 48),
+                borderRadius: 2,
+                backgroundColor: pts >= 18 ? colors.gold : pts >= 10 ? colors.accent : colors.accentDim,
+              }}
+            />
+            <Text style={{ fontFamily: FONT, color: colors.muted, fontSize: 9, marginTop: 3, fontVariant: ['tabular-nums'] }}>{week}</Text>
+          </View>
+        ))}
+      </View>
+      <Text style={[styles.muted, { marginTop: 6, fontSize: 11 }]}>Week number along the bottom. Gold is 18 points or more.</Text>
+    </Card>
   );
 }
 

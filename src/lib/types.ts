@@ -51,3 +51,23 @@ export interface RankedPlayer extends Player {
   adp?: number;
   adpStdev?: number;
 }
+
+/**
+ * Per-player notes and PPR game log, published hourly by the data build.
+ * `games` are [week, PPR points] pairs for the current season.
+ */
+export interface PlayerNotesData {
+  season: number;
+  weeks: number;
+  players: Record<string, { notes: string[]; games: [number, number][]; total: number }>;
+}
+
+/** ESPN's rest-of-season projections and ownership, published hourly by the data build. */
+export interface EspnData {
+  season: number;
+  /** First week their rest-of-season number covers. */
+  fromWeek: number;
+  weeksAhead: number;
+  matched: number;
+  lines: Record<string, { ros: number | null; week: number | null; owned: number | null }>;
+}

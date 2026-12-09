@@ -6,6 +6,7 @@ import { buildNameIndex, byPlayer, organize, type NewsItem } from './newsParse';
 import { rankPlayers } from './draftEngine';
 import { projectAll, type GameLog, type PlayerProjection } from './projectionEngine';
 import type { PlayerMatchup } from './matchups';
+import type { EspnData, PlayerNotesData } from './types';
 import { startSit, type StartSitResult } from './startSit';
 import { applyLiveStatuses, fetchLiveStatuses } from './liveStatus';
 import { STATIC_WEB, staticJson } from './staticData';
@@ -52,6 +53,14 @@ interface DataState {
   weekPoints: (id: string) => number | null;
   /** This week's matchups (Start/Sit), built hourly by the website's data workflow. */
   matchups: MatchupData | null;
+  /**
+   * A plain-language read and a week-by-week PPR line for every player, written from
+   * the game logs by the hourly data build. News feeds only cover the famous; this
+   * covers the whole board.
+   */
+  playerNotes: PlayerNotesData | null;
+  /** ESPN's rest-of-season projections and ownership, as a second opinion on the board. */
+  espn: EspnData | null;
   startSitResults: Map<string, StartSitResult>;
   /** All articles, newest first, with the players each one mentions. */
   news: NewsItem[];
@@ -83,6 +92,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [matchups, setMatchups] = useState<MatchupData | null>(null);
+  const [playerNotes, setPlayerNotes] = useState<PlayerNotesData | null>(null);
+  const [espn, setEspn] = useState<EspnData | null>(null);
   const [dataUpdatedAt, setDataUpdatedAt] = useState<number | null>(null);
   /** Website: injury designations read live from Sleeper (game-day backup). */
   const [live, setLive] = useState<{ statuses: Map<string, string | null>; at: number } | null>(null);
@@ -139,6 +150,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
     staticJson<MatchupData>('matchups.json')
       .then(setMatchups)
       .catch(() => setMatchups(null));
+    staticJson<PlayerNotesData>('notes-player.json')
+      .then(setPlayerNotes)
+      .catch(() => setPlayerNotes(null));
+    staticJson<EspnData>('espn.json')
+      .then(setEspn)
+      .catch(() => setEspn(null));
 
     if (STATIC_WEB) {
       try {
@@ -243,7 +260,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const computedModel = useMemo(
     () => (logs.length && Object.keys(players).length ? projectAll(players, logs, { seasonGames: horizonGames }) : new Map<string, PlayerProjection>()),
-    [players, logs],
+    [players, logs, horizonGames],
   );
   const baseModel = hosted?.model ?? computedModel;
   const patched = useMemo(
@@ -258,7 +275,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     const healthy: Record<string, Player> = {};
     for (const [id, p] of Object.entries(players)) healthy[id] = p.injury ? { ...p, injury: null } : p;
     return projectAll(healthy, logs, { seasonGames: horizonGames });
-  }, [players, logs]);
+  }, [players, logs, horizonGames]);
   const healthyModel = hosted?.healthy ?? computedHealthy;
 
   const projectionSource: ProjectionSource =
@@ -271,20 +288,37 @@ export function DataProvider({ children }: { children: ReactNode }) {
     let draftable: Player[];
 
     if (projectionSource === 'model') {
-      // Two projections, averaged where both exist. Neither is reliably the better one:
-      // checked against this week's expert consensus, the model reads this season's
-      // breakouts well but overrates a player returning from injury on six hot games,
-      // while Sleeper's numbers hold the hot-streak veterans closer to earth. Averaging
-      // them beat either alone on every player checked, and it is what the published
-      // rest-of-season boards do when they anchor a model to the market.
+      // Three projections, averaged across whichever exist. None of them is reliably the
+      // best one: the model reads this season's role changes well but overrates a player
+      // back from injury on six hot games; Sleeper holds hot-streak veterans closer to
+      // earth but was badly late on the same role changes; ESPN is the only one of the
+      // three with a projections staff behind it and the only one that publishes a week
+      // for every week still to be played. Averaging them beat any one alone on every
+      // player checked by hand, and anchoring a model to the market is what the published
+      // rest-of-season boards do rather than trusting their own numbers outright.
       projOf = (id) => {
+        const parts: number[] = [];
         const mine = model.get(id);
-        const mineRos = mine ? pointsFor(mine.season, settings) : null;
-        const market = sleeperProjections?.lines[id];
+        if (mine) parts.push(pointsFor(mine.season, settings));
         // Sleeper projects a whole season, so take the share of it that is still to come.
-        const marketRos = market ? pointsFor(market, settings) * (horizonGames / SEASON_GAMES) : null;
-        if (mineRos !== null && marketRos !== null && marketRos > 0) return (mineRos + marketRos) / 2;
-        return mineRos ?? marketRos ?? 0;
+        const sleeper = sleeperProjections?.lines[id];
+        if (sleeper) {
+          const ros = pointsFor(sleeper, settings) * (horizonGames / SEASON_GAMES);
+          if (ros > 0) parts.push(ros);
+        }
+        // ESPN's number is already rest-of-season: it is their weekly projections for the
+        // remaining weeks added up. It is scored PPR, so it is rescaled to this league
+        // using the player's own line — which is exact, since the difference between the
+        // presets is entirely in what a reception is worth to him.
+        const espnRos = espn?.lines[id]?.ros;
+        if (espnRos && espnRos > 0) {
+          const pprLine = mine ? (mine.season.pts_ppr ?? 0) : 0;
+          const leagueLine = mine ? pointsFor(mine.season, settings) : 0;
+          const scale = pprLine > 0 && leagueLine > 0 ? leagueLine / pprLine : 1;
+          parts.push(espnRos * scale);
+        }
+        if (!parts.length) return 0;
+        return parts.reduce((t, v) => t + v, 0) / parts.length;
       };
       draftable = pool.filter((p) => projOf(p.id) > 0);
     } else if (projectionSource === 'sleeper' && sleeperProjections) {
@@ -310,7 +344,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     // the board and the draft go by rest-of-season value instead.
     const list = rankPlayers(draftable, projOf, settings, adpInUse ? (id) => adp?.entries.get(id) : undefined);
     return { ranked: list, byId: new Map(list.map((p) => [p.id, p])) };
-  }, [viewPlayers, model, sleeperProjections, settings, projectionSource, adp, adpInUse, horizonGames]);
+  }, [viewPlayers, model, sleeperProjections, settings, projectionSource, adp, adpInUse, horizonGames, espn]);
 
   const startSitResults = useMemo(() => {
     if (!matchups?.available) return new Map<string, StartSitResult>();
@@ -339,7 +373,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     settings, setSettings, nfl, players: viewPlayers, sleeperProjections, stats, model, healthyModel, modelProgress, projectionSource,
     adpYear: adp?.year ?? null,
     adpInUse, ranked, byId, seasonPoints, weekPoints,
-    matchups, startSitResults, dataUpdatedAt, news, newsByPlayer, newsStatus, newsLoading, refreshNews, loading, error, refresh,
+    matchups, playerNotes, espn, startSitResults, dataUpdatedAt, news, newsByPlayer, newsStatus, newsLoading, refreshNews, loading, error, refresh,
   };
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
 }
@@ -352,7 +386,7 @@ export function useData(): DataState {
 
 export function sourceLabel(source: ProjectionSource): string {
   return source === 'model'
-    ? 'Fantasy Scout projections averaged with Sleeper\u2019s'
+    ? 'Fantasy Scout, Sleeper and ESPN projections averaged'
     : source === 'sleeper'
       ? 'Sleeper projections'
       : 'estimated values';

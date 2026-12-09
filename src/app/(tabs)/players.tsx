@@ -12,7 +12,7 @@ import { POSITIONS, type Position, type RankedPlayer } from '@/lib/types';
 type Sort = 'value' | 'proj' | 'week' | 'season';
 
 function PlayersScreen() {
-  const { ranked, loading, error, refresh, settings, seasonPoints, weekPoints, stats, projectionSource, modelProgress, nfl, newsByPlayer } = useData();
+  const { ranked, loading, error, refresh, settings, seasonPoints, weekPoints, stats, projectionSource, modelProgress, nfl, newsByPlayer, playerNotes } = useData();
   const recentSince = Date.now() - 3 * 24 * 60 * 60 * 1000;
   const inSeason = nfl?.season_type === 'regular' || nfl?.season_type === 'post';
   const hasWeek = inSeason && projectionSource === 'model';
@@ -44,6 +44,7 @@ function PlayersScreen() {
       player={item}
       index={index + 1}
       newsCount={newsByPlayer.get(item.id)?.filter((n) => n.publishedAt >= recentSince).length}
+      note={playerNotes?.players[item.id]?.notes[0]}
       secondary={stats ? { label: `${stats.season} pts`, value: seasonPoints(item.id).toFixed(1) } : undefined}
       primary={
         sort === 'value'
