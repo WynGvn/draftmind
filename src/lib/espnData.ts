@@ -51,6 +51,18 @@ export interface EspnPlayer {
   restOfSeason: number | null;
   /** Weeks that rest-of-season number covers, so a stale feed is visible rather than silent. */
   weeksAhead: number;
+  /**
+   * Their projection for each week still to come, by week number.
+   *
+   * Kept week by week rather than only as a total, because a total answers one question
+   * and the board is asked several. Dak Prescott is on bye in week 14, so his rest-of-
+   * season sum is a quarter short of a quarterback with the same weekly rate — true, and
+   * beside the point for somebody drafting for the fantasy playoffs in weeks 15 to 17,
+   * where he outprojects Patrick Mahomes in every single week.
+   */
+  byWeek: Record<number, number>;
+  /** Weeks in the window with no game: a bye, or a team-mate's season already over. */
+  byes: number[];
 }
 
 interface RawStat {
@@ -95,6 +107,8 @@ export function parseEspnPlayers(raw: unknown, season: number, fromWeek: number,
     let rest = 0;
     let weeksAhead = 0;
     let week: number | null = null;
+    const byWeek: Record<number, number> = {};
+    const byes: number[] = [];
     for (const s of stats) {
       if (s.statSourceId !== SOURCE_PROJECTED || s.statSplitTypeId !== SPLIT_WEEK) continue;
       if (s.seasonId !== season) continue;
@@ -103,6 +117,9 @@ export function parseEspnPlayers(raw: unknown, season: number, fromWeek: number,
       const pts = s.appliedTotal ?? 0;
       rest += pts;
       weeksAhead++;
+      byWeek[period] = Math.round(pts * 100) / 100;
+      // ESPN carries a bye as a projected zero rather than as a missing week.
+      if (pts === 0) byes.push(period);
       if (period === fromWeek) week = pts;
     }
     out.push({
@@ -114,6 +131,8 @@ export function parseEspnPlayers(raw: unknown, season: number, fromWeek: number,
       week,
       restOfSeason: weeksAhead > 0 ? Math.round(rest * 100) / 100 : null,
       weeksAhead,
+      byWeek,
+      byes: byes.sort((a, b) => a - b),
     });
   }
   return out;

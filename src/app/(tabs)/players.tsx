@@ -12,7 +12,7 @@ import { POSITIONS, type Position, type RankedPlayer } from '@/lib/types';
 type Sort = 'value' | 'proj' | 'week' | 'season';
 
 function PlayersScreen() {
-  const { ranked, loading, error, refresh, settings, seasonPoints, weekPoints, stats, projectionSource, modelProgress, nfl, newsByPlayer, playerNotes } = useData();
+  const { ranked, loading, error, refresh, settings, seasonPoints, weekPoints, stats, projectionSource, modelProgress, nfl, newsByPlayer, playerNotes, horizon, setHorizon, byesFor } = useData();
   const recentSince = Date.now() - 3 * 24 * 60 * 60 * 1000;
   const inSeason = nfl?.season_type === 'regular' || nfl?.season_type === 'post';
   const hasWeek = inSeason && projectionSource === 'model';
@@ -45,6 +45,7 @@ function PlayersScreen() {
       index={index + 1}
       newsCount={newsByPlayer.get(item.id)?.filter((n) => n.publishedAt >= recentSince).length}
       note={playerNotes?.players[item.id]?.notes[0]}
+      byeWeeks={byesFor(item.id)}
       secondary={stats ? { label: `${stats.season} pts`, value: seasonPoints(item.id).toFixed(1) } : undefined}
       primary={
         sort === 'value'
@@ -71,6 +72,15 @@ function PlayersScreen() {
             <Text style={styles.muted}>
               {formatLabel(settings)} · {sourceLabel(projectionSource)}
             </Text>
+            <View style={[styles.row, { marginTop: 8 }]}>
+              <Chip label="Rest of season" active={horizon === 'ros'} onPress={() => setHorizon('ros')} />
+              <Chip label="Playoffs (15–17)" active={horizon === 'playoffs'} onPress={() => setHorizon('playoffs')} />
+            </View>
+            {horizon === 'playoffs' && (
+              <Text style={[styles.muted, { marginTop: 6 }]}>
+                Valuing weeks 15 to 17 only. A player on bye in week 14 is not marked down for it.
+              </Text>
+            )}
             {modelProgress && (
               <Text style={[styles.muted, { color: colors.info, marginTop: 4 }]}>
                 Building Fantasy Scout projections from recent games… {modelProgress.done}/{modelProgress.total} weeks

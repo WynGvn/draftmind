@@ -6,7 +6,8 @@ import { buildNameIndex, byPlayer, organize, type NewsItem } from './newsParse';
 import { rankPlayers } from './draftEngine';
 import { projectAll, type GameLog, type PlayerProjection } from './projectionEngine';
 import type { PlayerMatchup } from './matchups';
-import type { EspnData, PlayerNotesData } from './types';
+import type { EspnData, Horizon, PlayerNotesData } from './types';
+import { PLAYOFF_WEEKS } from './types';
 import { startSit, type StartSitResult } from './startSit';
 import { applyLiveStatuses, fetchLiveStatuses } from './liveStatus';
 import { STATIC_WEB, staticJson } from './staticData';
@@ -65,6 +66,13 @@ interface DataState {
   espn: EspnData | null;
   /** Sleeper's weekly projections for the weeks still to be played, added up. */
   sleeperRos: SeasonData | null;
+  /** Which weeks the board is valuing: everything left, or the fantasy playoffs. */
+  horizon: Horizon;
+  setHorizon: (h: Horizon) => void;
+  /** Weeks the current horizon covers, for labelling. */
+  horizonWeeks: number[];
+  /** Weeks in the current horizon a player has no game, by player id. */
+  byesFor: (id: string) => number[];
   startSitResults: Map<string, StartSitResult>;
   /** All articles, newest first, with the players each one mentions. */
   news: NewsItem[];
@@ -98,7 +106,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [matchups, setMatchups] = useState<MatchupData | null>(null);
   const [playerNotes, setPlayerNotes] = useState<PlayerNotesData | null>(null);
   const [espn, setEspn] = useState<EspnData | null>(null);
-  const [sleeperRos, setSleeperRos] = useState<SeasonData | null>(null);
+  const [sleeperRos, setSleeperRos] = useState<(SeasonData & { byWeek?: Record<string, Record<number, number>> }) | null>(null);
+  const [horizon, setHorizon] = useState<Horizon>('ros');
   const [dataUpdatedAt, setDataUpdatedAt] = useState<number | null>(null);
   /** Website: injury designations read live from Sleeper (game-day backup). */
   const [live, setLive] = useState<{ statuses: Map<string, string | null>; at: number } | null>(null);
@@ -161,7 +170,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     staticJson<EspnData>('espn.json')
       .then(setEspn)
       .catch(() => setEspn(null));
-    staticJson<SeasonData>('sleeper-ros.json')
+    staticJson<SeasonData & { byWeek?: Record<string, Record<number, number>> }>('sleeper-ros.json')
       .then(setSleeperRos)
       .catch(() => setSleeperRos(null));
 
@@ -291,8 +300,38 @@ export function DataProvider({ children }: { children: ReactNode }) {
     model.size >= 100 ? 'model' : sleeperProjections && Object.keys(sleeperProjections.lines).length > 0 ? 'sleeper' : 'estimate';
 
 
+  /**
+   * Weeks in the current window where a player has no game. ESPN carries a bye as a
+   * projected zero; Sleeper simply has no row for him that week, so a week missing from
+   * its per-week numbers means the same thing.
+   */
+  const byesFor = useCallback(
+    (id: string): number[] => {
+      const weeks = horizon === 'playoffs' ? PLAYOFF_WEEKS : null;
+      const espnByes = espn?.lines[id]?.byes ?? [];
+      if (espnByes.length) return weeks ? espnByes.filter((w) => weeks.includes(w)) : espnByes;
+      const sleeperWeeks = sleeperRos?.byWeek?.[id];
+      if (!sleeperWeeks) return [];
+      const window = weeks ?? Object.keys(sleeperWeeks).map(Number);
+      return window.filter((w) => sleeperWeeks[w] === undefined);
+    },
+    [espn, sleeperRos, horizon],
+  );
+
   const { ranked, byId } = useMemo(() => {
     const pool = Object.values(viewPlayers);
+    /**
+     * ESPN and Sleeper's weekly numbers are PPR. Rescaling off the player's own model
+     * line is exact, because the only difference between the presets is what a reception
+     * is worth to him.
+     */
+    const presetScale = (id: string) => {
+      const mine = model.get(id);
+      if (!mine) return 1;
+      const ppr = mine.season.pts_ppr ?? 0;
+      const league = pointsFor(mine.season, settings);
+      return ppr > 0 && league > 0 ? league / ppr : 1;
+    };
     let projOf: (id: string) => number;
     let draftable: Player[];
 
@@ -308,14 +347,28 @@ export function DataProvider({ children }: { children: ReactNode }) {
       projOf = (id) => {
         const parts: number[] = [];
         const mine = model.get(id);
-        if (mine) parts.push(pointsFor(mine.season, settings));
+        // Over the fantasy playoffs the model is read per game, times the games he
+        // actually has in that window — a bye is a week he scores nothing, not a week
+        // scaled down. Over the rest of the season its own total already says this.
+        if (mine && horizon === 'playoffs') {
+          const byes = byesFor(id).length;
+          parts.push(pointsFor(mine.perGame, settings) * Math.max(0, PLAYOFF_WEEKS.length - byes));
+        } else if (mine) {
+          parts.push(pointsFor(mine.season, settings));
+        }
         // Sleeper's weekly projections for the weeks left, added up. Its season-level
         // number is made in the preseason and never revised — in week 14 it still had
         // Matthew Golden down for 170 points on the year, after he had scored 206 — so
         // the share of it that remains is a record of August, not a projection. Fall
         // back to it only out of season, when it is the only thing Sleeper offers.
         const sleeperLine = sleeperRos?.lines[id];
-        if (sleeperLine) {
+        if (sleeperLine && horizon === 'playoffs') {
+          // Their weekly numbers are PPR, so rescale to this league the same way ESPN's
+          // are, off the player's own line.
+          const weeks = sleeperRos?.byWeek?.[id];
+          const sum = weeks ? PLAYOFF_WEEKS.reduce((t, w) => t + (weeks[w] ?? 0), 0) : 0;
+          if (sum > 0) parts.push(sum * presetScale(id));
+        } else if (sleeperLine) {
           const ros = pointsFor(sleeperLine, settings);
           if (ros > 0) parts.push(ros);
         } else if (!sleeperRos && sleeperProjections?.lines[id]) {
@@ -326,12 +379,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
         // remaining weeks added up. It is scored PPR, so it is rescaled to this league
         // using the player's own line — which is exact, since the difference between the
         // presets is entirely in what a reception is worth to him.
-        const espnRos = espn?.lines[id]?.ros;
-        if (espnRos && espnRos > 0) {
-          const pprLine = mine ? (mine.season.pts_ppr ?? 0) : 0;
-          const leagueLine = mine ? pointsFor(mine.season, settings) : 0;
-          const scale = pprLine > 0 && leagueLine > 0 ? leagueLine / pprLine : 1;
-          parts.push(espnRos * scale);
+        const espnLine = espn?.lines[id];
+        if (espnLine) {
+          const total =
+            horizon === 'playoffs'
+              ? PLAYOFF_WEEKS.reduce((t, w) => t + (espnLine.byWeek?.[w] ?? 0), 0)
+              : (espnLine.ros ?? 0);
+          if (total > 0) parts.push(total * presetScale(id));
         }
         if (!parts.length) return 0;
         return parts.reduce((t, v) => t + v, 0) / parts.length;
@@ -360,7 +414,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     // the board and the draft go by rest-of-season value instead.
     const list = rankPlayers(draftable, projOf, settings, adpInUse ? (id) => adp?.entries.get(id) : undefined);
     return { ranked: list, byId: new Map(list.map((p) => [p.id, p])) };
-  }, [viewPlayers, model, sleeperProjections, sleeperRos, settings, projectionSource, adp, adpInUse, horizonGames, espn]);
+  }, [viewPlayers, model, sleeperProjections, sleeperRos, settings, projectionSource, adp, adpInUse, horizonGames, espn, horizon, byesFor]);
 
   const startSitResults = useMemo(() => {
     if (!matchups?.available) return new Map<string, StartSitResult>();
@@ -389,7 +443,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
     settings, setSettings, nfl, players: viewPlayers, sleeperProjections, stats, model, healthyModel, modelProgress, projectionSource,
     adpYear: adp?.year ?? null,
     adpInUse, ranked, byId, seasonPoints, weekPoints,
-    matchups, playerNotes, espn, sleeperRos, startSitResults, dataUpdatedAt, news, newsByPlayer, newsStatus, newsLoading, refreshNews, loading, error, refresh,
+    matchups, playerNotes, espn, sleeperRos, horizon, setHorizon,
+    horizonWeeks: horizon === 'playoffs' ? PLAYOFF_WEEKS : Array.from({ length: horizonGames }, (_, i) => (nfl?.week ?? 1) + i),
+    byesFor, startSitResults, dataUpdatedAt, news, newsByPlayer, newsStatus, newsLoading, refreshNews, loading, error, refresh,
   };
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
 }

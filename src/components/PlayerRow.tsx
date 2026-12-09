@@ -16,9 +16,11 @@ interface Props {
   newsCount?: number;
   /** One line on what he has been doing lately, from his game log. */
   note?: string;
+  /** Weeks in the window where he has no game. */
+  byeWeeks?: number[];
 }
 
-export const PlayerRow = memo(function PlayerRow({ player, index, primary, secondary, onPress, right, newsCount, note }: Props) {
+export const PlayerRow = memo(function PlayerRow({ player, index, primary, secondary, onPress, right, newsCount, note, byeWeeks }: Props) {
   return (
     <Pressable
       onPress={onPress}
@@ -48,6 +50,14 @@ export const PlayerRow = memo(function PlayerRow({ player, index, primary, secon
           {player.update?.playing && (
             <Text style={{ fontFamily: FONT, color: colors.good, borderColor: colors.good, borderWidth: 1, borderRadius: 5, paddingHorizontal: 5, marginLeft: 6, fontSize: 11, fontWeight: '700' }}>
               Playing
+            </Text>
+          )}
+          {!!byeWeeks?.length && (
+            <Text
+              style={{ fontFamily: FONT, color: colors.gold, borderColor: colors.gold, borderWidth: 1, borderRadius: 5, paddingHorizontal: 5, marginLeft: 6, fontSize: 11, fontWeight: '700' }}
+              accessibilityLabel={`No game in week ${byeWeeks.join(', ')}`}
+            >
+              BYE {byeWeeks.join(', ')}
             </Text>
           )}
           {!!newsCount && (

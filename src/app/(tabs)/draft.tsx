@@ -19,7 +19,7 @@ import { POSITIONS, type Position, type RankedPlayer } from '@/lib/types';
 const TEAM_SIZES = Array.from({ length: 13 }, (_, i) => i + 4);
 
 function DraftScreen() {
-  const { ranked, byId, settings, loading, projectionSource, adpYear, adpInUse } = useData();
+  const { ranked, byId, settings, loading, projectionSource, adpYear, adpInUse, horizon, setHorizon, byesFor } = useData();
   const [draft, setDraft] = useState<DraftState | null>(null);
   const [slot, setSlot] = useState<number | 'random'>('random');
   // The draft can be any size without touching your league's own settings.
@@ -74,6 +74,16 @@ function DraftScreen() {
                 : adpYear
                   ? `The season is under way, so the board and the computer teams use rest-of-season value, not ${adpYear} preseason ADP. A player who has broken out this year goes where he is worth now.`
                   : 'Computer teams draft by player value.'}
+            </Text>
+            <Text style={[styles.text, { fontFamily: FONT, fontWeight: '700', marginTop: 12, marginBottom: 6 }]}>Value which weeks?</Text>
+            <View style={styles.row}>
+              <Chip label="Rest of season" active={horizon === 'ros'} onPress={() => { setHorizon('ros'); setPlan(null); }} />
+              <Chip label="Playoffs (15–17)" active={horizon === 'playoffs'} onPress={() => { setHorizon('playoffs'); setPlan(null); }} />
+            </View>
+            <Text style={[styles.muted, { marginTop: 6 }]}>
+              {horizon === 'playoffs'
+                ? 'Weeks 15 to 17, when most leagues are decided. A week 14 bye costs a player nothing here.'
+                : 'Every week left, byes included. A player on bye next week is worth less over this stretch than one who is not.'}
             </Text>
             {projectionSource === 'estimate' && (
               <Text style={[styles.muted, { color: colors.warn, marginTop: 8 }]}>

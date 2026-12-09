@@ -32,7 +32,8 @@ const STAT_LABELS: [string, string][] = [
 
 export default function PlayerScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { players, byId, ranked, settings, stats, sleeperProjections, seasonPoints, model, nfl, newsByPlayer, newsStatus, newsLoading, matchups, startSitResults, playerNotes, espn, sleeperRos } = useData();
+  const { players, byId, ranked, settings, stats, sleeperProjections, seasonPoints, model, nfl, newsByPlayer, newsStatus, newsLoading, matchups, startSitResults, playerNotes, espn, sleeperRos, horizon, byesFor } = useData();
+  const byes = byesFor(id);
   const scouting = playerNotes?.players[id];
   const matchup = matchups?.available ? matchups.players[id] : undefined;
   const ss = startSitResults.get(id);
@@ -75,6 +76,12 @@ export default function PlayerScreen() {
               .join(' · ')}
           </Text>
           {player.injuryNotes && <Text style={[styles.text, { color: colors.warn, marginTop: 8 }]}>Injury: {player.injuryNotes}</Text>}
+          {byes.length > 0 && (
+            <Text style={[styles.text, { color: colors.gold, marginTop: 8, fontFamily: FONT, fontWeight: '700' }]}>
+              No game in {byes.length === 1 ? `Week ${byes[0]}` : `Weeks ${byes.join(', ')}`}
+              {horizon === 'ros' ? ' — counted against his rest-of-season total.' : '.'}
+            </Text>
+          )}
           {player.update && (
             <Pressable
               onPress={() => openArticle(player.update!.url)}

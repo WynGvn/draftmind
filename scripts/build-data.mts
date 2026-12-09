@@ -320,9 +320,13 @@ async function main() {
     const parsed = parseEspnPlayers(raw, season, fromWeek);
     const { byId, matched, unmatched } = matchEspnToSleeper(parsed, players);
     console.log(`  espn: ${parsed.length} players, ${matched} matched, ${unmatched} unmatched, ROS from week ${fromWeek}`);
-    const lines: Record<string, { ros: number | null; week: number | null; owned: number | null }> = {};
-    for (const [id, e] of Object.entries(byId)) lines[id] = { ros: e.restOfSeason, week: e.week, owned: e.owned };
-    return { season, fromWeek, weeksAhead: Math.max(0, 19 - fromWeek), matched, lines };
+    const lines: Record<string, { ros: number | null; week: number | null; owned: number | null; byWeek: Record<number, number>; byes: number[] }> = {};
+    for (const [id, e] of Object.entries(byId)) {
+      lines[id] = { ros: e.restOfSeason, week: e.week, owned: e.owned, byWeek: e.byWeek, byes: e.byes };
+    }
+    const onBye = Object.values(lines).filter((l) => l.byes.length).length;
+    console.log(`  espn: ${onBye} players with a bye or no game in the window`);
+    return { season, fromWeek, weeksAhead: Math.max(0, LAST_WEEK + 1 - fromWeek), matched, lines };
   });
   if (espnData) await write('espn.json', { generatedAt: new Date().toISOString(), ...espnData });
 
@@ -342,8 +346,21 @@ async function main() {
       ),
     );
     const lines = sumWeeklyProjections(pages);
+    // Per week as well as summed, so the board can be asked about the fantasy playoffs
+    // rather than only about every week that is left.
+    const byWeek: Record<string, Record<number, number>> = {};
+    pages.forEach((page, i) => {
+      const week = weeks[i];
+      const rows = Array.isArray(page) ? page : Object.values(page ?? {});
+      for (const row of rows) {
+        if (!row.player_id || !row.stats) continue;
+        const pts = row.stats.pts_ppr;
+        if (typeof pts !== 'number') continue;
+        (byWeek[row.player_id] ??= {})[week] = Math.round(pts * 100) / 100;
+      }
+    });
     console.log(`  sleeper rest-of-season: weeks ${first}-${LAST_WEEK}, ${Object.keys(lines).length} players`);
-    return { season: String(state.season), fromWeek: first, weeks: weeks.length, lines };
+    return { season: String(state.season), fromWeek: first, weeks: weeks.length, lines, byWeek };
   });
   if (sleeperRos) await write('sleeper-ros.json', { generatedAt: new Date().toISOString(), ...sleeperRos });
   await write('meta.json', {

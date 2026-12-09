@@ -69,5 +69,19 @@ export interface EspnData {
   fromWeek: number;
   weeksAhead: number;
   matched: number;
-  lines: Record<string, { ros: number | null; week: number | null; owned: number | null }>;
+  lines: Record<
+    string,
+    { ros: number | null; week: number | null; owned: number | null; byWeek?: Record<number, number>; byes?: number[] }
+  >;
 }
+
+/**
+ * Which weeks the draft board is valuing.
+ *
+ * "Rest of season" is every week left. "Playoffs" is weeks 15 to 17, which is when most
+ * leagues are decided and the only stretch a team drafting in December is really playing
+ * for. The two give different answers: a quarterback on bye in week 14 is a quarter
+ * cheaper over the rest of the season and no cheaper at all in the playoffs.
+ */
+export type Horizon = 'ros' | 'playoffs';
+export const PLAYOFF_WEEKS = [15, 16, 17];
