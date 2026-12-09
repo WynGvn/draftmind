@@ -112,3 +112,17 @@ test('a listed game nobody has bet on is left off rather than shown as a dash', 
   assert.deepEqual(markets.map((m) => m.ticker), ['KXNFL-THIN']);
   assert.equal(markets[0].yesPrice, 53, 'falls back to the last traded price');
 });
+
+test('Kalshi prices are read whether the field is cents or dollars', () => {
+  // The API moved from `yes_bid` in cents to `yes_bid_dollars` in dollars without notice.
+  const inCents = parseKalshi({ markets: [{ ticker: 'A', title: 'A', yes_bid: 60, yes_ask: 64, volume: 5 }] });
+  const inDollars = parseKalshi({
+    markets: [{ ticker: 'A', title: 'A', yes_bid_dollars: 0.6, yes_ask_dollars: 0.64, volume: 5 }],
+  });
+  assert.equal(inCents[0].yesPrice, 62);
+  assert.equal(inDollars[0].yesPrice, 62);
+  assert.equal(inDollars[0].noPrice, 38);
+
+  const lastTraded = parseKalshi({ markets: [{ ticker: 'B', title: 'B', last_price_dollars: 0.53, volume: 9 }] });
+  assert.equal(lastTraded[0].yesPrice, 53);
+});

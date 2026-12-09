@@ -186,13 +186,13 @@ export function parseKalshi(raw: unknown): KalshiMarket[] {
   const markets = (raw as { markets?: Record<string, unknown>[] })?.markets ?? [];
   const out: KalshiMarket[] = [];
   for (const m of markets) {
-    const bid = num(m.yes_bid);
-    const ask = num(m.yes_ask);
+    const bid = cents(m.yes_bid, m.yes_bid_dollars);
+    const ask = cents(m.yes_ask, m.yes_ask_dollars);
     // A two-sided quote is the best read; a market with only one side, or none yet, falls
     // back to whatever it last traded at. A listed game that nobody has bet on has no
     // price at all, and an exchange with no money in it has nothing to tell anyone.
     const quoted = bid !== null && ask !== null && bid > 0 && ask > 0 ? (bid + ask) / 2 : null;
-    const price = quoted ?? num(m.last_price) ?? null;
+    const price = quoted ?? cents(m.last_price, m.last_price_dollars);
     if (price === null || price <= 0 || price >= 100) continue;
     out.push({
       ticker: String(m.ticker ?? ''),
@@ -208,6 +208,23 @@ export function parseKalshi(raw: unknown): KalshiMarket[] {
 
 function num(v: unknown): number | null {
   return typeof v === 'number' && Number.isFinite(v) ? v : null;
+}
+
+/**
+ * A Kalshi price in cents, from whichever field this version of the API is using.
+ *
+ * It used to quote `yes_bid` in cents and now quotes `yes_bid_dollars` in dollars, which
+ * is the hazard of an endpoint with no published contract: the numbers keep their meaning
+ * and change their name and their scale underneath you. Both are read, and a dollar
+ * figure is recognised by being a fraction of one rather than by its field name, so a
+ * third spelling will still land in the right place.
+ */
+function cents(inCents: unknown, inDollars: unknown): number | null {
+  const dollars = num(inDollars);
+  if (dollars !== null) return dollars <= 1 ? dollars * 100 : dollars;
+  const plain = num(inCents);
+  if (plain === null) return null;
+  return plain > 0 && plain < 1 ? plain * 100 : plain;
 }
 
 export interface OddsData {
