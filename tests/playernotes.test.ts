@@ -65,3 +65,29 @@ test('a player back from a long absence is flagged as returning', () => {
   const { notes } = buildPlayerNotes({ BACK: P('BACK', 'WR'), MATE: P('MATE', 'WR') }, logs, 2026);
   assert.match(notes.BACK.join(' '), /back after missing 6 games/i, notes.BACK.join(' '));
 });
+
+test('snap share comes from the team snap count, not the sum of team-mates', () => {
+  // Three receivers each on the field for most of the offence. Summing their snaps would
+  // make the "team total" three times too big and report every one of them as part-time.
+  const logs: GameLog[] = [];
+  for (let w = 1; w <= 6; w++) {
+    for (const id of ['A', 'B', 'C']) {
+      logs.push(log(id, w, { rec_tgt: 7, rec: 5, rec_yd: 60, off_snp: 50, tm_off_snp: 60 }));
+    }
+  }
+  const roster = { A: P('A', 'WR'), B: P('B', 'WR'), C: P('C', 'WR') };
+  const { notes } = buildPlayerNotes(roster, logs, 2026);
+  const text = notes.A.join(' ');
+  assert.match(text, /on the field for 83% of his team's offensive snaps/i, text);
+  assert.doesNotMatch(text, /part-time/i, text);
+});
+
+test('a genuinely part-time player is still called part-time', () => {
+  const logs: GameLog[] = [];
+  for (let w = 1; w <= 6; w++) {
+    logs.push(log('SUB', w, { rec_tgt: 2, rec: 1, rec_yd: 12, off_snp: 15, tm_off_snp: 60 }));
+    logs.push(log('STARTER', w, { rec_tgt: 9, rec: 6, rec_yd: 80, off_snp: 58, tm_off_snp: 60 }));
+  }
+  const { notes } = buildPlayerNotes({ SUB: P('SUB', 'WR'), STARTER: P('STARTER', 'WR') }, logs, 2026);
+  assert.match(notes.SUB.join(' '), /part-time role: 25%/i, notes.SUB.join(' '));
+});

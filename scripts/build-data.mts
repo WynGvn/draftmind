@@ -29,6 +29,8 @@ import {
 } from '../src/lib/matchups.ts';
 
 const OUT = process.argv[2] ?? 'public/data';
+/** Last week of the NFL regular season. */
+const LAST_WEEK = 18;
 const CACHE = process.argv[3] ?? '.data-cache';
 const SEASON_GAMES = 17;
 const UA = { 'user-agent': 'Fantasy Scout data builder (github.com)' };
@@ -261,7 +263,8 @@ async function main() {
   // ranks players as if the season restarted, which is not what anyone is deciding.
   const horizonGames =
     state.season_type === 'post' ? 1
-    : state.season_type === 'regular' ? Math.max(1, 18 - Number(state.week ?? 1))
+    // Week 14 of an 18-week season has five games left, not four: this week counts.
+    : state.season_type === 'regular' ? Math.max(1, LAST_WEEK + 1 - Number(state.week ?? 1))
     : SEASON_GAMES;
   console.log(`  projecting ${horizonGames} games (week ${state.week}, ${state.season_type})`);
   const model = projectAll(players, logs, { seasonGames: horizonGames });

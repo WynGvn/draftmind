@@ -160,8 +160,14 @@ const stillQuiet: Writer = (c) => {
 const snapShare: Writer = (c) => {
   const recent = c.log.weeks.slice(-3);
   if (recent.length < 2) return null;
-  const share = c.share('off_snp', recent);
-  if (share <= 0) return null;
+  // His own row carries his team's snap count for that game. Dividing his snaps by the
+  // sum of his team-mates' would count eleven men on every play, which is how a receiver
+  // on the field for 83% of the offence came out at 13%.
+  const mine = recent.reduce((t, g) => t + n(g.stats, 'off_snp'), 0);
+  const team = recent.reduce((t, g) => t + n(g.stats, 'tm_off_snp'), 0);
+  if (team <= 0 || mine <= 0) return null;
+  const share = mine / team;
+  if (share <= 0 || share > 1.05) return null;
   if (share >= 0.8) return `On the field for ${pct(share)} of his team's offensive snaps lately.`;
   if (share <= 0.35) return `A part-time role: ${pct(share)} of his team's offensive snaps lately.`;
   return null;

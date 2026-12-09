@@ -18,6 +18,8 @@ import { POSITIONS, type LeagueSettings, type Player, type Position, type Ranked
 
 const SETTINGS_KEY = 'league-settings-v1';
 const SEASON_GAMES = 17;
+/** Last week of the NFL regular season. */
+const LAST_WEEK = 18;
 
 /** Rough top-of-position season points, used only when no projections are available. */
 const FALLBACK_TOP: Record<Position, number> = { QB: 360, RB: 290, WR: 290, TE: 210, K: 150, DEF: 140 };
@@ -254,7 +256,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const horizonGames = nfl?.season_type === 'post'
     ? 1
     : nfl?.season_type === 'regular'
-      ? Math.max(1, 18 - (nfl?.week ?? 1))
+      // Week 14 of an 18-week season has five games left, not four: this week counts.
+      ? Math.max(1, LAST_WEEK + 1 - (nfl?.week ?? 1))
       : SEASON_GAMES;
   const adpInUse = !seasonUnderway && !!adp;
 
