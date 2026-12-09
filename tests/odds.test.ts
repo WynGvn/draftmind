@@ -1,0 +1,100 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { formatAmerican, holdPercent, impliedProbability, parseKalshi, parseScoreboard, removeVig } from '../src/lib/odds.ts';
+
+const near = (a: number, b: number, tol = 0.002) => assert.ok(Math.abs(a - b) < tol, `${a} vs ${b}`);
+
+test('American odds convert to the probability they imply', () => {
+  near(impliedProbability(-110), 0.5238);
+  near(impliedProbability(100), 0.5);
+  near(impliedProbability(670), 0.1299);
+  near(impliedProbability(-1020), 0.9107);
+  assert.equal(impliedProbability(0), 0);
+});
+
+test('the two sides of a game add up to more than certainty, and that is the vig', () => {
+  const probs = [impliedProbability(-110), impliedProbability(-110)];
+  near(holdPercent(probs), 4.76, 0.01);
+  const fair = removeVig(probs);
+  near(fair[0], 0.5);
+  near(fair[0] + fair[1], 1);
+});
+
+test('removing the vig keeps the favourite the favourite', () => {
+  const fair = removeVig([impliedProbability(-1020), impliedProbability(670)]);
+  near(fair[0] + fair[1], 1);
+  assert.ok(fair[0] > fair[1]);
+  near(fair[0], 0.875, 0.01);
+});
+
+test('American odds are written the way people write them', () => {
+  assert.equal(formatAmerican(-110), '-110');
+  assert.equal(formatAmerican(150), '+150');
+  assert.equal(formatAmerican(null), '–');
+});
+
+const scoreboard = {
+  events: [
+    {
+      id: '401',
+      shortName: 'SF @ LAC',
+      date: '2026-12-18T01:15Z',
+      week: { number: 15 },
+      status: { type: { description: 'Scheduled' } },
+      competitions: [
+        {
+          id: '401',
+          odds: [{ provider: { name: 'Draft Kings' }, details: 'SF -13.5', spread: 13.5, overUnder: 46.5 }],
+          competitors: [
+            { homeAway: 'home', team: { abbreviation: 'LAC' }, records: [{ summary: '1-11' }] },
+            { homeAway: 'away', team: { abbreviation: 'SF' }, records: [{ summary: '11-1' }] },
+          ],
+        },
+      ],
+    },
+  ],
+};
+
+test('a game reads off the scoreboard with its spread and total', () => {
+  const [game] = parseScoreboard(scoreboard);
+  assert.equal(game.name, 'SF @ LAC');
+  assert.equal(game.spread, 13.5);
+  assert.equal(game.favorite, 'SF');
+  assert.equal(game.total, 46.5);
+  assert.equal(game.provider, 'Draft Kings');
+  assert.equal(game.teams.find((t) => t.home)?.abbr, 'LAC');
+  assert.equal(game.hold, null, 'without moneylines there is no margin to quote');
+});
+
+test('the core endpoint adds moneylines, win chances and the margin', () => {
+  const [game] = parseScoreboard(scoreboard, {
+    '401': {
+      provider: { name: 'Draft Kings' }, details: 'SF -13.5', spread: 13.5, overUnder: 46.5,
+      overOdds: -115, underOdds: -104,
+      homeTeamOdds: { moneyLine: 670, spreadOdds: -110 },
+      awayTeamOdds: { moneyLine: -1020, spreadOdds: -110 },
+    },
+  });
+  const home = game.teams.find((t) => t.home)!;
+  const away = game.teams.find((t) => !t.home)!;
+  assert.equal(home.moneyLine, 670);
+  assert.equal(away.moneyLine, -1020);
+  near(away.winChance!, 0.875, 0.01);
+  near(home.winChance! + away.winChance!, 1);
+  assert.ok(game.hold! > 0 && game.hold! < 10, `hold was ${game.hold}`);
+  assert.equal(game.totalOdds.over, -115);
+});
+
+test('Kalshi prices are the midpoint of the book, in cents', () => {
+  const markets = parseKalshi({
+    markets: [
+      { ticker: 'KXNFL-A', title: 'Team A wins', yes_bid: 60, yes_ask: 64, volume: 1200, close_time: '2026-12-18T01:15Z' },
+      { ticker: 'KXNFL-B', title: 'Team B wins', yes_bid: 36, yes_ask: 40, volume: 9000 },
+      { ticker: '', title: 'junk' },
+    ],
+  });
+  assert.equal(markets.length, 2, 'a market with no ticker is dropped');
+  assert.equal(markets[0].ticker, 'KXNFL-B', 'busiest market first');
+  assert.equal(markets[1].yesPrice, 62);
+  assert.equal(markets[1].noPrice, 38);
+});

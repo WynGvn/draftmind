@@ -18,6 +18,7 @@ import { buildNameIndex, organize, parseFeed, type NewsItem } from '../src/lib/n
 import { projectAll, type GameLog, type PlayerProjection } from '../src/lib/projectionEngine.ts';
 import { buildPlayerNotes } from '../src/lib/playerNotes.ts';
 import { espnFilter, espnScoredWeeks, espnUrl, matchEspnToSleeper, parseEspnPlayers } from '../src/lib/espnData.ts';
+import { parseKalshi, parseScoreboard } from '../src/lib/odds.ts';
 import {
   logWeeks, POSITION_QUERY, projectionSeasons, SLEEPER_UNDOCUMENTED, SLEEPER_V1, slimPlayers, slimStats, slimWeek, sumWeeklyProjections,
   statsSeason, type NflState, type RawPlayer, type RawStatRow, type RawWeekRow, type WeekLogRow,
@@ -363,6 +364,54 @@ async function main() {
     return { season: String(state.season), fromWeek: first, weeks: weeks.length, lines, byWeek };
   });
   if (sleeperRos) await write('sleeper-ros.json', { generatedAt: new Date().toISOString(), ...sleeperRos });
+
+  // The betting board: this week's lines, and Kalshi's prices where it lists the game.
+  // A reference screen — see src/lib/odds.ts for why it stops at reporting them.
+  const oddsData = await soft('odds', null, async () => {
+    const week = Number(state.week ?? 1);
+    const board = await json<unknown>(
+      `https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?week=${week}&seasontype=2`,
+    );
+    const events = (board as { events?: { id?: string; competitions?: { id?: string }[] }[] }).events ?? [];
+    // The scoreboard carries the spread and the total; moneylines and the juice on each
+    // side only come from the core endpoint, one call per game.
+    const detail: Record<string, unknown> = {};
+    await Promise.all(
+      events.map(async (e) => {
+        const comp = e.competitions?.[0];
+        if (!e.id || !comp?.id) return;
+        try {
+          const o = await json<{ items?: unknown[] }>(
+            `https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/events/${e.id}/competitions/${comp.id}/odds`,
+          );
+          if (o.items?.length) detail[comp.id] = o.items[0];
+        } catch {
+          // One game without moneylines is not worth failing the board for.
+        }
+      }),
+    );
+    const games = parseScoreboard(board, detail as never);
+    const kalshi = await (async () => {
+      try {
+        const k = await json<unknown>(
+          'https://api.elections.kalshi.com/trade-api/v2/markets?limit=200&status=open&series_ticker=KXNFLGAME',
+        );
+        return parseKalshi(k);
+      } catch (err) {
+        console.warn(`  ! kalshi: ${err instanceof Error ? err.message : err}`);
+        return [];
+      }
+    })();
+    const priced = games.filter((g) => g.total != null || g.spread != null).length;
+    console.log(`  odds: ${games.length} games (${priced} priced), ${kalshi.length} Kalshi markets, week ${week}`);
+    return {
+      week,
+      sources: ['ESPN (DraftKings lines)', ...(kalshi.length ? ['Kalshi'] : [])],
+      games,
+      kalshi: kalshi.slice(0, 60),
+    };
+  });
+  if (oddsData) await write('odds.json', { generatedAt: new Date().toISOString(), ...oddsData });
   await write('meta.json', {
     generatedAt: new Date().toISOString(),
     newsItems: newsData.items.length,
