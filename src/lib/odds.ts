@@ -188,12 +188,17 @@ export function parseKalshi(raw: unknown): KalshiMarket[] {
   for (const m of markets) {
     const bid = num(m.yes_bid);
     const ask = num(m.yes_ask);
-    const mid = bid !== null && ask !== null && ask > 0 ? (bid + ask) / 2 : (bid ?? ask);
+    // A two-sided quote is the best read; a market with only one side, or none yet, falls
+    // back to whatever it last traded at. A listed game that nobody has bet on has no
+    // price at all, and an exchange with no money in it has nothing to tell anyone.
+    const quoted = bid !== null && ask !== null && bid > 0 && ask > 0 ? (bid + ask) / 2 : null;
+    const price = quoted ?? num(m.last_price) ?? null;
+    if (price === null || price <= 0 || price >= 100) continue;
     out.push({
       ticker: String(m.ticker ?? ''),
       title: String(m.title ?? m.ticker ?? ''),
-      yesPrice: mid,
-      noPrice: mid === null ? null : 100 - mid,
+      yesPrice: Math.round(price),
+      noPrice: 100 - Math.round(price),
       volume: num(m.volume) ?? 0,
       closes: typeof m.close_time === 'string' ? m.close_time : null,
     });

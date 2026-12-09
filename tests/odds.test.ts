@@ -98,3 +98,17 @@ test('Kalshi prices are the midpoint of the book, in cents', () => {
   assert.equal(markets[1].yesPrice, 62);
   assert.equal(markets[1].noPrice, 38);
 });
+
+test('a listed game nobody has bet on is left off rather than shown as a dash', () => {
+  const markets = parseKalshi({
+    markets: [
+      // Kalshi lists next week's games before anyone quotes them.
+      { ticker: 'KXNFL-FUTURE', title: 'Team C wins', yes_bid: 0, yes_ask: 0, volume: 0 },
+      { ticker: 'KXNFL-NOQUOTE', title: 'Team D wins', volume: 0 },
+      // One side pulled, but it traded earlier today.
+      { ticker: 'KXNFL-THIN', title: 'Team E wins', yes_bid: 0, yes_ask: 55, last_price: 53, volume: 40 },
+    ],
+  });
+  assert.deepEqual(markets.map((m) => m.ticker), ['KXNFL-THIN']);
+  assert.equal(markets[0].yesPrice, 53, 'falls back to the last traded price');
+});
