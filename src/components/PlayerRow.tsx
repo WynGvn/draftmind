@@ -48,10 +48,13 @@ export const PlayerRow = memo(function PlayerRow({ player, index, primary, secon
   const injury = player.injury?.trim() || null;
   // Out and doubtful are decisions; questionable is a thing to keep an eye on.
   const injuryColor = injury && /out|ir|pup|sus|doubt/i.test(injury) ? colors.danger : colors.warn;
+  // Age is the first thing to go when the line is full: a status, a bye or a headline
+  // all change what you do about this player, and his age does not.
+  const crowded = !!injury || !!byeWeeks?.length || !!newsCount || !!player.update?.playing;
   const meta =
     player.pos === 'DEF'
       ? 'Team defense'
-      : `${photo ? `${player.pos} · ` : ''}${player.team ?? 'FA'}${player.age ? ` · ${player.age}` : ''}`;
+      : `${photo ? `${player.pos} · ` : ''}${player.team ?? 'FA'}${player.age && !crowded ? ` · ${player.age}` : ''}`;
 
   const spoken = [
     player.name,
