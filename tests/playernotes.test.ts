@@ -42,7 +42,7 @@ test('a player who is on the field and still not used says so', () => {
     logs.push(log('STAR', w, { rec_tgt: 11, rec: 8, rec_yd: 110, off_snp: 55 }));
   }
   const { notes } = buildPlayerNotes({ QUIET: P('QUIET', 'WR'), STAR: P('STAR', 'WR') }, logs, 2026);
-  assert.match(notes.QUIET.join(' '), /still quiet despite the playing time/i, notes.QUIET.join(' '));
+  assert.match(notes.QUIET.join(' '), /on the field but not used/i, notes.QUIET.join(' '));
 });
 
 test('every player gets at least one note, including one who has never played', () => {
@@ -105,7 +105,7 @@ test('a player who has been out for weeks is not described in the present tense'
   assert.match(text, /last played in week 9/i, text);
   assert.doesNotMatch(text, /leads the|lately|finding the end zone/i, text);
   // His team-mate, who has played throughout, still gets the present-tense notes.
-  assert.match(notes.MATE.join(' '), /snaps lately|leads the/i, notes.MATE.join(' '));
+  assert.match(notes.MATE.join(' '), /offensive snaps|leads the/i, notes.MATE.join(' '));
 });
 
 test('a committee back is not called part-time in the same breath as leading the backfield', () => {

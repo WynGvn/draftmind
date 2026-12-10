@@ -117,7 +117,7 @@ const trendingUp: Writer = (c) => {
   const b = avg(earlier, key);
   if (b < 1 || a < b * 1.3 || a - b < 1.5) return null;
   const unit = PLURAL[key]?.[1] ?? key;
-  return `Getting more work lately: ${round(a)} ${unit} a game over his last three, up from ${round(b)}.`;
+  return `More work lately: ${round(a)} ${unit} a game over his last three, up from ${round(b)}.`;
 };
 
 const trendingDown: Writer = (c) => {
@@ -142,10 +142,10 @@ const leadsTheGroup: Writer = (c) => {
   const group = GROUP_NAME[c.player.pos] ?? 'his position group';
   const total = sum(recent, key);
   if (rank === 1) {
-    return `Leads the ${group} over the last ${recent.length} games with ${say(key, total)}, ${pct(c.share(key, recent))} of the team's.`;
+    return `Leads the ${group}: ${say(key, total)} in ${recent.length} games, ${pct(c.share(key, recent))} of the team's.`;
   }
   if (rank === 2 && of >= 3) {
-    return `Second in the ${group} over the last ${recent.length} games with ${say(key, total)}.`;
+    return `Second in the ${group}: ${say(key, total)} in ${recent.length} games.`;
   }
   return null;
 };
@@ -160,7 +160,7 @@ const stillQuiet: Writer = (c) => {
   if (a > 3) return null;
   const snaps = avg(recent, 'off_snp');
   if (snaps >= 15) {
-    return `Still quiet despite the playing time: ${round(snaps)} snaps a game over his last three but only ${round(a)} ${PLURAL[key]?.[1] ?? key}.`;
+    return `On the field but not used: ${round(snaps)} snaps a game, ${round(a)} ${PLURAL[key]?.[1] ?? key}.`;
   }
   if (a <= 1.5) return `Barely involved: ${round(a)} ${PLURAL[key]?.[1] ?? key} a game over his last three.`;
   return null;
@@ -178,8 +178,8 @@ const snapShare: Writer = (c) => {
   if (team <= 0 || mine <= 0) return null;
   const share = mine / team;
   if (share <= 0 || share > 1.05) return null;
-  if (share >= 0.8) return `On the field for ${pct(share)} of his team's offensive snaps lately.`;
-  if (share <= 0.35) return `A part-time role: ${pct(share)} of his team's offensive snaps lately.`;
+  if (share >= 0.8) return `On the field for ${pct(share)} of his team's offensive snaps.`;
+  if (share <= 0.35) return `A part-time role: ${pct(share)} of his team's offensive snaps.`;
   return null;
 };
 
@@ -192,7 +192,7 @@ const touchdowns: Writer = (c) => {
   if (opps < 20) return null;
   const recent = w.slice(-4);
   const recentTds = sum(recent, 'rec_td') + sum(recent, 'rush_td');
-  if (recentTds >= 3) return `Finding the end zone: ${round(recentTds)} touchdowns in his last ${recent.length} games.`;
+  if (recentTds >= 3) return `Finding the end zone: ${round(recentTds)} touchdowns in ${recent.length} games.`;
   if (tds === 0) return `No touchdowns yet this season on ${round(opps)} touches and targets.`;
   const rate = tds / opps;
   if (w.length >= 8 && rate < 0.025) {
@@ -209,7 +209,7 @@ const consistency: Writer = (c) => {
   const big = pts.filter((p) => p >= 18).length;
   const dud = pts.filter((p) => p < 7).length;
   if (big >= 2 && dud >= 3) return `Boom or bust: ${big} games over 18 points and ${dud} under 7.`;
-  if (dud === 0 && w.length >= 8) return `Dependable: has not finished under 7 points in any game this season.`;
+  if (dud === 0 && w.length >= 8) return `Dependable: never under 7 points this season.`;
   return null;
 };
 
