@@ -55,7 +55,14 @@ interface RawEvent {
  * it returns HTTP 200 and an empty list for one, which is a tidier way of answering
  * nothing at all — so the days are fetched one by one and merged.
  */
-async function slate(path: string): Promise<{ events: RawEvent[]; raw: { events: RawEvent[] } }> {
+async function slate(path: string, weekly: boolean): Promise<{ events: RawEvent[]; raw: { events: RawEvent[] }; week?: number }> {
+  if (weekly) {
+    const page = await json<{ events: RawEvent[]; week?: { number?: number } }>(
+      `https://site.api.espn.com/apis/site/v2/sports/${path}/scoreboard`,
+    );
+    const events = page.events ?? [];
+    return { events, raw: { events }, week: page.week?.number };
+  }
   const days = Array.from({ length: DAYS }, (_, i) => ymd(new Date(Date.now() + i * 86_400_000)));
   const pages = await Promise.all(
     days.map((date) =>
@@ -76,12 +83,16 @@ async function slate(path: string): Promise<{ events: RawEvent[]; raw: { events:
   return { events, raw: { events } };
 }
 
-async function buildLeague(id: SportId): Promise<{ games: GameOdds[]; kalshi: ReturnType<typeof parseKalshi>; sources: string[] } | null> {
+async function buildLeague(
+  id: SportId,
+): Promise<{ games: GameOdds[]; kalshi: ReturnType<typeof parseKalshi>; week?: number; sources: string[] } | null> {
   const league = ODDS_LEAGUES[id];
   if (!league) return null;
   const [sport, code] = league.path.split('/');
 
-  const { events, raw } = await soft(`${id} scoreboard`, { events: [], raw: { events: [] } }, () => slate(league.path));
+  const { events, raw, week } = await soft(`${id} scoreboard`, { events: [], raw: { events: [] }, week: undefined }, () =>
+    slate(league.path, league.weekly === true),
+  );
   if (!events.length) return null;
 
   // Moneylines and the juice live on the core endpoint, not the scoreboard. For hockey
@@ -116,7 +127,7 @@ async function buildLeague(id: SportId): Promise<{ games: GameOdds[]; kalshi: Re
     : [];
 
   const book = games.find((g) => g.provider)?.provider ?? 'the books';
-  return { games, kalshi, sources: [book, ...(kalshi.length ? ['Kalshi'] : [])] };
+  return { games, kalshi, week, sources: [book, ...(kalshi.length ? ['Kalshi'] : [])] };
 }
 
 async function main() {
@@ -136,13 +147,14 @@ async function main() {
         generatedAt: new Date().toISOString(),
         sport: id,
         sportName: name,
+        ...(built.week ? { week: built.week } : {}),
         sources: built.sources,
         games: built.games,
         kalshi: built.kalshi.slice(0, 40),
       }),
     );
     index[id] = { games: built.games.length, name };
-    console.log(`  ${id}: ${built.games.length} games, ${built.kalshi.length} Kalshi markets`);
+    console.log(`  ${id}: ${built.games.length} games${built.week ? ` (week ${built.week})` : ''}, ${built.kalshi.length} Kalshi markets`);
   }
 
   // Which leagues have a board right now. The app reads this to decide whether the

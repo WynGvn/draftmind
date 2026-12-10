@@ -76,7 +76,8 @@ export default function BetsScreen() {
         <View style={{ marginBottom: 14 }}>
           <Text style={[styles.h1, { marginBottom: 4 }]}>What the market is charging</Text>
           <Text style={styles.muted}>
-            {data?.sportName ?? leagueName}, priced by {data?.sources.join(' and ') ?? 'the books'}
+            {data?.sportName ?? leagueName}
+            {data?.week ? `, week ${data.week}` : ''}, priced by {data?.sources.join(' and ') ?? 'the books'}
             {data?.generatedAt ? `, updated ${timeAgo(data.generatedAt)}` : ''}
           </Text>
           {/*

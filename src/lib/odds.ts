@@ -91,11 +91,21 @@ export interface OddsLeague {
   kalshi?: string;
   /** Three-way markets: a draw is a real result, so it is priced and must be shown. */
   draws?: boolean;
+  /**
+   * Plays a weekly slate rather than a nightly one.
+   *
+   * Basketball and hockey play most nights, so a few days ahead is a board. Football
+   * plays once a week across Thursday to Monday, and asking for the next three days on a
+   * Wednesday returns Thursday night and nothing else — which is how the NFL board came
+   * out with a single game on it. For these, ESPN's own scoreboard already returns the
+   * current week in full, so it is asked plainly and answers with the slate.
+   */
+  weekly?: boolean;
 }
 
 export const ODDS_LEAGUES: Record<string, OddsLeague> = {
-  nfl: { path: 'football/nfl', kalshi: 'KXNFLGAME' },
-  cfb: { path: 'football/college-football' },
+  nfl: { path: 'football/nfl', kalshi: 'KXNFLGAME', weekly: true },
+  cfb: { path: 'football/college-football', weekly: true },
   nba: { path: 'basketball/nba', kalshi: 'KXNBAGAME' },
   wnba: { path: 'basketball/wnba' },
   nhl: { path: 'hockey/nhl', kalshi: 'KXNHLGAME' },
@@ -306,6 +316,8 @@ export interface OddsData {
   /** Which league this board is for, so a screen never shows another sport's games. */
   sport: string;
   sportName: string;
+  /** Week number, for leagues that play weekly. */
+  week?: number;
   /** Named so nobody has to guess where a line came from. */
   sources: string[];
   games: GameOdds[];
