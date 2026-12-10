@@ -1,0 +1,78 @@
+import { Stack, router } from 'expo-router';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import { FONT } from '@/components/typography';
+import { Card, colors, H2, Screen, styles } from '@/components/ui';
+
+function P({ children }: { children: React.ReactNode }) {
+  return <Text style={[styles.text, { marginTop: 8, lineHeight: 20 }]}>{children}</Text>;
+}
+
+/**
+ * What this app does with data, where the numbers come from, and what the odds are not.
+ *
+ * Three different readers need this page: anyone wondering whether the projections can
+ * be trusted, anyone wondering what happens to their information, and App Review.
+ */
+export default function AboutScreen() {
+  return (
+    <Screen>
+      <Stack.Screen options={{ title: 'About' }} />
+      <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 40 }}>
+        <Card>
+          <H2>Your information</H2>
+          <P>
+            Fantasy Scout has no accounts and no sign-in. Your league, your roster and your settings are
+            stored on this device only. Nothing you enter is sent anywhere, and there is no server holding
+            a copy of it.
+          </P>
+          <P>
+            There is no advertising, no analytics and no tracking. The app downloads the same public
+            stats file for everyone and does the work on your device, so there is nothing to collect.
+          </P>
+          <P>Deleting the app deletes everything it knows about you.</P>
+        </Card>
+
+        <Card>
+          <H2>Odds are information, not advice</H2>
+          <P>
+            The Betting tab shows prices that bookmakers and exchanges are publicly quoting, and explains
+            what they mean. It is there to make a number legible, not to tell anyone what to back.
+          </P>
+          <P>
+            Fantasy Scout does not take bets, does not place bets, and has no link to any sportsbook. It
+            makes no betting recommendations and earns nothing from any bet. Betting is for adults, in
+            places where it is legal, and every price shown is set by someone who intends to profit from it.
+          </P>
+        </Card>
+
+        <Card>
+          <H2>Where the numbers come from</H2>
+          <P>
+            Stats, schedules and injury news come from public feeds published by ESPN, Sleeper and the
+            leagues themselves. Odds come from public price feeds including Kalshi. Projections are
+            Fantasy Scout's own, built from those stats; they are estimates and they are often wrong.
+          </P>
+          <P>Rankings and projections are rebuilt every hour.</P>
+        </Card>
+
+        <Card>
+          <H2>Photographs</H2>
+          <P>
+            Many player photographs come from Wikimedia Commons, contributed by photographers who allow
+            anyone to use them provided they are credited. Each photograph is credited on the player's
+            page, and all of them are listed together.
+          </P>
+          <Pressable onPress={() => router.push('/credits')} accessibilityRole="link" hitSlop={8}>
+            <Text style={{ fontFamily: FONT, color: colors.accent, fontWeight: '700', marginTop: 10 }}>Photo credits</Text>
+          </Pressable>
+        </Card>
+
+        <View style={{ height: 8 }} />
+        <Text style={[styles.muted, { textAlign: 'center' }]}>
+          Fantasy Scout is not affiliated with the NFL, NBA, MLB, NHL, WNBA, the Premier League, LaLiga,
+          Serie A, the Bundesliga, Ligue 1, MLS, ESPN or Sleeper.
+        </Text>
+      </ScrollView>
+    </Screen>
+  );
+}

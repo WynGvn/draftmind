@@ -209,6 +209,10 @@ function HomeScreen() {
           <Text style={[styles.muted, { padding: 18, textAlign: 'center' }]}>{newsLoading ? 'Loading headlines…' : 'No headlines yet.'}</Text>
         )}
       </View>
+
+      <Pressable onPress={() => router.push('/about')} accessibilityRole="link" hitSlop={8} style={{ marginTop: 22, marginBottom: 6 }}>
+        <Text style={[styles.muted, { textAlign: 'center' }]}>About, sources and your privacy</Text>
+      </Pressable>
     </ScrollView>
   );
 }

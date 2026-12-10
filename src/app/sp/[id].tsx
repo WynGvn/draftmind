@@ -7,6 +7,7 @@ import { pts, SPhoto, SportGate, StatusTag, useSportBundle } from '@/components/
 import { SNewsCard } from '@/components/sport/SNewsCard';
 import { Card, colors, H2, Screen, styles } from '@/components/ui';
 import { weekValue } from '@/lib/multi/engine';
+import { creditLine, usePhotoCredits } from '@/lib/multi/credits';
 
 function fmt(v: number | undefined, key: string): string {
   if (v == null || !Number.isFinite(v)) return '–';
@@ -21,6 +22,7 @@ function fmt(v: number | undefined, key: string): string {
 export default function SportPlayerScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { sport, data, error, refresh, byId, valued } = useSportBundle();
+  const credits = usePhotoCredits(sport?.id);
   const p = byId.get(id);
   const news = useMemo(() => (data && p ? data.news.filter((n) => n.playerIds.includes(p.id)) : []), [data, p]);
   const vor = valued.find((v) => v.player.id === id)?.vor;
@@ -47,7 +49,13 @@ export default function SportPlayerScreen() {
                   <Text style={styles.muted}>
                     {p.positions.join('/')} · {p.team ?? 'Free agent'}{p.age ? ` · ${p.age} yrs` : ''}
                   </Text>
-                  {p.photo?.includes('wikimedia.org') && <Text style={{ fontFamily: FONT, color: colors.muted, fontSize: 10 }}>Photo: Wikipedia / Wikimedia Commons</Text>}
+                  {p.photo && credits[p.photo] && (
+                    // CC-BY and CC-BY-SA both require the photographer's name and the
+                    // licence, so this line is a condition of showing the picture at all.
+                    <Text style={{ fontFamily: FONT, color: colors.muted, fontSize: 10 }} accessibilityLabel={creditLine(credits[p.photo])}>
+                      {creditLine(credits[p.photo])}
+                    </Text>
+                  )}
                   <Text style={[styles.muted, { marginTop: 2 }]}>#{p.rank} overall · {p.pos}{p.posRank}{p.owned != null ? ` · ${p.owned}% owned in FPL` : ''}</Text>
                 </View>
               </Card>

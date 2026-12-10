@@ -167,6 +167,10 @@ export function SportHome() {
               </>
             )}
           </SportGate>
+
+          <Pressable onPress={() => router.push('/about')} accessibilityRole="link" hitSlop={8} style={{ marginTop: 22, marginBottom: 6 }}>
+            <Text style={[styles.muted, { textAlign: 'center' }]}>About, sources and your privacy</Text>
+          </Pressable>
         </View>
       </ScrollView>
     </View>

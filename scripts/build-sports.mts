@@ -14,6 +14,7 @@ import { projectPlayers, type RawSPlayer } from '../src/lib/multi/project.ts';
 import type { SNews, SportData } from '../src/lib/multi/types.ts';
 import { fantasyPoints, SPORTS, type SportId } from '../src/lib/sports.ts';
 import { fillFocus } from './photoFocus.mts';
+import { fetchCredits } from './photoCredit.mts';
 
 const OUT = join(process.argv[2] ?? 'public/data', 'sports');
 const CACHE = process.argv[3] ?? '.data-cache';
@@ -1349,6 +1350,17 @@ async function buildOne(id: Exclude<SportId, 'nfl'>) {
     sources: [...b.sources, ...news.sources],
   };
   await writeFile(join(OUT, `${id}.json`), JSON.stringify(data));
+
+  // Who took these photographs. Almost all are CC-BY or CC-BY-SA, which are free to use
+  // and require the photographer to be named, so the app ships the credits alongside the
+  // pictures. Kept in a file of its own: it is only read on the screen that shows it.
+  await soft(`${id} photo credits`, undefined, async () => {
+    const credits = await fetchCredits(players.map((p) => p.photo).filter((u): u is string => !!u), CACHE);
+    const byUrl: Record<string, { artist: string; licence: string; licenceUrl: string | null; page: string }> = {};
+    for (const [url, c] of credits) byUrl[url] = c;
+    await writeFile(join(OUT, `credits-${id}.json`), JSON.stringify({ generatedAt: new Date().toISOString(), credits: byUrl }));
+    console.log(`  photo credits: ${credits.size} of ${players.filter((p) => p.photo).length} photos attributed`);
+  });
   console.log(`  ${id}: ${players.length} players, ${news.items.length} news, ${b.phase}, ${Object.keys(b.week).length} teams playing this week (${((Date.now() - started) / 1000).toFixed(1)}s)`);
 }
 
