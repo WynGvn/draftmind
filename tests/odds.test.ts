@@ -197,7 +197,27 @@ test('a soccer game splits three ways, because a draw is a result', () => {
   // Dropping the draw would inflate both teams by about a third.
   assert.ok(away.winChance! < 0.45, `away at ${away.winChance} looks like a two-way split`);
   near(game.draw!.chance!, 0.268, 0.01);
-  assert.equal(game.spread, null, 'soccer posts no spread, so none should be invented');
+  assert.equal(game.spread, null, 'a goal handicap is not the point spread this app explains');
+  assert.equal(game.favorite, null);
+});
+
+test('a half-goal handicap is not shown as a point spread', () => {
+  // ESPN returns spread 0.5 on three-way cards. Rendered like an NFL line it reads as
+  // "wins by 5 or more against half a goal", which is nonsense.
+  const [game] = parseScoreboard({
+    events: [{
+      id: '7', shortName: 'BRE @ FUL',
+      competitions: [{
+        id: '7',
+        odds: [{ details: 'BRE -0.5', spread: 0.5, overUnder: 2.5,
+          homeTeamOdds: { moneyLine: 200 }, awayTeamOdds: { moneyLine: 130 }, drawOdds: { moneyLine: 255 } }],
+        competitors: [{ homeAway: 'home', team: { abbreviation: 'FUL' } }, { homeAway: 'away', team: { abbreviation: 'BRE' } }],
+      }],
+    }],
+  });
+  assert.equal(game.spread, null);
+  assert.equal(game.favorite, null);
+  assert.equal(game.total, 2.5, 'the goal total is real and stays');
 });
 
 test('a two-way game still has no draw attached to it', () => {

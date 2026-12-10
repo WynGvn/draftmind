@@ -215,8 +215,15 @@ export function parseScoreboard(raw: unknown, detail: Record<string, RawOdds | u
 
     // ESPN writes the spread from the home team's point of view and the favorite is
     // flagged separately; "SF -13.5" in `details` is the plain-language version.
-    const favorite = odds?.details?.split(' ')[0] ?? null;
-    const spread = odds?.spread != null ? Math.abs(odds.spread) : null;
+    //
+    // Not on a three-way card. ESPN returns a 0.5 there, which is a goal handicap and
+    // not the point spread this app explains — "only wins by 5 or more" means nothing
+    // against half a goal, and a soccer game is already fully described by three prices
+    // and a goal total. Showing it would be a number nobody asked for and few would read
+    // correctly.
+    const threeWay = drawMl !== null;
+    const favorite = threeWay ? null : (odds?.details?.split(' ')[0] ?? null);
+    const spread = threeWay || odds?.spread == null ? null : Math.abs(odds.spread);
 
     out.push({
       id: event.id ?? '',
