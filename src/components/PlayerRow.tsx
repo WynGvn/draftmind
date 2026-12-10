@@ -114,7 +114,7 @@ export const PlayerRow = memo(function PlayerRow({ player, index, primary, secon
         number given any size. The other is reference, and sits under it quietly.
       */}
       {(primary || secondary) && (
-        <View style={{ alignItems: 'flex-end', minWidth: 62 }}>
+        <View style={{ alignItems: 'flex-end', minWidth: 58, marginLeft: 4 }}>
           {primary && (
             <>
               <Text style={{ fontFamily: FONT, color: colors.text, fontWeight: '800', fontSize: 17, fontVariant: ['tabular-nums'] }}>
@@ -124,8 +124,9 @@ export const PlayerRow = memo(function PlayerRow({ player, index, primary, secon
             </>
           )}
           {secondary && (
-            <Text style={{ fontFamily: FONT, color: colors.muted, fontSize: 11, marginTop: primary ? 2 : 0, fontVariant: ['tabular-nums'] }} numberOfLines={1}>
-              {secondary.value} {secondary.label}
+            <Text style={{ fontFamily: FONT, color: colors.muted, fontSize: 11, marginTop: primary ? 3 : 0, fontVariant: ['tabular-nums'] }} numberOfLines={1}>
+              {secondary.value}
+              <Text style={{ fontSize: 9 }}> {secondary.label}</Text>
             </Text>
           )}
         </View>

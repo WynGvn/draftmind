@@ -47,7 +47,7 @@ function PlayersScreen() {
       note={playerNotes?.players[item.id]?.notes[0]}
       photo
       byeWeeks={byesFor(item.id)}
-      secondary={stats ? { label: `${stats.season} pts`, value: seasonPoints(item.id).toFixed(1) } : undefined}
+      secondary={stats ? { label: 'pts so far', value: seasonPoints(item.id).toFixed(1) } : undefined}
       primary={
         sort === 'value'
           ? { label: 'value', value: `${item.vor > 0 ? '+' : ''}${item.vor.toFixed(0)}` }
