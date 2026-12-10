@@ -25,31 +25,51 @@ export function posColor(sport: SportConfig, pos: string): string {
   return POS_COLORS[(i < 0 ? 0 : i) % POS_COLORS.length];
 }
 
+/**
+ * A player's photo, cropped so his face survives.
+ *
+ * Soccer is why this is not just `resizeMode="cover"`. Those photos come from wherever
+ * one exists — a league studio portrait, a Wikipedia infobox, a touchline shot — so they
+ * arrive in every proportion, and `cover` centres the crop, which on anything taller
+ * than it is wide takes the slice out of the top of the head. The face is the one thing
+ * reliably in the upper half of a photo of a person.
+ *
+ * So the image is measured as it loads and placed by hand: centred left to right, and
+ * vertically positioned so only {@link HEAD_BIAS} of what has to go comes off the top.
+ * Until it loads there is nothing to measure, so it falls back to plain `cover`.
+ */
+const HEAD_BIAS = 0.15;
+
 export function SPhoto({ player, sport, size = 44 }: { player: SPlayer; sport: SportConfig; size?: number }) {
   const [failed, setFailed] = useState(false);
+  const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
   const c = posColor(sport, player.pos);
+
+  let fitted: { width: number; height: number; top: number; left: number } | null = null;
+  if (sport.photoAlign === 'head' && natural && natural.w > 0 && natural.h > 0) {
+    const scale = Math.max(size / natural.w, size / natural.h);
+    const width = natural.w * scale;
+    const height = natural.h * scale;
+    fitted = { width, height, top: -(height - size) * HEAD_BIAS, left: -(width - size) / 2 };
+  }
+
   return (
     <View
       style={{
         width: size, height: size, borderRadius: size * 0.22, overflow: 'hidden', backgroundColor: c + '22',
-        borderWidth: 2, borderColor: c, alignItems: 'center',
-        justifyContent: sport.photoAlign === 'top' ? 'flex-start' : 'center',
+        borderWidth: 2, borderColor: c, alignItems: 'center', justifyContent: 'center',
       }}
     >
       {player.photo && !failed ? (
-        // A portrait cropped to a square loses something; which end it loses is a
-        // choice. Centring takes it off the top and the bottom equally, which on a
-        // 110×140 Premier League portrait means the top of the player's head. Pinning
-        // the photo to the top of the frame spends the whole crop on his chest instead.
         <Image
           source={{ uri: player.photo }}
           onError={() => setFailed(true)}
-          style={
-            sport.photoAlign === 'top'
-              ? { position: 'absolute', top: 0, width: size, height: size * 1.3 }
-              : { width: size, height: size }
-          }
-          resizeMode={sport.photoAlign === 'top' ? 'contain' : 'cover'}
+          onLoad={(e) => {
+            const src = (e.nativeEvent as { source?: { width?: number; height?: number } } | undefined)?.source;
+            if (src?.width && src?.height) setNatural({ w: src.width, h: src.height });
+          }}
+          style={fitted ? { position: 'absolute', ...fitted } : { width: size, height: size }}
+          resizeMode="cover"
           accessibilityLabel={player.name}
         />
       ) : (

@@ -44,14 +44,16 @@ export interface SportConfig {
   altPositions?: string[];
   altStatColumns?: [string, string][];
   /**
-   * Where to crop a portrait photo that is taller than the square it sits in.
+   * Where to crop a photo that does not match the square it sits in.
    *
-   * The default centres it, which is right for the square-ish headshots most leagues
-   * publish. The Premier League's are 110×140 studio portraits with the player's head
-   * near the top, and centring one slices the crown off. Those are pinned to the top of
-   * the frame instead, so the whole head and a little air above it survive the crop.
+   * The default centres it, which suits the standardised head-and-shoulders portraits
+   * most leagues publish. Soccer photos come from wherever one exists — a league studio
+   * portrait, a Wikipedia infobox, a touchline photograph — so they arrive in every
+   * shape, and the one thing they have in common is that the face is in the upper half.
+   * Centring a tall photo takes the crop off the top, which is the only part that has to
+   * survive. 'head' measures the image and spends most of the crop on the bottom.
    */
-  photoAlign?: 'top' | 'center';
+  photoAlign?: 'head' | 'center';
 }
 
 const SOCCER_SCORING: ScoringRule[] = [
@@ -71,6 +73,9 @@ const SOCCER_SCORING: ScoringRule[] = [
 const SOCCER_BASE = {
   group: 'Soccer' as const,
   icon: 'soccer',
+  // Soccer photos come from wherever one exists and arrive in every shape; the face is
+  // the one thing reliably in the upper half, so the crop comes off the bottom.
+  photoAlign: 'head' as const,
   positions: ['GK', 'DEF', 'MID', 'FWD'],
   slots: [
     { slot: 'GK', eligible: ['GK'], count: 1 },
@@ -287,7 +292,7 @@ export const SPORTS: Record<SportId, SportConfig> = {
     ],
   },
   epl: {
-    id: 'epl', name: 'Premier League', short: 'EPL', color: '#A969E0', ...SOCCER_BASE, photoAlign: 'top',
+    id: 'epl', name: 'Premier League', short: 'EPL', color: '#A969E0', ...SOCCER_BASE,
     // The official Fantasy Premier League scoring, bonus points included.
     scoring: [{ stat: 'fpl', label: 'Official Fantasy Premier League points (bonus included)', points: 1 }],
   },

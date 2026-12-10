@@ -1119,6 +1119,57 @@ async function wikiPhotos(names: string[], sportWords: RegExp, key: string): Pro
   return out;
 }
 
+/**
+ * Wikidata's own picture of a person, for players whose Wikipedia article has none.
+ *
+ * An article and a photograph are separate things: plenty of these players have a page
+ * with no image in the infobox while Wikidata holds a file for them. The search is
+ * gated on the entity describing a footballer, because searching a name alone will
+ * cheerfully return a different person entirely — asking Spanish Wikipedia about one
+ * Ligue 1 squad returned Nathan, son of David.
+ */
+async function wikidataPhoto(name: string): Promise<string | null> {
+  const found = await json<{ search?: { id: string; description?: string }[] }>(
+    `https://www.wikidata.org/w/api.php?action=wbsearchentities&format=json&language=en&type=item&limit=3&search=${encodeURIComponent(name)}`,
+  );
+  for (const hit of found.search ?? []) {
+    if (!/footballer|soccer/i.test(hit.description ?? '')) continue;
+    const claims = await json<{ claims?: { P18?: { mainsnak?: { datavalue?: { value?: string } } }[] } }>(
+      `https://www.wikidata.org/w/api.php?action=wbgetclaims&format=json&property=P18&entity=${hit.id}`,
+    );
+    const file = claims.claims?.P18?.[0]?.mainsnak?.datavalue?.value;
+    if (file) return `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(file)}?width=320`;
+  }
+  return null;
+}
+
+/**
+ * A photograph on Wikimedia Commons that nothing has linked to an article yet.
+ *
+ * Commons holds files for players who have no infobox picture, but its search matches
+ * anything whose description mentions the name, and that is how you end up putting a
+ * squad photo captioned "all participants" on one man's card, or a file called
+ * DSC_5407.jpg on another's. Only a file whose own title carries the player's name is
+ * accepted — it is a narrow rule that throws away real photos, and the alternative is
+ * showing somebody a picture of the wrong person.
+ */
+async function commonsPhoto(name: string): Promise<string | null> {
+  const data = await json<{
+    query?: { pages?: Record<string, { title?: string; imageinfo?: { thumburl?: string }[] }> };
+  }>(
+    `https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=5` +
+      `&gsrsearch=${encodeURIComponent(`"${name}"`)}&prop=imageinfo&iiprop=url&iiurlwidth=320`,
+  );
+  const wanted = normalizeName(name);
+  for (const page of Object.values(data.query?.pages ?? {})) {
+    const title = (page.title ?? '').replace(/^File:/, '').replace(/\.[a-z0-9]+$/i, '');
+    if (!normalizeName(title).includes(wanted)) continue;
+    const url = page.imageinfo?.[0]?.thumburl;
+    if (url) return url;
+  }
+  return null;
+}
+
 async function fillPhotos(raw: RawSPlayer[], sportWords: RegExp, key: string) {
   const need = raw.filter((p) => !p.photo && p.gp > 0);
   if (!need.length) return;
@@ -1132,6 +1183,40 @@ async function fillPhotos(raw: RawSPlayer[], sportWords: RegExp, key: string) {
     }
   }
   console.log(`  photos from Wikipedia: ${n} of ${need.length}`);
+
+  // Whoever Wikipedia's infobox could not supply, try Wikidata and then Commons. Both
+  // are a request or two per player, so a run takes a bounded bite and the rest keep
+  // until the next one; a cache stops a miss being paid for twice in the same week.
+  if (!sportWords.source.includes('football')) return;
+  const stillMissing = need.filter((p) => !p.photo).sort((a, b) => b.gp - a.gp);
+  if (!stillMissing.length) return;
+  const extraFile = join(CACHE, `sports-photos-extra-${key}.json`);
+  let extra: Record<string, { url: string | null; at: number }> = {};
+  try {
+    extra = JSON.parse(await readFile(extraFile, 'utf8'));
+  } catch {
+    // first run
+  }
+  const RETRY = 5 * 86_400_000;
+  const todo = stillMissing.filter((p) => !extra[p.name] || (!extra[p.name].url && Date.now() - extra[p.name].at > RETRY));
+  let found = 0;
+  // Most-played first, so the players anybody actually looks at are served first.
+  for (const p of todo.slice(0, 120)) {
+    const url =
+      (await soft(`wikidata ${p.name}`, null, () => wikidataPhoto(p.name))) ??
+      (await soft(`commons ${p.name}`, null, () => commonsPhoto(p.name)));
+    extra[p.name] = { url, at: Date.now() };
+    if (url) found++;
+    await new Promise((r) => setTimeout(r, 120));
+  }
+  for (const p of stillMissing) {
+    const hit = extra[p.name]?.url;
+    if (hit) p.photo = hit;
+  }
+  await mkdir(CACHE, { recursive: true });
+  await writeFile(extraFile, JSON.stringify(extra));
+  const total = raw.filter((x) => x.photo).length;
+  console.log(`  photos from Wikidata/Commons: ${found} new this run, ${total} of ${raw.length} players now have one`);
 }
 
 // ---------- News ----------
