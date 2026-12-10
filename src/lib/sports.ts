@@ -43,6 +43,15 @@ export interface SportConfig {
   /** Stats shown for a second kind of player (goalies, pitchers). */
   altPositions?: string[];
   altStatColumns?: [string, string][];
+  /**
+   * Where to crop a portrait photo that is taller than the square it sits in.
+   *
+   * The default centres it, which is right for the square-ish headshots most leagues
+   * publish. The Premier League's are 110×140 studio portraits with the player's head
+   * near the top, and centring one slices the crown off. Those are pinned to the top of
+   * the frame instead, so the whole head and a little air above it survive the crop.
+   */
+  photoAlign?: 'top' | 'center';
 }
 
 const SOCCER_SCORING: ScoringRule[] = [
@@ -278,7 +287,7 @@ export const SPORTS: Record<SportId, SportConfig> = {
     ],
   },
   epl: {
-    id: 'epl', name: 'Premier League', short: 'EPL', color: '#A969E0', ...SOCCER_BASE,
+    id: 'epl', name: 'Premier League', short: 'EPL', color: '#A969E0', ...SOCCER_BASE, photoAlign: 'top',
     // The official Fantasy Premier League scoring, bonus points included.
     scoring: [{ stat: 'fpl', label: 'Official Fantasy Premier League points (bonus included)', points: 1 }],
   },

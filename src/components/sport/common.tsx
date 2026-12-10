@@ -32,11 +32,26 @@ export function SPhoto({ player, sport, size = 44 }: { player: SPlayer; sport: S
     <View
       style={{
         width: size, height: size, borderRadius: size * 0.22, overflow: 'hidden', backgroundColor: c + '22',
-        borderWidth: 2, borderColor: c, alignItems: 'center', justifyContent: 'center',
+        borderWidth: 2, borderColor: c, alignItems: 'center',
+        justifyContent: sport.photoAlign === 'top' ? 'flex-start' : 'center',
       }}
     >
       {player.photo && !failed ? (
-        <Image source={{ uri: player.photo }} onError={() => setFailed(true)} style={{ width: size, height: size }} resizeMode="cover" accessibilityLabel={player.name} />
+        // A portrait cropped to a square loses something; which end it loses is a
+        // choice. Centring takes it off the top and the bottom equally, which on a
+        // 110×140 Premier League portrait means the top of the player's head. Pinning
+        // the photo to the top of the frame spends the whole crop on his chest instead.
+        <Image
+          source={{ uri: player.photo }}
+          onError={() => setFailed(true)}
+          style={
+            sport.photoAlign === 'top'
+              ? { position: 'absolute', top: 0, width: size, height: size * 1.3 }
+              : { width: size, height: size }
+          }
+          resizeMode={sport.photoAlign === 'top' ? 'contain' : 'cover'}
+          accessibilityLabel={player.name}
+        />
       ) : (
         <Silhouette size={size} />
       )}

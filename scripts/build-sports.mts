@@ -8,6 +8,7 @@
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { normalizeName } from '../src/lib/espnData.ts';
 import { normalizeText, parseFeed } from '../src/lib/newsParse.ts';
 import { projectPlayers, type RawSPlayer } from '../src/lib/multi/project.ts';
 import type { SNews, SportData } from '../src/lib/multi/types.ts';
@@ -108,6 +109,42 @@ async function espnInjuries(path: string): Promise<Map<string, { status: string;
     }
   }
   return map;
+}
+
+/**
+ * Every headshot ESPN has for a league, keyed by the player's name.
+ *
+ * ESPN publishes these per team roster rather than in one list, so this walks the teams.
+ * The name is the only key shared with the rest of the build — ESPN's athlete ids have
+ * nothing to do with MLBAM's — so it is normalised the same way on both sides.
+ */
+async function espnHeadshots(path: string): Promise<Map<string, string>> {
+  const base = `https://site.api.espn.com/apis/site/v2/sports/${path}`;
+  const teams = await json<{ sports?: { leagues?: { teams?: { team?: { id?: string } }[] }[] }[] }>(`${base}/teams`);
+  const ids = (teams.sports?.[0]?.leagues?.[0]?.teams ?? []).map((t) => t.team?.id).filter((id): id is string => !!id);
+  const out = new Map<string, string>();
+  await pool(ids, 6, async (id) => {
+    const roster = await soft(`${path} roster ${id}`, { athletes: [] }, () =>
+      json<{ athletes?: unknown }>(`${base}/teams/${id}/roster`),
+    );
+    const groups = (roster.athletes ?? []) as { items?: EspnAthlete[] }[] | EspnAthlete[];
+    const players: EspnAthlete[] = Array.isArray(groups) && (groups as { items?: unknown }[])[0]?.items
+      ? (groups as { items?: EspnAthlete[] }[]).flatMap((g) => g.items ?? [])
+      : (groups as EspnAthlete[]);
+    for (const a of players) {
+      const href = a.headshot?.href;
+      const name = a.displayName ?? a.fullName;
+      if (href && name) out.set(normalizeName(name), href);
+    }
+  });
+  console.log(`  ${path}: ${out.size} ESPN headshots across ${ids.length} teams`);
+  return out;
+}
+
+interface EspnAthlete {
+  displayName?: string;
+  fullName?: string;
+  headshot?: { href?: string };
 }
 
 function teamGamesFrom(raw: RawSPlayer[]): Record<string, number> {
@@ -515,7 +552,18 @@ async function mlb(): Promise<Built> {
     offseason ? Promise.resolve(new Map()) : soft('mlb injuries', new Map(), () => espnInjuries('baseball/mlb')),
   ]);
   const abbr = new Map(teams.teams.map((t) => [t.id, t.abbreviation]));
-  const photo = (id: number) => `https://img.mlbstatic.com/mlb-photos/image/upload/d_people:generic:headshot:67:current.png/w_120,q_auto:best/v1/people/${id}/headshot/67/current`;
+  // Baseball photos come from ESPN, matched by name.
+  //
+  // MLB's own image service looks like the obvious source and is a dead end: every URL
+  // it answers returns the same generic shield. Aaron Judge and Shohei Ohtani come back
+  // as pixel-identical placeholders, which is why the whole league showed silhouettes
+  // while technically having a photo for all 1200 players. ESPN's headshots are real
+  // and cover about nine in ten of a roster, but they are keyed by ESPN's own athlete
+  // id rather than the MLBAM id the rest of this build uses, so the link is the name.
+  const espnPhotos = await soft('mlb espn headshots', new Map<string, string>(), () =>
+    espnHeadshots('baseball/mlb'),
+  );
+  const photo = (name: string) => espnPhotos.get(normalizeName(name)) ?? null;
   const raw: RawSPlayer[] = [];
   const hitterIds = new Set<number>();
   for (const s of hitting.stats[0]?.splits ?? []) {
@@ -540,7 +588,7 @@ async function mlb(): Promise<Built> {
       positions: pos === 'DH' ? ['DH'] : [pos],
       status: inj?.status ?? null,
       injury: inj?.injury ?? null,
-      photo: photo(s.player.id),
+      photo: photo(s.player.fullName),
       gp,
       totals,
       display: { avg: num(st.avg), ops: num(st.ops) },
@@ -561,7 +609,7 @@ async function mlb(): Promise<Built> {
       positions: [pos],
       status: inj?.status ?? null,
       injury: inj?.injury ?? null,
-      photo: photo(s.player.id),
+      photo: photo(s.player.fullName),
       gp,
       totals: { gp, outs, k: num(st.strikeOuts), w: num(st.wins), sv: num(st.saves), er: num(st.earnedRuns), ha: num(st.hits), bba: num(st.baseOnBalls) },
       display: { ip: outs / 3, era: num(st.era), whip: num(st.whip) },
@@ -994,15 +1042,20 @@ async function cfb(): Promise<Built> {
 let wikiQueue: Promise<unknown> = Promise.resolve();
 
 async function wikiPhotos(names: string[], sportWords: RegExp, key: string): Promise<Map<string, string>> {
-  const file = join(CACHE, `sports-photos-${key}.json`);
+  // v2: the previous cache filled with nulls for players Wikipedia does have, and a
+  // week-long memory of a wrong answer meant a whole league's worth of misses stuck.
+  // Of forty Ligue 1 players carrying no photo, twenty-nine resolve on a fresh ask.
+  const file = join(CACHE, `sports-photos-v2-${key}.json`);
   let known: Record<string, { url: string | null; at: number }> = {};
   try {
     known = JSON.parse(await readFile(file, 'utf8'));
   } catch {
     // first run
   }
-  const WEEK = 7 * 86_400_000;
-  const todo = [...new Set(names)].filter((n) => !known[n] || (!known[n].url && Date.now() - known[n].at > WEEK)).slice(0, 600);
+  // A miss is worth re-asking sooner than a hit is worth re-checking: players acquire
+  // Wikipedia photos, and a run that was rate-limited should not cost a league a week.
+  const RETRY_MISS = 2 * 86_400_000;
+  const todo = [...new Set(names)].filter((n) => !known[n] || (!known[n].url && Date.now() - known[n].at > RETRY_MISS)).slice(0, 900);
   const ask = async (titles: string[]) => {
     const url = `https://en.wikipedia.org/w/api.php?action=query&format=json&prop=pageimages%7Cdescription&piprop=thumbnail&pithumbsize=240&redirects=1&titles=${encodeURIComponent(titles.join('|'))}`;
     const data = await json<{
