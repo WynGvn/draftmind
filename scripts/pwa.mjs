@@ -40,6 +40,37 @@ const tags = [
 ].join('\n    ');
 if (!html.includes('apple-mobile-web-app-capable')) html = html.replace('</head>', `    ${tags}\n  </head>`);
 
+// Hold the page still when the keyboard opens.
+//
+// Tap a search box on a phone and iOS shrinks the visible area. If the document is even
+// slightly taller than what is left, Safari scrolls it — the header goes off the top and
+// the tab bar off the bottom — instead of scrolling only the list under your finger.
+//
+// Expo's own reset sets `body { overflow: hidden }`, which is not enough on iOS: the
+// page still moves. `position: fixed` on the body is what actually pins it, and
+// `interactive-widget=resizes-content` asks the browser to resize the page rather than
+// slide it, which is the same fix stated to the browser instead of imposed on it. Not
+// every browser honors that yet, hence both.
+//
+// This is patched in here rather than written in src/app/+html.tsx because this app
+// exports with `web.output: "single"`, and Expo ignores +html.tsx in that mode — it
+// serves its own shell, which is where the expo-reset block below comes from.
+html = html.replace(
+  /<meta name="viewport"[^>]*>/,
+  '<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, shrink-to-fit=no, interactive-widget=resizes-content">',
+);
+if (!html.includes('id="fs-viewport-lock"')) {
+  html = html.replace(
+    '</head>',
+    `    <style id="fs-viewport-lock">
+      html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
+      /* Height alone does not hold iOS still once the keyboard is up; this does. */
+      body { position: fixed; inset: 0; width: 100%; -webkit-text-size-adjust: 100%; }
+      #root { height: 100%; display: flex; flex-direction: column; overflow: hidden; }
+    </style>\n  </head>`,
+  );
+}
+
 // The loading screen. It goes in ahead of everything so the first paint is the brand and
 // not a blank page, and the page colour is set on <html> too in case the body is replaced
 // before React mounts.
