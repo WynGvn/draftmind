@@ -25,6 +25,7 @@ import {
 import type { Player, StatLine } from '../src/lib/types.ts';
 import { applyStatus, statusFromNews } from '../src/lib/newsStatus.ts';
 import {
+import { updateAccuracy } from './accuracyStore.mts';
   aggregateCoverage, buildMatchups, defenseVsPosition, opponentMap, parseCsv, parseGames, type Defender,
 } from '../src/lib/matchups.ts';
 
@@ -363,6 +364,25 @@ async function main() {
     return { season: String(state.season), fromWeek: first, weeks: weeks.length, lines, byWeek };
   });
   if (sleeperRos) await write('sleeper-ros.json', { generatedAt: new Date().toISOString(), ...sleeperRos });
+
+  // How wrong last week's projections were — ours, ESPN's and Sleeper's, measured
+  // against what the players actually scored. Nobody has to enter anything: the build
+  // keeps a snapshot of every source's numbers from before kickoff and grades it after.
+  await soft('accuracy', undefined, () =>
+    updateAccuracy({
+      season,
+      week: Number(state.week ?? 0),
+      seasonType: state.season_type,
+      model,
+      espnLines: espnData?.lines ?? null,
+      sleeperByWeek: sleeperRos?.byWeek ?? null,
+      positions: Object.fromEntries(Object.entries(players).map(([id, p]) => [id, p.pos])),
+      logs,
+      cacheDir: CACHE,
+      outDir: OUT,
+      liveSite: process.env.LIVE_SITE,
+    }),
+  );
 
   await write('meta.json', {
     generatedAt: new Date().toISOString(),

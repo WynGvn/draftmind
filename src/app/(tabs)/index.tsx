@@ -210,7 +210,10 @@ function HomeScreen() {
         )}
       </View>
 
-      <Pressable onPress={() => router.push('/about')} accessibilityRole="link" hitSlop={8} style={{ marginTop: 22, marginBottom: 6 }}>
+      <Pressable onPress={() => router.push('/accuracy')} accessibilityRole="link" hitSlop={8} style={{ marginTop: 22 }}>
+        <Text style={[styles.muted, { textAlign: 'center' }]}>How accurate are these projections?</Text>
+      </Pressable>
+      <Pressable onPress={() => router.push('/about')} accessibilityRole="link" hitSlop={8} style={{ marginTop: 10, marginBottom: 6 }}>
         <Text style={[styles.muted, { textAlign: 'center' }]}>About, sources and your privacy</Text>
       </Pressable>
     </ScrollView>

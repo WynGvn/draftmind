@@ -53,6 +53,9 @@ export default function AboutScreen() {
             Fantasy Scout's own, built from those stats; they are estimates and they are often wrong.
           </P>
           <P>Rankings and projections are rebuilt every hour.</P>
+          <Pressable onPress={() => router.push('/accuracy')} accessibilityRole="link" hitSlop={8}>
+            <Text style={{ fontFamily: FONT, color: colors.accent, fontWeight: '700', marginTop: 10 }}>How accurate have they been?</Text>
+          </Pressable>
         </Card>
 
         <Card>

@@ -47,7 +47,7 @@ jobs:
           restore-keys: game-logs-
 
       - name: Build data (players, stats, news, ADP, projections)
-        run: node --experimental-strip-types scripts/build-data.mts public/data .data-cache
+        run: LIVE_SITE=https://wyngvn.github.io/${{ github.event.repository.name }} node --experimental-strip-types scripts/build-data.mts public/data .data-cache
 
       # Soccer badges are framed on the player's face, which means reading the photo's
       # pixels during the build. The runner image has carried ImageMagick, then not, so
