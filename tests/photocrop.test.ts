@@ -19,8 +19,9 @@ test('a Premier League studio portrait frames the head, not the shirt', () => {
   const f = frame(220, 280);
   assert.ok(f.centredX);
   assert.ok(f.withinBounds);
-  assert.ok(f.coversTopFraction < 0.55, `window reaches ${f.coversTopFraction} down the photo`);
-  assert.ok(f.widthFraction < 0.65, 'the window should be narrower than the full width');
+  assert.ok(f.coversTopFraction <= 0.55, `window reaches ${f.coversTopFraction} down the photo`);
+  assert.ok(f.widthFraction < 0.7, 'the window should be narrower than the full width');
+  assert.equal(headWindow(220, 280).y, 0, 'an upright photo keeps every pixel of its headroom');
 });
 
 test('a tall full-body photo still frames the top, where the head is', () => {

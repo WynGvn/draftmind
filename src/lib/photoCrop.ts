@@ -18,12 +18,14 @@
  */
 export function headWindow(w: number, h: number): { side: number; x: number; y: number } {
   const upright = h / w >= 1.1;
-  // Of the width of an upright photo, head and shoulders occupy a bit over half.
-  const side = upright ? Math.min(w * 0.58, h) : Math.min(w, h) * 0.92;
+  // Of the width of an upright photo, head and shoulders occupy about two thirds.
+  const side = upright ? Math.min(w * 0.64, h) : Math.min(w, h) * 0.92;
   return {
     side,
     x: (w - side) / 2,
-    // A little air above the head, and never past the bottom of the image.
-    y: Math.max(0, Math.min(h * 0.03, h - side)),
+    // Start at the very top of an upright photo. Whatever air the photographer left
+    // above the player's head is the only headroom there is, and shaving even a few
+    // per cent off it was enough to clip the top of the hair on tightly framed sources.
+    y: upright ? 0 : Math.max(0, Math.min(h * 0.02, h - side)),
   };
 }
