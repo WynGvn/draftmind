@@ -140,12 +140,14 @@ const leadsTheGroup: Writer = (c) => {
   const { rank, of } = c.teamRank(key, recent);
   if (of < 2) return null;
   const group = GROUP_NAME[c.player.pos] ?? 'his position group';
-  const total = sum(recent, key);
+  // The share is the finding; the raw count is the arithmetic behind it. Both would not
+  // fit on a list row, and the one that gets cut should be the one you can work out.
+  const unit = PLURAL[key]?.[1] ?? key;
   if (rank === 1) {
-    return `Leads the ${group}: ${say(key, total)} in ${recent.length} games, ${pct(c.share(key, recent))} of the team's.`;
+    return `Leads the ${group}: ${pct(c.share(key, recent))} of ${unit} over ${recent.length} games.`;
   }
   if (rank === 2 && of >= 3) {
-    return `Second in the ${group}: ${say(key, total)} in ${recent.length} games.`;
+    return `Second in the ${group}: ${pct(c.share(key, recent))} of ${unit} over ${recent.length} games.`;
   }
   return null;
 };
