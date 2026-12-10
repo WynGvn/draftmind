@@ -55,7 +55,17 @@ export default function BetsScreen() {
             Week {data?.week ?? ''}, priced by {data?.sources.join(' and ') ?? 'the books'}
             {data?.generatedAt ? `, updated ${timeAgo(data.generatedAt)}` : ''}
           </Text>
-          <Pressable onPress={() => setExplain((v) => !v)} hitSlop={8} style={{ marginTop: 10 }}>
+          {/*
+            Without the role this renders as a plain div: it looks like a link, works like
+            a button, and announces as neither. The larger hit area is for thumbs.
+          */}
+          <Pressable
+            onPress={() => setExplain((v) => !v)}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: explain }}
+            hitSlop={12}
+            style={{ marginTop: 10, paddingVertical: 4, alignSelf: 'flex-start' }}
+          >
             <Text style={{ fontFamily: FONT, color: colors.market, fontWeight: '600' }}>
               {explain ? 'Hide the explainer' : 'How to read a line'}
             </Text>
