@@ -194,6 +194,16 @@ function HomeScreen() {
         ))}
       </View>
 
+      {/* What changed since the last look: rulings and real moves, not hourly drift. */}
+      <Pressable
+        onPress={() => router.push('/changes')}
+        accessibilityRole="link"
+        style={{ marginHorizontal: 16, marginTop: 24, padding: 14, backgroundColor: colors.card, borderRadius: 14, borderWidth: 1, borderColor: colors.border }}
+      >
+        <Text style={{ fontFamily: FONT, fontSize: 16, fontWeight: '800', color: colors.text }}>What changed</Text>
+        <Text style={[styles.muted, { marginTop: 2 }]}>Rulings and projection moves since you last looked</Text>
+      </Pressable>
+
       {/* Latest news */}
       <View style={[styles.row, { justifyContent: 'space-between', marginTop: 24, marginBottom: 10, marginHorizontal: 16 }]}>
         <Text style={{ fontFamily: FONT, fontSize: 18, fontWeight: '800', color: colors.text }}>Latest news</Text>

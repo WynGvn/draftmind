@@ -26,6 +26,7 @@ import type { Player, StatLine } from '../src/lib/types.ts';
 import { applyStatus, statusFromNews } from '../src/lib/newsStatus.ts';
 import {
 import { updateAccuracy } from './accuracyStore.mts';
+import { updateChanges } from './changeStore.mts';
   aggregateCoverage, buildMatchups, defenseVsPosition, opponentMap, parseCsv, parseGames, type Defender,
 } from '../src/lib/matchups.ts';
 
@@ -364,6 +365,26 @@ async function main() {
     return { season: String(state.season), fromWeek: first, weeks: weeks.length, lines, byWeek };
   });
   if (sleeperRos) await write('sleeper-ros.json', { generatedAt: new Date().toISOString(), ...sleeperRos });
+
+  // What has moved since the last build: a ruling, or a projection that shifted enough
+  // to change a lineup. The feed is the thing a manager opens the app for mid-week.
+  await soft('changes', undefined, () =>
+    updateChanges({
+      season,
+      week: Number(state.week ?? 0),
+      current: Object.fromEntries(
+        [...model].map(([id, proj]) => [
+          id,
+          {
+            pts: Math.round(((proj.week as unknown as Record<string, number | undefined>).pts_ppr ?? 0) * 10) / 10,
+            status: players[id]?.injury ?? null,
+          },
+        ]),
+      ),
+      cacheDir: CACHE,
+      outDir: OUT,
+    }),
+  );
 
   // How wrong last week's projections were — ours, ESPN's and Sleeper's, measured
   // against what the players actually scored. Nobody has to enter anything: the build
