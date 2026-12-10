@@ -2,6 +2,7 @@ import { memo } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { FONT } from '@/components/typography';
 import type { Player } from '@/lib/types';
+import { Headshot } from './Headshot';
 import { colors, InjuryTag, PosBadge, styles } from './ui';
 
 interface Props {
@@ -18,9 +19,17 @@ interface Props {
   note?: string;
   /** Weeks in the window where he has no game. */
   byeWeeks?: number[];
+  /**
+   * Show his photo in place of the position chip.
+   *
+   * The headshot already carries his position in the colour of its border, so showing
+   * both says the same thing twice and costs about forty points of width that the name
+   * needs. The position moves to the line underneath, where there is room for the word.
+   */
+  photo?: boolean;
 }
 
-export const PlayerRow = memo(function PlayerRow({ player, index, primary, secondary, onPress, right, newsCount, note, byeWeeks }: Props) {
+export const PlayerRow = memo(function PlayerRow({ player, index, primary, secondary, onPress, right, newsCount, note, byeWeeks, photo }: Props) {
   return (
     <Pressable
       onPress={onPress}
@@ -40,7 +49,7 @@ export const PlayerRow = memo(function PlayerRow({ player, index, primary, secon
       {index !== undefined && (
         <Text style={{ fontFamily: FONT, color: colors.muted, width: 32, fontVariant: ['tabular-nums'], fontSize: 13 }}>{index}</Text>
       )}
-      <PosBadge pos={player.pos} />
+      {photo ? <Headshot player={player} size={38} /> : <PosBadge pos={player.pos} />}
       <View style={{ flex: 1, marginLeft: 10 }}>
         {/*
           The name gets the line to itself. Sharing it with an injury tag, a "Playing"
@@ -54,7 +63,9 @@ export const PlayerRow = memo(function PlayerRow({ player, index, primary, secon
         </Text>
         <View style={[styles.row, { flexWrap: 'wrap', marginTop: 1 }]}>
           <Text style={styles.muted}>
-            {player.pos === 'DEF' ? 'Team defense' : `${player.team ?? 'FA'}${player.age ? ` · ${player.age}` : ''}`}
+            {player.pos === 'DEF'
+              ? 'Team defense'
+              : `${photo ? `${player.pos} · ` : ''}${player.team ?? 'FA'}${player.age ? ` · ${player.age}` : ''}`}
           </Text>
           <InjuryTag status={player.injury} />
           {player.update?.playing && (

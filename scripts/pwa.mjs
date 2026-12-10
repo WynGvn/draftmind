@@ -78,7 +78,56 @@ if (!html.includes('id="fs-boot"')) {
   html = html.replace('</head>', `    <style>html,body{background:${BOOT_BG};margin:0;}${bootStyles}</style>\n  </head>`);
   html = html.replace(/<body([^>]*)>/, `<body$1>${bootScreen}<script>${bootScript}<\/script>`);
 }
+// Deep links, reloads, and reopening the installed app on a tab other than Home.
+//
+// This is a single-page app: every route is drawn by JavaScript after index.html loads.
+// GitHub Pages does not know that. Ask it for /draftmind/bets and it looks for a file at
+// that path, does not find one, and serves 404.html with an HTTP 404 status.
+//
+// Copying index.html to 404.html — which is what this script used to do — makes the app
+// appear, but it is still delivered under a 404. A desktop browser renders it anyway. An
+// app installed to an iPhone home screen does not: it treats the error status as an error
+// and shows a blank screen, which is the bug where tapping Betting opened nothing.
+//
+// So 404.html no longer pretends to be the app. It is a stub that rewrites the path into
+// a query string and bounces to index.html, which GitHub Pages does have and does serve
+// with a 200. A script at the top of index.html turns the query back into the real path
+// before the app boots, so Expo Router comes up on the right screen and the address bar
+// never shows the detour.
+const redirectToIndex = `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Fantasy Scout</title>
+    <style>html,body{background:${BOOT_BG};margin:0;}</style>
+    <script>
+      (function () {
+        var base = ${JSON.stringify(base)};
+        var l = window.location;
+        var path = l.pathname.indexOf(base) === 0 ? l.pathname.slice(base.length) : l.pathname;
+        path = path.replace(/^\\//, '');
+        var query = l.search ? '&' + l.search.slice(1).replace(/&/g, '~and~') : '';
+        l.replace(base + '/?/' + path.replace(/&/g, '~and~') + query + l.hash);
+      })();
+    </script>
+  </head>
+  <body></body>
+</html>
+`;
+
+const restorePath = `(function () {
+  var base = ${JSON.stringify(base)};
+  var s = window.location.search;
+  if (s && s.charAt(1) === '/') {
+    var decoded = s.slice(2).split('&').map(function (part) { return part.replace(/~and~/g, '&'); }).join('?');
+    window.history.replaceState(null, '', base + '/' + decoded + window.location.hash);
+  }
+})();`;
+if (!html.includes('~and~')) {
+  html = html.replace(/<head([^>]*)>/, `<head$1>\n    <script>${restorePath}<\/script>`);
+}
+
 await writeFile(join(dist, 'index.html'), html);
-await writeFile(join(dist, '404.html'), html);
+await writeFile(join(dist, '404.html'), redirectToIndex);
 await writeFile(join(dist, '.nojekyll'), '');
 console.log('PWA files written');

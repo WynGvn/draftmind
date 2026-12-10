@@ -45,6 +45,7 @@ function PlayersScreen() {
       index={index + 1}
       newsCount={newsByPlayer.get(item.id)?.filter((n) => n.publishedAt >= recentSince).length}
       note={playerNotes?.players[item.id]?.notes[0]}
+      photo
       byeWeeks={byesFor(item.id)}
       secondary={stats ? { label: `${stats.season} pts`, value: seasonPoints(item.id).toFixed(1) } : undefined}
       primary={
