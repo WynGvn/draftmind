@@ -83,7 +83,7 @@ export interface GameOdds {
   status: string;
   week: number;
   provider: string | null;
-  /** Points the favourite is giving, positive, with the team giving them. */
+  /** Points the favorite is giving, positive, with the team giving them. */
   spread: number | null;
   favorite: string | null;
   spreadOdds: { home: number | null; away: number | null };
@@ -154,7 +154,7 @@ export function parseScoreboard(raw: unknown, detail: Record<string, RawOdds | u
       };
     });
 
-    // ESPN writes the spread from the home team's point of view and the favourite is
+    // ESPN writes the spread from the home team's point of view and the favorite is
     // flagged separately; "SF -13.5" in `details` is the plain-language version.
     const favorite = odds?.details?.split(' ')[0] ?? null;
     const spread = odds?.spread != null ? Math.abs(odds.spread) : null;

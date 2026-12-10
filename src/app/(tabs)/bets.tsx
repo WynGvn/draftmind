@@ -88,20 +88,52 @@ export default function BetsScreen() {
   );
 }
 
+/**
+ * Written against one real game rather than in the abstract, because every one of these
+ * terms is obvious once you have seen it attached to a specific score and bewildering
+ * until then.
+ */
 function Explainer() {
-  const rows: [string, string][] = [
-    ['The spread', 'Points the favourite gives away. MIN −4.5 wins the bet only by 5 or more.'],
-    ['The chance', "What the price implies, with the book's cut removed so the two sides total 100."],
-    ['The payout', 'What $100 staked returns in profit if the bet lands.'],
-    ['The total', 'Both teams’ points added together. You bet whether the real number lands over or under.'],
-    ['The cost', "How much more than certainty the two prices add up to. It is the book's margin, and you pay it either way."],
+  const rows: [string, string, string][] = [
+    [
+      '\u22124.5 next to a team',
+      'That team is favored by 4.5 points.',
+      'Betting them pays only if they win by 5 or more. Betting the other side pays if they win outright, or lose by 4 or fewer.',
+    ],
+    [
+      '67%',
+      'How likely the market thinks that team is to win.',
+      'Worked out from the price, with the sportsbook\u2019s cut taken back out so the two teams add up to 100%.',
+    ],
+    [
+      '\u2212230 and +191',
+      'The price, in the odds format US sportsbooks use.',
+      'A minus number is what you have to bet to win $100. A plus number is what you win if you bet $100. Confusing enough that the payout is spelled out beside it.',
+    ],
+    [
+      'Total 39.5',
+      'Both teams\u2019 scores added together.',
+      'You are betting on whether the real combined score finishes above or below that number. Who wins does not matter.',
+    ],
+    [
+      '4.1% costs to bet',
+      'The sportsbook\u2019s cut on this game.',
+      'Both sides are priced a little against you, and that gap is the house\u2019s. You pay it whichever team you back and however the game ends, so a lower number is a cheaper game to bet.',
+    ],
   ];
   return (
     <View>
-      {rows.map(([term, meaning], i) => (
-        <View key={term} style={{ marginBottom: i === rows.length - 1 ? 0 : 10 }}>
-          <Text style={{ fontFamily: FONT, color: colors.text, fontWeight: '700', marginBottom: 2 }}>{term}</Text>
-          <Text style={[styles.muted, { lineHeight: 19 }]}>{meaning}</Text>
+      {rows.map(([term, short, detail], i) => (
+        <View key={term} style={{ marginBottom: i === rows.length - 1 ? 0 : 14 }}>
+          <Text
+            style={{ fontFamily: FONT, color: colors.market, fontWeight: '800', fontVariant: ['tabular-nums'], marginBottom: 2 }}
+          >
+            {term}
+          </Text>
+          <Text style={{ fontFamily: FONT, color: colors.text, fontWeight: '600', lineHeight: 20, marginBottom: 2 }}>
+            {short}
+          </Text>
+          <Text style={[styles.muted, { lineHeight: 19 }]}>{detail}</Text>
         </View>
       ))}
     </View>
@@ -110,7 +142,7 @@ function Explainer() {
 
 function GameBoard({ game }: { game: GameOdds }) {
   const kickoff = game.kickoff ? new Date(game.kickoff) : null;
-  // Favourite first: it is the way a board is read and the way people talk about a game.
+  // Favorite first: it is the way a board is read and the way people talk about a game.
   const teams = [...game.teams].sort((a, b) => (b.winChance ?? 0) - (a.winChance ?? 0));
   return (
     <Card style={{ paddingHorizontal: 0, overflow: 'hidden' }}>
