@@ -1190,7 +1190,8 @@ async function fillPhotos(raw: RawSPlayer[], sportWords: RegExp, key: string) {
   if (!sportWords.source.includes('football')) return;
   const stillMissing = need.filter((p) => !p.photo).sort((a, b) => b.gp - a.gp);
   if (!stillMissing.length) return;
-  const extraFile = join(CACHE, `sports-photos-extra-${key}.json`);
+  // v2: the first run of this wrote 1107 rate-limited failures down as "no photo".
+  const extraFile = join(CACHE, `sports-photos-extra-v2-${key}.json`);
   let extra: Record<string, { url: string | null; at: number }> = {};
   try {
     extra = JSON.parse(await readFile(extraFile, 'utf8'));
@@ -1200,14 +1201,37 @@ async function fillPhotos(raw: RawSPlayer[], sportWords: RegExp, key: string) {
   const RETRY = 5 * 86_400_000;
   const todo = stillMissing.filter((p) => !extra[p.name] || (!extra[p.name].url && Date.now() - extra[p.name].at > RETRY));
   let found = 0;
-  // Most-played first, so the players anybody actually looks at are served first.
-  for (const p of todo.slice(0, 120)) {
-    const url =
-      (await soft(`wikidata ${p.name}`, null, () => wikidataPhoto(p.name))) ??
-      (await soft(`commons ${p.name}`, null, () => commonsPhoto(p.name)));
-    extra[p.name] = { url, at: Date.now() };
-    if (url) found++;
-    await new Promise((r) => setTimeout(r, 120));
+  let asked = 0;
+  /**
+   * "Nobody has a photo of him" and "Wikimedia would not answer me" are different
+   * answers, and only the first is worth remembering. Writing a rate-limited request
+   * down as a miss is how the Wikipedia cache came to be full of wrong nulls, and doing
+   * it again here would bury each player for five days over a 429.
+   */
+  const lookUp = async (name: string): Promise<{ answered: true; url: string | null } | { answered: false }> => {
+    try {
+      const fromWikidata = await wikidataPhoto(name);
+      if (fromWikidata) return { answered: true, url: fromWikidata };
+      return { answered: true, url: await commonsPhoto(name) };
+    } catch (err) {
+      const rateLimited = String(err).includes('429');
+      if (!rateLimited) console.warn(`  ! photo ${name}: ${err instanceof Error ? err.message : err}`);
+      return { answered: false };
+    }
+  };
+  // Most-played first, so the players anybody actually looks at are served first, and
+  // slowly: this is somebody else's free API and a build has all the time in the world.
+  // A run takes a small bite and the rest keep until the next one.
+  for (const p of todo.slice(0, 40)) {
+    const result = await lookUp(p.name);
+    if (!result.answered) {
+      console.warn('  ! photo lookups rate-limited; stopping early and keeping the rest for next run');
+      break;
+    }
+    asked++;
+    extra[p.name] = { url: result.url, at: Date.now() };
+    if (result.url) found++;
+    await new Promise((r) => setTimeout(r, 1100));
   }
   for (const p of stillMissing) {
     const hit = extra[p.name]?.url;
@@ -1216,7 +1240,7 @@ async function fillPhotos(raw: RawSPlayer[], sportWords: RegExp, key: string) {
   await mkdir(CACHE, { recursive: true });
   await writeFile(extraFile, JSON.stringify(extra));
   const total = raw.filter((x) => x.photo).length;
-  console.log(`  photos from Wikidata/Commons: ${found} new this run, ${total} of ${raw.length} players now have one`);
+  console.log(`  photos from Wikidata/Commons: ${found} of ${asked} asked, ${total} of ${raw.length} players now have one`);
 }
 
 // ---------- News ----------
