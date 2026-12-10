@@ -48,6 +48,18 @@ export function holdPercent(probs: number[]): number {
   return total > 0 ? (total - 1) * 100 : 0;
 }
 
+/**
+ * What a hundred-dollar bet returns in profit, which is what the odds actually mean.
+ *
+ * "+191" and "-230" are a trade convention, not a readable number, and a board that
+ * prints them without translation is only legible to people who already know. +191
+ * returns 191 on a hundred staked; -230 returns about 43.
+ */
+export function profitOnHundred(american: number | null | undefined): number | null {
+  if (american === null || american === undefined || !Number.isFinite(american) || american === 0) return null;
+  return american > 0 ? american : 10000 / -american;
+}
+
 /** American odds as people write them: +150, -110. */
 export function formatAmerican(odds: number | null | undefined): string {
   if (odds === null || odds === undefined || !Number.isFinite(odds)) return '–';

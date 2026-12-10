@@ -6,7 +6,7 @@ import { setStatusBarStyle } from 'expo-status-bar';
 import { useCallback, useMemo } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { AppHeader } from '@/components/AppHeader';
-import { colors, styles } from '@/components/ui';
+import { colors, styles , compactCount} from '@/components/ui';
 import { weekValue } from '@/lib/multi/engine';
 import type { SPlayer } from '@/lib/multi/types';
 import { timeAgo } from '@/lib/newsParse';
@@ -59,7 +59,7 @@ export function SportHome() {
       out.push({
         key: 'hot', label: 'Waiver pickup', icon: 'trending-up', color: '#12A76B', player: hot,
         reason: hot.adds ? `${hot.adds.toLocaleString()} ${sport.id === 'epl' ? 'FPL transfers in' : 'Sleeper adds'} this round` : `${pts(hot.recent ?? 0)} pts per ${sport.periodLabel} lately, ${pts(hot.fppg)} on the season`,
-        value: hot.adds ? (hot.adds >= 1000 ? `${(hot.adds / 1000).toFixed(1)}k` : String(hot.adds)) : pts(hot.recent ?? 0),
+        value: hot.adds ? compactCount(hot.adds) : pts(hot.recent ?? 0),
         unit: hot.adds ? 'adds' : 'recent',
       });
     }

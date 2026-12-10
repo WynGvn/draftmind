@@ -4,6 +4,7 @@ import {
   type StyleProp, type TextStyle, type ViewStyle,
 } from 'react-native';
 import { FONT } from './typography';
+export { compactCount } from '@/lib/format';
 import type { Position } from '@/lib/types';
 
 /**
@@ -46,6 +47,18 @@ export const colors = {
   brandText: 'rgba(248,250,252,0.74)',
   /** Championship gold: the crown in the mark. One highlight, never a whole surface. */
   gold: '#F59E0B',
+  /**
+   * The market's blue.
+   *
+   * The two accents in this app say whose number you are looking at, which is the one
+   * distinction it exists to make. Emerald is Fantasy Scout's own opinion — projections,
+   * rankings, anything the app worked out. Blue is somebody else's price: a sportsbook's
+   * line, an exchange's quote. Never mix them, and never tint a market number emerald,
+   * because that would claim the app stands behind it.
+   */
+  market: '#58A6FF',
+  marketDim: '#1E3A5F',
+  marketWash: '#58A6FF1F',
   /** Featured cards, a step above the page. */
   ink: '#1A2636',
   good: '#10A463',

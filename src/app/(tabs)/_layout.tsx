@@ -44,20 +44,12 @@ export default function TabLayout() {
       <Tabs.Screen name="index" options={{ title: 'Home', headerShown: false, tabBarIcon: icon('home') }} />
       <Tabs.Screen name="week" options={{ title: 'This Week', tabBarIcon: icon('calendar') }} />
       {/*
-        The betting board sits in the middle and carries the gold from the mark rather
-        than the app's emerald, so it reads as its own thing — which it is. Everything
-        else on these tabs is the app's own opinion; this one only reports a market.
+        Tinting one tab turned out to tint the whole bar — these options are not scoped to
+        the screen that declares them — so every tab came out gold. The betting board
+        belongs in the middle and needs no highlight to be found; what marks it as a
+        different kind of thing is the blue on the screen itself.
       */}
-      <Tabs.Screen
-        name="bets"
-        options={{
-          title: 'Betting',
-          headerTitle: 'Betting board',
-          tabBarIcon: icon('stats-chart'),
-          tabBarActiveTintColor: colors.gold,
-          tabBarInactiveTintColor: colors.gold + 'AA',
-        }}
-      />
+      <Tabs.Screen name="bets" options={{ title: 'Betting', headerTitle: 'Betting board', tabBarIcon: icon('stats-chart') }} />
       <Tabs.Screen name="players" options={{ title: 'Players', tabBarIcon: icon('people') }} />
       <Tabs.Screen name="team" options={{ title: 'My Team', tabBarIcon: icon('shield') }} />
       <Tabs.Screen name="draft" options={{ title: 'Draft', headerTitle: 'Mock Draft', tabBarIcon: icon('flash') }} />

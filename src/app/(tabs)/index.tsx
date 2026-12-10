@@ -10,7 +10,7 @@ import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native'
 import { AppHeader } from '@/components/AppHeader';
 import { Headshot } from '@/components/Headshot';
 import { NewsCard } from '@/components/NewsCard';
-import { colors, styles } from '@/components/ui';
+import { colors, styles , compactCount} from '@/components/ui';
 import { findNextManUp } from '@/lib/insights';
 import { timeAgo } from '@/lib/newsParse';
 import { formatLabel } from '@/lib/scoring';
@@ -74,7 +74,7 @@ function HomeScreen() {
       out.push({
         key: 'hot', label: 'Waiver pickup', icon: 'trending-up', color: '#12A76B', player: players[hot.player_id],
         reason: `Added in ${hot.count.toLocaleString()} Sleeper leagues today`,
-        value: hot.count >= 1000 ? `${(hot.count / 1000).toFixed(1)}k` : String(hot.count), unit: 'adds',
+        value: compactCount(hot.count), unit: 'adds',
       });
     }
     const hurt = ranked.find((p) => p.injury && p.pos !== 'DEF' && !used().has(p.id));

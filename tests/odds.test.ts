@@ -143,3 +143,20 @@ test('Kalshi quotes its prices as strings, and they still have to arrive as pric
   assert.equal(markets[0].noPrice, 81);
   assert.equal(Math.round(markets[0].volume), 6572);
 });
+
+test('odds are translated into what a hundred-dollar bet returns', async () => {
+  const { profitOnHundred } = await import('../src/lib/odds.ts');
+  near(profitOnHundred(191)!, 191, 0.01);
+  near(profitOnHundred(-230)!, 43.48, 0.01);
+  near(profitOnHundred(-110)!, 90.91, 0.01);
+  near(profitOnHundred(100)!, 100, 0.01);
+  assert.equal(profitOnHundred(null), null);
+});
+
+test('a count past a million stops being counted in thousands', async () => {
+  const { compactCount } = await import('../src/lib/format.ts');
+  assert.equal(compactCount(940), '940');
+  assert.equal(compactCount(12400), '12.4k');
+  // 2,001,993 waiver adds were rendering as "2002.0k", longer than the number itself.
+  assert.equal(compactCount(2001993), '2.0M');
+});
