@@ -110,3 +110,30 @@ test('decodes a real image file end to end', async () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('ImageMagick and ffmpeg agree on where the face is', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'fs-focus-both-'));
+  try {
+    const jpg = join(dir, 'face.jpg');
+    execFileSync('convert', ['-size', '250x375', 'xc:rgb(46,120,54)', '-fill', 'rgb(198,150,118)',
+      '-draw', 'ellipse 125,70 17,23 0,360', '-quality', '95', `jpg:${jpg}`]);
+    const { readFileSync } = await import('node:fs');
+    const buf = readFileSync(jpg);
+
+    const magick = await import('../scripts/photoFocus.mts');
+    const viaMagick = await magick.measureBuffer(buf, dir);
+
+    process.env.FS_DECODER = 'ffmpeg';
+    const ff = await import(`../scripts/photoFocus.mts?ffmpeg`);
+    const viaFfmpeg = await ff.measureBuffer(buf, dir);
+    delete process.env.FS_DECODER;
+
+    assert.ok(viaMagick && viaFfmpeg, 'both decoders should find the head');
+    assert.deepEqual([viaMagick[3], viaMagick[4]], [viaFfmpeg[3], viaFfmpeg[4]], 'same photo size');
+    for (let i = 0; i < 3; i++) {
+      assert.ok(Math.abs(viaMagick[i] - viaFfmpeg[i]) <= 6, `window agrees within a few pixels (field ${i})`);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

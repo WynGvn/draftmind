@@ -27,7 +27,11 @@ export type Focus = [number, number, number, number, number];
 
 interface Entry { focus: Focus | null; at: number }
 
+let HAVE_MAGICK: boolean | null = process.env.FS_DECODER === 'ffmpeg' ? false : null;
 const WORK_WIDTH = 140; // enough to find a head, small enough that the arithmetic is free
+// Wikimedia refuses anonymous clients, and quite right too: the rest of this build
+// identifies itself, and so must this.
+const UA = { 'user-agent': 'Fantasy Scout data builder (https://github.com/WynGvn/draftmind)', accept: 'image/*' };
 
 /**
  * What kind of image this is, from its first bytes.
@@ -64,32 +68,72 @@ function readPpm(buf: Buffer): { rgb: Uint8Array; w: number; h: number } | null 
   return { rgb: new Uint8Array(buf.subarray(i, i + w * h * 3)), w, h };
 }
 
+/** The photo's own size, and its pixels at working width, however this machine can.
+ *
+ * ImageMagick and ffmpeg are both ordinary parts of a CI image, but which one is present
+ * has changed under us before, so this tries one and falls back to the other rather than
+ * assuming. Either way the format is pinned from the magic bytes: these files come from
+ * the open web, and both tools will otherwise sniff a file and act on what they find.
+ */
+async function decode(spec: string, kind: string): Promise<{ rgb: Uint8Array; w: number; h: number; fullW: number; fullH: number } | null> {
+  const magick = async () => {
+    const size = await run('identify', ['-format', '%w %h', spec], { timeout: 20_000 });
+    const [fullW, fullH] = size.stdout.trim().split(/\s+/).map(Number);
+    if (!fullW || !fullH) return null;
+    const { stdout } = await run('convert', [spec, '-resize', `${WORK_WIDTH}x`, '-colorspace', 'sRGB', '-depth', '8', 'ppm:-'], {
+      timeout: 20_000, maxBuffer: 32 * 1024 * 1024, encoding: 'buffer',
+    });
+    const img = readPpm(stdout as unknown as Buffer);
+    return img && { ...img, fullW, fullH };
+  };
+  const ff = async () => {
+    const file = spec.slice(spec.indexOf(':') + 1);
+    const probe = await run('ffprobe', ['-v', 'error', '-f', kind === 'jpeg' ? 'image2' : kind,
+      '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', file], { timeout: 20_000 });
+    const [fullW, fullH] = probe.stdout.trim().split(',').map(Number);
+    if (!fullW || !fullH) return null;
+    // Both sides pinned, so the size of the buffer that comes back is known exactly.
+    const w = WORK_WIDTH;
+    const h = Math.max(1, Math.round((fullH * WORK_WIDTH) / fullW));
+    const { stdout } = await run('ffmpeg', ['-v', 'error', '-f', kind === 'jpeg' ? 'image2' : kind, '-i', file,
+      '-vf', `scale=${w}:${h}`, '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-'], {
+      timeout: 20_000, maxBuffer: 32 * 1024 * 1024, encoding: 'buffer',
+    });
+    const buf = stdout as unknown as Buffer;
+    if (buf.length < w * h * 3) return null;
+    return { rgb: new Uint8Array(buf.subarray(0, w * h * 3)), w, h, fullW, fullH };
+  };
+  const first = HAVE_MAGICK === false ? ff : magick;
+  try {
+    return await first();
+  } catch (err) {
+    if (HAVE_MAGICK === null && String(err).includes('ENOENT')) {
+      HAVE_MAGICK = false;
+      return ff();
+    }
+    throw err;
+  }
+}
+
 /** Measure one photo already in hand. Null when it cannot be read or holds no face. */
 export async function measureBuffer(buf: Buffer, dir: string): Promise<Focus | null> {
   const kind = imageKind(buf);
   if (!kind) return null;
   const file = join(dir, `in.${kind}`);
   await writeFile(file, buf);
-  const spec = `${kind}:${file}`;
-  const size = await run('identify', ['-format', '%w %h', spec], { timeout: 20_000 });
-  const [fullW, fullH] = size.stdout.trim().split(/\s+/).map(Number);
-  if (!fullW || !fullH) return null;
-  const { stdout } = await run('convert', [spec, '-resize', `${WORK_WIDTH}x`, '-colorspace', 'sRGB', '-depth', '8', 'ppm:-'], {
-    timeout: 20_000, maxBuffer: 32 * 1024 * 1024, encoding: 'buffer',
-  });
-  const img = readPpm(stdout as unknown as Buffer);
+  const img = await decode(`${kind}:${file}`, kind);
   if (!img) return null;
   const face = findFace(img.rgb, img.w, img.h);
   if (!face) return null;
   // Back to the photo's own pixels, which is the frame the app works in.
-  const k = fullW / img.w;
-  const win = windowFromFace(fullW, fullH, { x0: face.x0 * k, y0: face.y0 * k, x1: face.x1 * k, y1: face.y1 * k });
-  return [Math.round(win.x), Math.round(win.y), Math.round(win.side), fullW, fullH];
+  const k = img.fullW / img.w;
+  const win = windowFromFace(img.fullW, img.fullH, { x0: face.x0 * k, y0: face.y0 * k, x1: face.x1 * k, y1: face.y1 * k });
+  return [Math.round(win.x), Math.round(win.y), Math.round(win.side), img.fullW, img.fullH];
 }
 
 /** Download a photo and measure it. */
 async function measure(url: string, dir: string): Promise<Focus | null> {
-  const res = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+  const res = await fetch(url, { headers: UA, signal: AbortSignal.timeout(15_000) });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return measureBuffer(Buffer.from(await res.arrayBuffer()), dir);
 }
@@ -105,7 +149,9 @@ export async function fillFocus(
   cacheDir: string,
   budget = 400,
 ): Promise<void> {
-  const file = join(cacheDir, 'sports-photo-focus.json');
+  // v2: v1 was written by a build that sent no user-agent and was refused every photo,
+  // so every entry in it is a false "no face here".
+  const file = join(cacheDir, 'sports-photo-focus-v2.json');
   let known: Record<string, Entry> = {};
   try { known = JSON.parse(await readFile(file, 'utf8')) as Record<string, Entry>; } catch { /* first run */ }
 
@@ -119,16 +165,25 @@ export async function fillFocus(
     const dir = await mkdtemp(join(tmpdir(), 'fs-focus-'));
     try {
       let found = 0;
+      const why = new Map<string, number>();
       for (const url of todo) {
         try {
           const focus = await measure(url, dir);
           known[url] = { focus, at: Date.now() };
           if (focus) found++;
-        } catch {
+          else why.set('no face found', (why.get('no face found') ?? 0) + 1);
+        } catch (err) {
           known[url] = { focus: null, at: Date.now() };
+          const reason = err instanceof Error ? err.message.slice(0, 60) : String(err).slice(0, 60);
+          why.set(reason, (why.get(reason) ?? 0) + 1);
         }
       }
-      console.log(`  photo framing: measured ${todo.length}, found a face in ${found}`);
+      // Say why the misses missed. The first version of this reported only the count,
+      // and when every single photo was refused it looked exactly like a league of
+      // unrecognisable faces.
+      const reasons = [...why.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3)
+        .map(([r, n]) => `${n} ${r}`).join('; ');
+      console.log(`  photo framing: measured ${todo.length}, found a face in ${found}${reasons ? ` (${reasons})` : ''}`);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
