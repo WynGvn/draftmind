@@ -1310,7 +1310,7 @@ async function buildOne(id: Exclude<SportId, 'nfl'>) {
   if (id !== 'cfb') await fillPhotos(b.raw, sport.group === 'Soccer' ? /football|soccer/i : sport.group === 'Basketball' ? /basketball/i : sport.group === 'Hockey' ? /hockey/i : /baseball/i, id);
   // Where each face sits in its photo, so the app frames heads instead of guessing from
   // the image's proportions. Cached forever per photo; a few hundred new ones per run.
-  if (sport.photoAlign === 'head') await soft(`${id} photo framing`, undefined, () => fillFocus(b.raw, CACHE, 250));
+  if (sport.photoAlign === 'head') await soft(`${id} photo framing`, undefined, () => fillFocus(b.raw, CACHE, 120));
   const players = projectPlayers(b.raw, {
     sport, offseason, seasonGames: b.seasonGames, teamGames: b.teamGames, week: b.week, maxGames: b.maxGames, gamesLeftByTeam: b.gamesLeftByTeam,
     // Healthy regulars play every game, except where rotation is real: goalies, pitchers, soccer.

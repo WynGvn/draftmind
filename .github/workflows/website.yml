@@ -49,6 +49,12 @@ jobs:
       - name: Build data (players, stats, news, ADP, projections)
         run: node --experimental-strip-types scripts/build-data.mts public/data .data-cache
 
+      # Soccer badges are framed on the player's face, which means reading the photo's
+      # pixels during the build. The runner image has carried ImageMagick, then not, so
+      # install it when it is missing rather than assuming either way.
+      - name: Ensure an image decoder
+        run: command -v convert >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick)
+
       # NBA, WNBA, NHL, MLB and soccer. A sport that fails keeps the copy already live.
       - name: Build data for other sports
         run: LIVE_SITE=https://wyngvn.github.io/${{ github.event.repository.name }} node --experimental-strip-types scripts/build-sports.mts public/data .data-cache

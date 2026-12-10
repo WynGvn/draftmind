@@ -34,6 +34,23 @@ const WORK_WIDTH = 140; // enough to find a head, small enough that the arithmet
 const UA = { 'user-agent': 'Fantasy Scout data builder (https://github.com/WynGvn/draftmind)', accept: 'image/*' };
 
 /**
+ * A minimum gap between photo downloads across the whole build.
+ *
+ * Six leagues are built at once and nearly every photo lives on Wikimedia, so pacing
+ * each league separately still points six streams at one volunteer-funded host — which
+ * is how the first attempt collected several hundred 429s.
+ */
+const GAP_MS = Number(process.env.FS_PHOTO_GAP_MS ?? 250);
+/** How long to wait out a host that is refusing; scales with the pace, so tests are quick. */
+const BACKOFF_MS = GAP_MS * 8;
+let turn: Promise<void> = Promise.resolve();
+function waitTurn(): Promise<void> {
+  const mine = turn.then(() => new Promise<void>((r) => setTimeout(r, GAP_MS)));
+  turn = mine;
+  return mine;
+}
+
+/**
  * What kind of image this is, from its first bytes.
  *
  * These files come from the open web, and ImageMagick decides what to do with a file by
@@ -131,11 +148,39 @@ export async function measureBuffer(buf: Buffer, dir: string): Promise<Focus | n
   return [Math.round(win.x), Math.round(win.y), Math.round(win.side), img.fullW, img.fullH];
 }
 
-/** Download a photo and measure it. */
-async function measure(url: string, dir: string): Promise<Focus | null> {
-  const res = await fetch(url, { headers: UA, signal: AbortSignal.timeout(15_000) });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return measureBuffer(Buffer.from(await res.arrayBuffer()), dir);
+/**
+ * Download a photo and measure it.
+ *
+ * The three outcomes are kept apart on purpose. "Answered" means the pixels were read:
+ * a face was found or genuinely was not, and either way that is settled for this photo.
+ * "Busy" means the host asked us to slow down, and "broken" means no decoder exists —
+ * neither says anything about the photograph, and neither may be written down as though
+ * it did. Recording a refusal as "no face here" is how the first two runs of this came
+ * to report a whole sport of unrecognisable players.
+ */
+type Outcome =
+  | { kind: 'answered'; focus: Focus | null }
+  | { kind: 'busy'; reason: string }
+  | { kind: 'broken'; reason: string };
+
+async function measure(url: string, dir: string): Promise<Outcome> {
+  await waitTurn();
+  let res: Response;
+  try {
+    res = await fetch(url, { headers: UA, signal: AbortSignal.timeout(15_000) });
+  } catch (err) {
+    return { kind: 'busy', reason: err instanceof Error ? err.message.slice(0, 50) : 'fetch failed' };
+  }
+  // 429 and 5xx are the host, not the picture. Everything else is about this URL.
+  if (res.status === 429 || res.status >= 500) return { kind: 'busy', reason: `HTTP ${res.status}` };
+  if (!res.ok) return { kind: 'answered', focus: null };
+  try {
+    return { kind: 'answered', focus: await measureBuffer(Buffer.from(await res.arrayBuffer()), dir) };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (msg.includes('ENOENT')) return { kind: 'broken', reason: 'no image decoder on this machine' };
+    return { kind: 'answered', focus: null };
+  }
 }
 
 /**
@@ -149,9 +194,9 @@ export async function fillFocus(
   cacheDir: string,
   budget = 400,
 ): Promise<void> {
-  // v2: v1 was written by a build that sent no user-agent and was refused every photo,
-  // so every entry in it is a false "no face here".
-  const file = join(cacheDir, 'sports-photo-focus-v2.json');
+  // v3: the first two versions recorded refusals and missing decoders as "no face",
+  // so everything in them is a false negative.
+  const file = join(cacheDir, 'sports-photo-focus-v3.json');
   let known: Record<string, Entry> = {};
   try { known = JSON.parse(await readFile(file, 'utf8')) as Record<string, Entry>; } catch { /* first run */ }
 
@@ -164,26 +209,26 @@ export async function fillFocus(
   if (todo.length) {
     const dir = await mkdtemp(join(tmpdir(), 'fs-focus-'));
     try {
-      let found = 0;
-      const why = new Map<string, number>();
+      let found = 0, done = 0, busy = 0;
+      let stopped = '';
       for (const url of todo) {
-        try {
-          const focus = await measure(url, dir);
-          known[url] = { focus, at: Date.now() };
-          if (focus) found++;
-          else why.set('no face found', (why.get('no face found') ?? 0) + 1);
-        } catch (err) {
-          known[url] = { focus: null, at: Date.now() };
-          const reason = err instanceof Error ? err.message.slice(0, 60) : String(err).slice(0, 60);
-          why.set(reason, (why.get(reason) ?? 0) + 1);
+        const out = await measure(url, dir);
+        if (out.kind === 'broken') { stopped = out.reason; break; }
+        if (out.kind === 'busy') {
+          // Back off, and give up on this run after a run of refusals rather than
+          // grinding through two hundred of them.
+          busy++;
+          if (busy >= 8) { stopped = `host asked us to slow down (${out.reason})`; break; }
+          await new Promise((r) => setTimeout(r, BACKOFF_MS * busy));
+          continue;
         }
+        busy = 0;
+        known[url] = { focus: out.focus, at: Date.now() };
+        done++;
+        if (out.focus) found++;
       }
-      // Say why the misses missed. The first version of this reported only the count,
-      // and when every single photo was refused it looked exactly like a league of
-      // unrecognisable faces.
-      const reasons = [...why.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3)
-        .map(([r, n]) => `${n} ${r}`).join('; ');
-      console.log(`  photo framing: measured ${todo.length}, found a face in ${found}${reasons ? ` (${reasons})` : ''}`);
+      console.log(`  photo framing: measured ${done} of ${todo.length}, found a face in ${found}${stopped ? ` — stopped early: ${stopped}` : ''}`);
+      if (stopped) console.warn(`  ! photo framing stopped early: ${stopped}`);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
