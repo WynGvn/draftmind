@@ -16,6 +16,7 @@ import { findUser, getUserLeagues, type SleeperLeague } from '@/lib/sleeper';
 import { useData } from '@/lib/store';
 import type { Player } from '@/lib/types';
 import { useTradeValues } from '@/lib/useTradeValues';
+import { explainTrade, findTrades } from '@/lib/tradeFinder';
 import { platformsFor, type PlatformId } from '@/lib/platforms';
 import { Modal } from 'react-native';
 
@@ -394,6 +395,35 @@ function Report({ team, onChange, onSwitch }: { team: MyTeam; onChange: () => vo
     return gradeTeam({ myTeamId: team.teamId!, teams, players, values, settings, picks: league.picks, leagueKnown: true });
   }, [team, league, players, values, settings, mode, hasDraft, draftTeams]);
 
+  /**
+   * Trades both owners would take.
+   *
+   * The analyzer grades a trade somebody has already thought of, and compares value.
+   * This looks for the ones nobody has thought of yet, by asking a different question:
+   * whose surplus covers my hole, and whose hole does my surplus cover. Only a swap
+   * that improves both starting lineups is worth putting in front of anyone.
+   */
+  const suggested = useMemo(() => {
+    if (!league || !values.size || team.source === 'manual' || (hasDraft && mode === 'draft')) return [];
+    const rank = (ids: string[]) =>
+      ids
+        .map((id) => {
+          const p = players[id];
+          const v = values.get(id);
+          return p && v ? { ...p, proj: v.ros, vor: v.vor } : null;
+        })
+        .filter((p): p is NonNullable<typeof p> => !!p);
+    const me = league.teams.find((t) => t.id === team.teamId);
+    if (!me) return [];
+    return findTrades(
+      rank(me.playerIds),
+      league.teams.filter((t) => t.id !== team.teamId).map((t) => ({ id: t.id, name: t.name, roster: rank(t.playerIds) })),
+      values,
+      settings,
+      5,
+    );
+  }, [league, values, players, team, settings, hasDraft, mode]);
+
   const pickups = useMemo(() => {
     if (!card || card.waiverTargets.length || !card.weakPositions.length) return [];
     return findNextManUp(players, model, healthyModel, settings).filter((n) => card.weakPositions.includes(n.player.pos)).slice(0, 4);
@@ -510,6 +540,33 @@ function Report({ team, onChange, onSwitch }: { team: MyTeam; onChange: () => vo
       <Section title="Weaknesses" icon="trending-down" color={colors.danger} items={card.weaknesses} />
       {card.alerts.length > 0 && <Section title="Watch out" icon="alert-circle" color={colors.warn} items={card.alerts} />}
       {card.tradeIdeas.length > 0 && !(hasDraft && mode === 'draft') && <Section title="Trade ideas" icon="swap-horizontal" color="#A57CDA" items={card.tradeIdeas} />}
+
+      {suggested.length > 0 && (
+        <Card>
+          <H2>Trades worth proposing</H2>
+          <Text style={[styles.muted, { marginBottom: 8 }]}>
+            One-for-one swaps where both starting lineups come out better, so the other owner has a reason to say
+            yes. Rest of season, in your league's scoring.
+          </Text>
+          {suggested.map((idea) => (
+            <View
+              key={idea.give.id + idea.get.id}
+              style={{ paddingVertical: 10, borderTopWidth: 1, borderTopColor: colors.border }}
+            >
+              <View style={[styles.row, { justifyContent: 'space-between', alignItems: 'flex-start' }]}>
+                <Text style={{ fontFamily: FONT, color: colors.text, fontWeight: '800', flex: 1 }}>
+                  {idea.give.name} <Text style={{ color: colors.muted, fontWeight: '600' }}>for</Text> {idea.get.name}
+                </Text>
+                <Text style={{ fontFamily: FONT, color: colors.accent, fontWeight: '800', marginLeft: 8 }}>
+                  +{idea.youGain.toFixed(1)}
+                </Text>
+              </View>
+              <Text style={[styles.muted, { marginTop: 2 }]}>with {idea.teamName}</Text>
+              <Text style={[styles.muted, { marginTop: 4, lineHeight: 18 }]}>{explainTrade(idea)}</Text>
+            </View>
+          ))}
+        </Card>
+      )}
 
       {(card.waiverTargets.length > 0 || pickups.length > 0) && !(hasDraft && mode === 'draft') && (
         <Card>
