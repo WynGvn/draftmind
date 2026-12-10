@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { FONT } from '@/components/typography';
 import { Card, colors, LoadingState, Screen, styles } from '@/components/ui';
 import { formatAmerican, profitOnHundred, type GameOdds, type OddsData } from '@/lib/odds';
+import { useSport } from '@/lib/sportContext';
+import { SPORTS } from '@/lib/sports';
 import { staticJson } from '@/lib/staticData';
 
 /**
@@ -24,24 +26,46 @@ import { staticJson } from '@/lib/staticData';
  * out; blue means somebody else is charging it. Nothing on this screen is ours.
  */
 export default function BetsScreen() {
+  const { sport } = useSport();
   const [data, setData] = useState<OddsData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [failed, setFailed] = useState(false);
+  const [missing, setMissing] = useState(false);
   const [explain, setExplain] = useState(false);
+  const leagueName = sport ? (SPORTS[sport]?.name ?? sport) : 'this league';
 
-  const load = () => {
+  // Each league has its own board. Reading one shared file is how the NBA's Betting tab
+  // came to show football.
+  const load = useCallback(() => {
+    if (!sport) return;
     setLoading(true);
-    staticJson<OddsData>('odds.json')
+    setData(null);
+    staticJson<OddsData>(`odds-${sport}.json`)
       .then((d) => {
         setData(d);
-        setFailed(false);
+        setMissing(false);
       })
-      .catch(() => setFailed(true))
+      .catch(() => setMissing(true))
       .finally(() => setLoading(false));
-  };
-  useEffect(load, []);
+  }, [sport]);
+  useEffect(load, [load]);
 
-  if (loading && !data) return <LoadingState message="Loading this week's lines…" />;
+  if (loading && !data) return <LoadingState message={`Loading ${leagueName} lines…`} />;
+
+  // No file means no games priced. Say so plainly rather than showing an empty board;
+  // the tab itself is normally hidden in this case, so this is the belt to that braces.
+  if (missing || (data && !data.games.length)) {
+    return (
+      <Screen>
+        <View style={{ padding: 24, paddingTop: 48 }}>
+          <Text style={[styles.h2, { marginBottom: 8 }]}>No {leagueName} betting right now</Text>
+          <Text style={[styles.muted, { lineHeight: 21 }]}>
+            Nobody is pricing {leagueName} games at the moment — usually because the season is over or has not started.
+            The board comes back when the fixtures do.
+          </Text>
+        </View>
+      </Screen>
+    );
+  }
 
   return (
     <Screen>
@@ -52,7 +76,7 @@ export default function BetsScreen() {
         <View style={{ marginBottom: 14 }}>
           <Text style={[styles.h1, { marginBottom: 4 }]}>What the market is charging</Text>
           <Text style={styles.muted}>
-            Week {data?.week ?? ''}, priced by {data?.sources.join(' and ') ?? 'the books'}
+            {data?.sportName ?? leagueName}, priced by {data?.sources.join(' and ') ?? 'the books'}
             {data?.generatedAt ? `, updated ${timeAgo(data.generatedAt)}` : ''}
           </Text>
           {/*
@@ -76,14 +100,6 @@ export default function BetsScreen() {
             </Card>
           )}
         </View>
-
-        {failed && (
-          <Card>
-            <Text style={[styles.text, { color: colors.warn }]}>
-              This week's lines aren't loading. Pull down to try again.
-            </Text>
-          </Card>
-        )}
 
         {data?.games.map((game) => <GameBoard key={game.id} game={game} />)}
 
@@ -227,6 +243,36 @@ function GameBoard({ game }: { game: GameOdds }) {
           </View>
         );
       })}
+
+      {/*
+        A draw is a result in soccer, priced alongside the two teams. Leaving it off the
+        card would not only hide a bet people place, it would leave two percentages that
+        visibly fail to reach a hundred.
+      */}
+      {game.draw && (
+        <View style={{ paddingHorizontal: 14, paddingVertical: 11, borderTopWidth: 1, borderTopColor: colors.border }}>
+          <View style={[styles.row, { justifyContent: 'space-between', alignItems: 'baseline' }]}>
+            <Text style={{ fontFamily: FONT, color: colors.textSoft, fontSize: 17, fontWeight: '700' }}>Draw</Text>
+            <Text
+              style={{ fontFamily: FONT, fontSize: 19, fontWeight: '800', color: colors.textSoft, fontVariant: ['tabular-nums'] }}
+            >
+              {game.draw.chance != null ? `${Math.round(game.draw.chance * 100)}%` : '–'}
+            </Text>
+          </View>
+          {game.draw.chance != null && (
+            <View style={{ height: 6, borderRadius: 3, backgroundColor: colors.track, marginTop: 7, overflow: 'hidden' }}>
+              <View
+                style={{ width: `${Math.round(game.draw.chance * 100)}%`, height: '100%', borderRadius: 3, backgroundColor: colors.marketDim }}
+              />
+            </View>
+          )}
+          {profitOnHundred(game.draw.moneyLine) != null && (
+            <Text style={[styles.muted, { marginTop: 6, textAlign: 'right', fontVariant: ['tabular-nums'] }]}>
+              {formatAmerican(game.draw.moneyLine)} — $100 wins ${Math.round(profitOnHundred(game.draw.moneyLine)!)}
+            </Text>
+          )}
+        </View>
+      )}
 
       <View
         style={[

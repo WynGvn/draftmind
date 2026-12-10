@@ -160,3 +160,69 @@ test('a count past a million stops being counted in thousands', async () => {
   // 2,001,993 waiver adds were rendering as "2002.0k", longer than the number itself.
   assert.equal(compactCount(2001993), '2.0M');
 });
+
+test('a soccer game splits three ways, because a draw is a result', () => {
+  // Brentford at Fulham as DraftKings priced it: home +200, away +130, draw +255.
+  const raw = {
+    events: [
+      {
+        id: '9', shortName: 'BRE @ FUL', date: '2026-12-12T15:00Z', week: { number: 0 },
+        status: { type: { description: 'Scheduled' } },
+        competitions: [
+          {
+            id: '9',
+            odds: [
+              {
+                provider: { name: 'DraftKings' }, details: 'BRE +130', overUnder: 2.5,
+                homeTeamOdds: { moneyLine: 200 },
+                awayTeamOdds: { moneyLine: 130 },
+                drawOdds: { moneyLine: 255 },
+              },
+            ],
+            competitors: [
+              { homeAway: 'home', team: { abbreviation: 'FUL' } },
+              { homeAway: 'away', team: { abbreviation: 'BRE' } },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  const [game] = parseScoreboard(raw);
+  const home = game.teams.find((t) => t.home)!;
+  const away = game.teams.find((t) => !t.home)!;
+  assert.ok(game.draw, 'the draw must be carried through');
+  const total = home.winChance! + away.winChance! + game.draw!.chance!;
+  near(total, 1, 0.0001);
+  // Dropping the draw would inflate both teams by about a third.
+  assert.ok(away.winChance! < 0.45, `away at ${away.winChance} looks like a two-way split`);
+  near(game.draw!.chance!, 0.268, 0.01);
+  assert.equal(game.spread, null, 'soccer posts no spread, so none should be invented');
+});
+
+test('a two-way game still has no draw attached to it', () => {
+  const [game] = parseScoreboard({
+    events: [
+      {
+        id: '1', shortName: 'NY @ CHA', competitions: [{
+          id: '1',
+          odds: [{ details: 'NY -4.5', spread: 4.5, overUnder: 208.5, homeTeamOdds: { moneyLine: 165 }, awayTeamOdds: { moneyLine: -197 } }],
+          competitors: [{ homeAway: 'home', team: { abbreviation: 'CHA' } }, { homeAway: 'away', team: { abbreviation: 'NY' } }],
+        }],
+      },
+    ],
+  });
+  assert.equal(game.draw, null);
+  near(game.teams[0].winChance! + game.teams[1].winChance!, 1);
+});
+
+test('every listed league has a path ESPN can be asked for', async () => {
+  const { ODDS_LEAGUES } = await import('../src/lib/odds.ts');
+  for (const [id, league] of Object.entries(ODDS_LEAGUES)) {
+    assert.match(league.path, /^[a-z-]+\/[a-z0-9.-]+$/, `${id} has an unusable path: ${league.path}`);
+    const [sport, code] = league.path.split('/');
+    assert.ok(sport && code, `${id} does not split into a sport and a league`);
+  }
+  assert.ok(ODDS_LEAGUES.epl.draws, 'soccer has draws');
+  assert.ok(!ODDS_LEAGUES.nba.draws, 'basketball does not');
+});

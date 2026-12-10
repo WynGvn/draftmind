@@ -75,6 +75,39 @@ export interface TeamSide {
   winChance: number | null;
 }
 
+/**
+ * The leagues a board can be built for, and where to ask.
+ *
+ * ESPN's path doubles as the sport and the league for its two endpoints: "hockey/nhl"
+ * splits into sports/hockey/leagues/nhl on the one that carries moneylines.
+ *
+ * A league being listed here is not a promise of a board. Baseball in December returns a
+ * spring-training fixture list with no prices on it, and the WNBA returns last season.
+ * The build asks every league and publishes only the ones that answer with games.
+ */
+export interface OddsLeague {
+  path: string;
+  /** Kalshi's series for its games, where it runs one. */
+  kalshi?: string;
+  /** Three-way markets: a draw is a real result, so it is priced and must be shown. */
+  draws?: boolean;
+}
+
+export const ODDS_LEAGUES: Record<string, OddsLeague> = {
+  nfl: { path: 'football/nfl', kalshi: 'KXNFLGAME' },
+  cfb: { path: 'football/college-football' },
+  nba: { path: 'basketball/nba', kalshi: 'KXNBAGAME' },
+  wnba: { path: 'basketball/wnba' },
+  nhl: { path: 'hockey/nhl', kalshi: 'KXNHLGAME' },
+  mlb: { path: 'baseball/mlb', kalshi: 'KXMLBGAME' },
+  epl: { path: 'soccer/eng.1', draws: true },
+  laliga: { path: 'soccer/esp.1', draws: true },
+  seriea: { path: 'soccer/ita.1', draws: true },
+  bundesliga: { path: 'soccer/ger.1', draws: true },
+  ligue1: { path: 'soccer/fra.1', draws: true },
+  mls: { path: 'soccer/usa.1', draws: true },
+};
+
 export interface GameOdds {
   id: string;
   /** "SF @ LAC" */
@@ -92,6 +125,15 @@ export interface GameOdds {
   /** The book's margin on the moneyline, in percentage points. */
   hold: number | null;
   teams: TeamSide[];
+  /**
+   * The draw, where the league has them.
+   *
+   * In soccer a tie is a result people bet on, so the market prices three outcomes rather
+   * than two. Splitting such a game between two teams would hand the draw's share of the
+   * probability to whichever side happened to be favored, and the numbers would be wrong
+   * by roughly a quarter on a tight fixture.
+   */
+  draw: { moneyLine: number | null; chance: number | null } | null;
 }
 
 interface RawCompetitor {
@@ -108,6 +150,7 @@ interface RawOdds {
   underOdds?: number;
   homeTeamOdds?: { moneyLine?: number; spreadOdds?: number; favorite?: boolean };
   awayTeamOdds?: { moneyLine?: number; spreadOdds?: number; favorite?: boolean };
+  drawOdds?: { moneyLine?: number };
 }
 interface RawEvent {
   id?: string;
@@ -134,13 +177,19 @@ export function parseScoreboard(raw: unknown, detail: Record<string, RawOdds | u
 
     const homeMl = odds?.homeTeamOdds?.moneyLine ?? null;
     const awayMl = odds?.awayTeamOdds?.moneyLine ?? null;
+    const drawMl = odds?.drawOdds?.moneyLine ?? null;
     let chances: { home: number | null; away: number | null } = { home: null, away: null };
+    let drawChance: number | null = null;
     let hold: number | null = null;
     if (homeMl !== null && awayMl !== null) {
-      const rawProbs = [impliedProbability(homeMl), impliedProbability(awayMl)];
+      // Every outcome the book prices goes into the same set, so what comes back out
+      // totals one. A soccer game has three.
+      const prices = drawMl !== null ? [homeMl, awayMl, drawMl] : [homeMl, awayMl];
+      const rawProbs = prices.map(impliedProbability);
       hold = Math.round(holdPercent(rawProbs) * 10) / 10;
       const fair = removeVig(rawProbs);
       chances = { home: fair[0], away: fair[1] };
+      drawChance = drawMl !== null ? fair[2] : null;
     }
 
     const teams: TeamSide[] = competitors.map((c) => {
@@ -173,6 +222,7 @@ export function parseScoreboard(raw: unknown, detail: Record<string, RawOdds | u
       totalOdds: { over: odds?.overOdds ?? null, under: odds?.underOdds ?? null },
       hold,
       teams,
+      draw: drawMl !== null ? { moneyLine: drawMl, chance: drawChance } : null,
     });
   }
   return out.sort((a, b) => a.kickoff.localeCompare(b.kickoff));
@@ -253,7 +303,9 @@ function cents(inCents: unknown, inDollars: unknown): number | null {
 
 export interface OddsData {
   generatedAt: string;
-  week: number;
+  /** Which league this board is for, so a screen never shows another sport's games. */
+  sport: string;
+  sportName: string;
   /** Named so nobody has to guess where a line came from. */
   sources: string[];
   games: GameOdds[];
