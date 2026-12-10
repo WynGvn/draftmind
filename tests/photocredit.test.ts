@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { commonsFileName } from '../scripts/photoCredit.mts';
+import { canonicalFileName, commonsFileName } from '../scripts/photoCredit.mts';
 
 test('finds the file name in every shape of Commons URL', () => {
   assert.equal(
@@ -25,4 +25,15 @@ test('a photo from anywhere else needs no Commons credit', () => {
 
 test('a lookalike hostname is not Wikimedia', () => {
   assert.equal(commonsFileName('https://wikimedia.org.evil.example/wikipedia/commons/a/ab/X.jpg'), null);
+});
+
+test('a file name means the same thing with spaces or underscores', () => {
+  // MediaWiki answers with spaces where the URL had underscores. Treating those as two
+  // different files threw away the credit for nearly every photograph in the app.
+  assert.equal(canonicalFileName('Marc Bartra 2013.jpg'), 'Marc_Bartra_2013.jpg');
+  assert.equal(canonicalFileName('Marc_Bartra_2013.jpg'), 'Marc_Bartra_2013.jpg');
+  assert.equal(
+    canonicalFileName(commonsFileName('https://commons.wikimedia.org/wiki/Special:FilePath/Isco%20Liver-RM.jpg?width=320')!),
+    canonicalFileName(commonsFileName('https://upload.wikimedia.org/wikipedia/commons/a/ab/Isco_Liver-RM.jpg')!),
+  );
 });

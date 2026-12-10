@@ -49,6 +49,18 @@ export function commonsFileName(url: string): string | null {
   return name && /\.(jpe?g|png|gif|svg|webp)$/i.test(name) ? name : null;
 }
 
+/**
+ * One spelling for a file name.
+ *
+ * A URL carries `Marc_Bartra_2013.jpg` and the API answers about `Marc Bartra 2013.jpg`.
+ * MediaWiki treats the two as the same page and hands back whichever it prefers, so
+ * both sides are folded to underscores before anything is looked up. Keying the cache
+ * by the raw spelling silently lost the credit for almost every photograph.
+ */
+export function canonicalFileName(name: string): string {
+  return name.replace(/ /g, '_');
+}
+
 /** Strip the HTML Commons puts in the author field, leaving the name. */
 function plainText(html: string): string {
   return html
@@ -73,14 +85,17 @@ interface ExtMeta {
  * anything about how Commons names things.
  */
 export async function fetchCredits(urls: string[], cacheDir: string, budget = 500): Promise<Map<string, Credit>> {
-  const file = join(cacheDir, 'sports-photo-credits.json');
+  // v2: v1 was keyed by whichever spelling of the file name happened to arrive, so
+  // nearly every credit was written under one key and looked up under another.
+  const file = join(cacheDir, 'sports-photo-credits-v2.json');
   let known: Record<string, Credit | null> = {};
   try { known = JSON.parse(await readFile(file, 'utf8')) as Record<string, Credit | null>; } catch { /* first run */ }
 
   const byFile = new Map<string, string[]>();
   for (const url of new Set(urls)) {
-    const name = commonsFileName(url);
-    if (!name) continue;
+    const raw = commonsFileName(url);
+    if (!raw) continue;
+    const name = canonicalFileName(raw);
     const list = byFile.get(name) ?? [];
     list.push(url);
     byFile.set(name, list);
@@ -101,7 +116,7 @@ export async function fetchCredits(urls: string[], cacheDir: string, budget = 50
       };
       const seen = new Set<string>();
       for (const page of Object.values(data.query?.pages ?? {})) {
-        const name = (page.title ?? '').replace(/^File:/, '');
+        const name = canonicalFileName((page.title ?? '').replace(/^File:/, ''));
         const meta = page.imageinfo?.[0]?.extmetadata;
         seen.add(name);
         const artist = meta?.Artist?.value ? plainText(meta.Artist.value) : '';
