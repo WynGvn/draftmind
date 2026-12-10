@@ -1,5 +1,5 @@
 import { Stack, router } from 'expo-router';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { FONT } from '@/components/typography';
 import { Card, colors, H2, Screen, styles } from '@/components/ui';
 
@@ -30,6 +30,9 @@ export default function AboutScreen() {
             stats file for everyone and does the work on your device, so there is nothing to collect.
           </P>
           <P>Deleting the app deletes everything it knows about you.</P>
+          <Pressable onPress={() => Linking.openURL('https://wyngvn.github.io/draftmind/privacy.html')} accessibilityRole="link" hitSlop={8}>
+            <Text style={{ fontFamily: FONT, color: colors.accent, fontWeight: '700', marginTop: 10 }}>Full privacy policy</Text>
+          </Pressable>
         </Card>
 
         <Card>
@@ -53,6 +56,10 @@ export default function AboutScreen() {
             Fantasy Scout's own, built from those stats; they are estimates and they are often wrong.
           </P>
           <P>Rankings and projections are rebuilt every hour.</P>
+          <P>
+            Fantasy Scout is free and non-commercial — no purchase, no subscription, no advertising and no
+            affiliate links. Several of these feeds are free on exactly that condition, so it stays that way.
+          </P>
           <Pressable onPress={() => router.push('/accuracy')} accessibilityRole="link" hitSlop={8}>
             <Text style={{ fontFamily: FONT, color: colors.accent, fontWeight: '700', marginTop: 10 }}>How accurate have they been?</Text>
           </Pressable>

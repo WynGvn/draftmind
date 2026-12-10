@@ -3,7 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 import { FONT } from '@/components/typography';
 import type { Player } from '@/lib/types';
 import { Headshot } from './Headshot';
-import { colors, InjuryTag, PosBadge, styles } from './ui';
+import { colors, PosBadge, styles } from './ui';
 
 interface Props {
   player: Player;
@@ -29,16 +29,50 @@ interface Props {
   photo?: boolean;
 }
 
+/**
+ * One player in a list.
+ *
+ * The row carries five or six facts and a list shows a dozen rows, so the whole screen
+ * is nearly all small print. What makes that readable is not shrinking the print but
+ * refusing to let everything shout at once: the name is the thing being scanned, the
+ * sorted number is the thing being compared, and everything else is context that should
+ * stay out of the way until the eye goes looking for it.
+ *
+ * So the status, the bye and the news count are words on the detail line rather than
+ * outlined chips. As chips they were two orange boxes of near-identical colour fighting
+ * each other and the name, they wrapped onto a third line whenever both appeared, and a
+ * row with one stood a different height from a row with none. Colour alone separates
+ * them now, and every row is exactly three lines tall.
+ */
 export const PlayerRow = memo(function PlayerRow({ player, index, primary, secondary, onPress, right, newsCount, note, byeWeeks, photo }: Props) {
+  const injury = player.injury?.trim() || null;
+  // Out and doubtful are decisions; questionable is a thing to keep an eye on.
+  const injuryColor = injury && /out|ir|pup|sus|doubt/i.test(injury) ? colors.danger : colors.warn;
+  const meta =
+    player.pos === 'DEF'
+      ? 'Team defense'
+      : `${photo ? `${player.pos} · ` : ''}${player.team ?? 'FA'}${player.age ? ` · ${player.age}` : ''}`;
+
+  const spoken = [
+    player.name,
+    meta.replace(/ · /g, ', '),
+    injury,
+    player.update?.playing ? 'expected to play' : null,
+    byeWeeks?.length ? `no game in week ${byeWeeks.join(', ')}` : null,
+    newsCount ? `${newsCount} recent articles` : null,
+    note,
+  ].filter(Boolean).join('. ');
+
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityLabel={spoken}
       style={({ pressed }) => [
         {
           flexDirection: 'row',
           alignItems: 'center',
-          paddingVertical: 11,
+          paddingVertical: 10,
           paddingHorizontal: 14,
           borderBottomWidth: 1,
           borderBottomColor: colors.border,
@@ -47,64 +81,56 @@ export const PlayerRow = memo(function PlayerRow({ player, index, primary, secon
       ]}
     >
       {index !== undefined && (
-        <Text style={{ fontFamily: FONT, color: colors.muted, width: 32, fontVariant: ['tabular-nums'], fontSize: 13 }}>{index}</Text>
+        <Text style={{ fontFamily: FONT, color: colors.muted, width: 28, fontVariant: ['tabular-nums'], fontSize: 13 }}>{index}</Text>
       )}
       {photo ? <Headshot player={player} size={38} /> : <PosBadge pos={player.pos} />}
-      <View style={{ flex: 1, marginLeft: 10 }}>
-        {/*
-          The name gets the line to itself. Sharing it with an injury tag, a "Playing"
-          chip, a bye badge and a news count meant four things that cannot shrink against
-          one that can, so the only thing that ever gave way was the name — the list read
-          "Jahmyr …", "Kenneth Walke…", "Jaxon Smith-Nj…". The badges say less than the
-          name does and they are short, so they go on the line below with the team.
-        */}
+
+      <View style={{ flex: 1, marginLeft: 10, marginRight: 8 }}>
         <Text style={[styles.text, { fontFamily: FONT, fontWeight: '700' }]} numberOfLines={1}>
           {player.name}
         </Text>
-        <View style={[styles.row, { flexWrap: 'wrap', marginTop: 1 }]}>
-          <Text style={styles.muted}>
-            {player.pos === 'DEF'
-              ? 'Team defense'
-              : `${photo ? `${player.pos} · ` : ''}${player.team ?? 'FA'}${player.age ? ` · ${player.age}` : ''}`}
-          </Text>
-          <InjuryTag status={player.injury} />
-          {player.update?.playing && (
-            <Text style={{ fontFamily: FONT, color: colors.good, borderColor: colors.good, borderWidth: 1, borderRadius: 5, paddingHorizontal: 5, marginLeft: 6, fontSize: 11, fontWeight: '700' }}>
-              Playing
-            </Text>
-          )}
-          {!!byeWeeks?.length && (
-            <Text
-              style={{ fontFamily: FONT, color: colors.gold, borderColor: colors.gold, borderWidth: 1, borderRadius: 5, paddingHorizontal: 5, marginLeft: 6, fontSize: 11, fontWeight: '700' }}
-              accessibilityLabel={`No game in week ${byeWeeks.join(', ')}`}
-            >
-              BYE {byeWeeks.join(', ')}
-            </Text>
-          )}
-          {!!newsCount && (
-            <Text style={{ fontFamily: FONT, color: colors.info, fontSize: 11, fontWeight: '700', marginLeft: 6 }} accessibilityLabel={`${newsCount} recent articles`}>
-              📰 {newsCount}
-            </Text>
-          )}
-        </View>
+
+        {/*
+          One line, never wrapped. Four separate chips could wrap to a second and third
+          line, which is what made a list of rows look ragged rather than listed.
+        */}
+        <Text style={[styles.muted, { marginTop: 1 }]} numberOfLines={1}>
+          {meta}
+          {injury && <Text style={{ color: injuryColor, fontWeight: '700' }}> · {injury}</Text>}
+          {player.update?.playing && <Text style={{ color: colors.good, fontWeight: '700' }}> · Playing</Text>}
+          {!!byeWeeks?.length && <Text style={{ color: colors.gold, fontWeight: '700' }}> · Bye {byeWeeks.join(', ')}</Text>}
+          {!!newsCount && <Text style={{ color: colors.info, fontWeight: '700' }}> · {newsCount} news</Text>}
+        </Text>
+
         {!!note && (
-          <Text style={[styles.muted, { color: colors.textSoft, marginTop: 2 }]} numberOfLines={2}>
+          <Text style={[styles.muted, { color: colors.textSoft, marginTop: 2 }]} numberOfLines={1}>
             {note}
           </Text>
         )}
       </View>
-      {secondary && <Stat {...secondary} dim />}
-      {primary && <Stat {...primary} />}
+
+      {/*
+        The number the list is sorted by is the one being compared, so it is the only
+        number given any size. The other is reference, and sits under it quietly.
+      */}
+      {(primary || secondary) && (
+        <View style={{ alignItems: 'flex-end', minWidth: 62 }}>
+          {primary && (
+            <>
+              <Text style={{ fontFamily: FONT, color: colors.text, fontWeight: '800', fontSize: 17, fontVariant: ['tabular-nums'] }}>
+                {primary.value}
+              </Text>
+              <Text style={{ fontFamily: FONT, color: colors.muted, fontSize: 10 }} numberOfLines={1}>{primary.label}</Text>
+            </>
+          )}
+          {secondary && (
+            <Text style={{ fontFamily: FONT, color: colors.muted, fontSize: 11, marginTop: primary ? 2 : 0, fontVariant: ['tabular-nums'] }} numberOfLines={1}>
+              {secondary.value} {secondary.label}
+            </Text>
+          )}
+        </View>
+      )}
       {right}
     </Pressable>
   );
 });
-
-function Stat({ label, value, dim }: { label: string; value: string; dim?: boolean }) {
-  return (
-    <View style={{ alignItems: 'flex-end', minWidth: 58 }}>
-      <Text style={{ fontFamily: FONT, color: dim ? colors.muted : colors.text, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{value}</Text>
-      <Text style={{ fontFamily: FONT, color: colors.muted, fontSize: 10 }}>{label}</Text>
-    </View>
-  );
-}

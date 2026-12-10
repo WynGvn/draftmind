@@ -229,12 +229,48 @@ function compactModel(model: Map<string, PlayerProjection>, healthy: Map<string,
   return players;
 }
 
+/**
+ * A fetch that happens at most once a day, surviving between builds.
+ *
+ * For sources whose publisher asks not to be polled often. A stale copy is served if
+ * the refresh fails, because yesterday's player list is far better than none.
+ */
+async function cachedDaily<T>(key: string, fn: () => Promise<T>): Promise<T> {
+  const file = join(CACHE, `daily-${key}.json`);
+  let saved: { at: number; data: T } | null = null;
+  try {
+    saved = JSON.parse(await readFile(file, 'utf8')) as { at: number; data: T };
+  } catch {
+    // not fetched yet
+  }
+  if (saved && Date.now() - saved.at < 23 * 3_600_000) return saved.data;
+  try {
+    const data = await fn();
+    await mkdir(CACHE, { recursive: true });
+    await writeFile(file, JSON.stringify({ at: Date.now(), data }));
+    return data;
+  } catch (err) {
+    if (saved) {
+      console.warn(`  ! ${key} refresh failed, using yesterday's copy: ${err instanceof Error ? err.message : err}`);
+      return saved.data;
+    }
+    throw err;
+  }
+}
+
 async function main() {
   await mkdir(OUT, { recursive: true });
   console.log('Building Fantasy Scout data…');
 
   const state = await json<NflState>(`${SLEEPER_V1}/state/nfl`);
-  const rawPlayers = await json<Record<string, RawSleeperPlayer>>(`${SLEEPER_V1}/players/nfl`);
+  // Sleeper's own documentation asks that this one — a several-megabyte dump of every
+  // player in the league — be fetched at most once a day. This build runs hourly, so it
+  // keeps yesterday's copy and only asks again when it is a day old. Player biography
+  // changes slowly; the things that move hourly (stats, news, injuries) come from
+  // elsewhere and are still fetched every run.
+  const rawPlayers = await cachedDaily('sleeper-players-nfl', () =>
+    json<Record<string, RawSleeperPlayer>>(`${SLEEPER_V1}/players/nfl`),
+  );
   const listedPlayers = slimPlayers(rawPlayers);
   console.log(`  ${Object.keys(listedPlayers).length} players, ${state.season} ${state.season_type} week ${state.week}`);
 
