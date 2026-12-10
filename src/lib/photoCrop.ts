@@ -7,7 +7,12 @@
  * the frame, which on a standing player means a thumbnail of his shirt with his head
  * clipped off the top.
  *
- * There is no face detection here, only the one thing true of nearly every photograph of
+ * When the build has looked at the photo and found a face, that measurement is passed in
+ * as `focus` and simply used — see ./faceWindow. Everything below is the fallback for a
+ * photo nobody has measured yet: a new signing's picture that appeared since the last
+ * build, or one whose host refuses to hand over its pixels.
+ *
+ * The fallback knows one thing true of nearly every photograph of
  * a footballer: he is upright, centred, and his head is at the top. So a square window is
  * cut from the upper middle of the image, sized as a fraction of its width rather than
  * its height — width tracks how wide the player is, and the head is a fairly steady
@@ -16,7 +21,15 @@
  * Images that are already square or wider are usually tight cutouts, and zooming those
  * the same amount would crop the head rather than frame it, so they get a gentler window.
  */
-export function headWindow(w: number, h: number): { side: number; x: number; y: number } {
+export type Focus = readonly number[];
+
+export function headWindow(w: number, h: number, focus?: Focus | null): { side: number; x: number; y: number } {
+  // A measured face beats any guess. The stored dimensions must match the photo actually
+  // loaded: photo URLs are reused when a source re-crops an image, and a window measured
+  // against the old pixels would land somewhere arbitrary on the new ones.
+  if (focus && focus.length >= 5 && focus[3] === w && focus[4] === h && focus[2] > 0) {
+    return { side: focus[2], x: focus[0], y: focus[1] };
+  }
   const ratio = h / w;
   if (ratio < 1.1) {
     // Square or wider: a cutout that is already framed on the player. Leave it be.

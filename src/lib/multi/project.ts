@@ -18,6 +18,7 @@ export interface RawSPlayer {
   status?: string | null;
   injury?: string | null;
   photo?: string | null;
+  focus?: readonly number[] | null;
   age?: number | null;
   gp: number;
   /** Season totals in the sport's scoring keys. */
@@ -158,6 +159,7 @@ export function projectPlayers(raw: RawSPlayer[], o: ProjectOptions): SPlayer[] 
       status,
       injury: r.injury ?? null,
       photo: r.photo ?? null,
+      ...(r.focus ? { focus: r.focus } : {}),
       age: r.age ?? null,
       gp,
       perGame: roundAll(perGame, 2),

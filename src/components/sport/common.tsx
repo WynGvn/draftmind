@@ -36,7 +36,7 @@ export function SPhoto({ player, sport, size = 44 }: { player: SPlayer; sport: S
 
   let framed: { width: number; height: number; top: number; left: number } | null = null;
   if (sport.photoAlign === 'head' && natural && natural.w > 0 && natural.h > 0) {
-    const win = headWindow(natural.w, natural.h);
+    const win = headWindow(natural.w, natural.h, player.focus);
     const scale = size / win.side;
     framed = {
       width: natural.w * scale,

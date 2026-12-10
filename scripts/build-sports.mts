@@ -13,6 +13,7 @@ import { normalizeText, parseFeed } from '../src/lib/newsParse.ts';
 import { projectPlayers, type RawSPlayer } from '../src/lib/multi/project.ts';
 import type { SNews, SportData } from '../src/lib/multi/types.ts';
 import { fantasyPoints, SPORTS, type SportId } from '../src/lib/sports.ts';
+import { fillFocus } from './photoFocus.mts';
 
 const OUT = join(process.argv[2] ?? 'public/data', 'sports');
 const CACHE = process.argv[3] ?? '.data-cache';
@@ -1307,6 +1308,9 @@ async function buildOne(id: Exclude<SportId, 'nfl'>) {
   const offseason = b.phase !== 'in season';
   // Photos for players the main source has none for; the app shows a silhouette otherwise.
   if (id !== 'cfb') await fillPhotos(b.raw, sport.group === 'Soccer' ? /football|soccer/i : sport.group === 'Basketball' ? /basketball/i : sport.group === 'Hockey' ? /hockey/i : /baseball/i, id);
+  // Where each face sits in its photo, so the app frames heads instead of guessing from
+  // the image's proportions. Cached forever per photo; a few hundred new ones per run.
+  if (sport.photoAlign === 'head') await soft(`${id} photo framing`, undefined, () => fillFocus(b.raw, CACHE, 250));
   const players = projectPlayers(b.raw, {
     sport, offseason, seasonGames: b.seasonGames, teamGames: b.teamGames, week: b.week, maxGames: b.maxGames, gamesLeftByTeam: b.gamesLeftByTeam,
     // Healthy regulars play every game, except where rotation is real: goalies, pitchers, soccer.

@@ -14,6 +14,8 @@ export interface SPlayer {
   /** What the injury is, when known. */
   injury: string | null;
   photo: string | null;
+  /** Where the face is in `photo`, measured by the build: [x, y, side, width, height]. */
+  focus?: readonly number[] | null;
   age: number | null;
   /** Games (or matches) played this season. */
   gp: number;
