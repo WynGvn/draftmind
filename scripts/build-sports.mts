@@ -1129,44 +1129,55 @@ async function wikiPhotos(names: string[], sportWords: RegExp, key: string): Pro
  * cheerfully return a different person entirely — asking Spanish Wikipedia about one
  * Ligue 1 squad returned Nathan, son of David.
  */
-async function wikidataPhoto(name: string): Promise<string | null> {
+const commonsFile = (file: string) =>
+  `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(file)}?width=320`;
+
+async function wikidataPhoto(name: string): Promise<{ url: string | null; category: string | null }> {
   const found = await json<{ search?: { id: string; description?: string }[] }>(
     `https://www.wikidata.org/w/api.php?action=wbsearchentities&format=json&language=en&type=item&limit=3&search=${encodeURIComponent(name)}`,
   );
   for (const hit of found.search ?? []) {
     if (!/footballer|soccer/i.test(hit.description ?? '')) continue;
-    const claims = await json<{ claims?: { P18?: { mainsnak?: { datavalue?: { value?: string } } }[] } }>(
-      `https://www.wikidata.org/w/api.php?action=wbgetclaims&format=json&property=P18&entity=${hit.id}`,
-    );
-    const file = claims.claims?.P18?.[0]?.mainsnak?.datavalue?.value;
-    if (file) return `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(file)}?width=320`;
+    // P18 is the picture, P373 the name of his folder on Commons.
+    const claims = await json<{
+      claims?: Record<'P18' | 'P373', { mainsnak?: { datavalue?: { value?: string } } }[] | undefined>;
+    }>(`https://www.wikidata.org/w/api.php?action=wbgetclaims&format=json&property=P18%7CP373&entity=${hit.id}`);
+    const file = claims.claims?.P18?.[0]?.mainsnak?.datavalue?.value ?? null;
+    const category = claims.claims?.P373?.[0]?.mainsnak?.datavalue?.value ?? null;
+    if (file || category) return { url: file ? commonsFile(file) : null, category };
   }
-  return null;
+  return { url: null, category: null };
 }
 
 /**
- * A photograph on Wikimedia Commons that nothing has linked to an article yet.
+ * A photograph from the player's own folder on Commons.
  *
- * Commons holds files for players who have no infobox picture, but its search matches
- * anything whose description mentions the name, and that is how you end up putting a
- * squad photo captioned "all participants" on one man's card, or a file called
- * DSC_5407.jpg on another's. Only a file whose own title carries the player's name is
- * accepted — it is a narrow rule that throws away real photos, and the alternative is
- * showing somebody a picture of the wrong person.
+ * The previous version searched Commons for the player's name and took any file whose
+ * title carried it. Names are not unique: that rule put a 1978 snapshot of a different
+ * Juan Iglesias, in a wide-lapelled suit, on a Getafe defender's card, and offered a
+ * scan of the Bolivian vice-president's signature for Alvaro Garcia. Checking the
+ * file's categories does not save it either, because the other Juan Iglesias has a
+ * category of his own under the same name.
+ *
+ * So nothing is searched by name here any more. Wikidata has already resolved which
+ * person this is, and only accepts one described as a footballer; this lists that
+ * entity's own Commons category. A wrong photo now requires Wikidata to hold the wrong
+ * category for the player, rather than merely requiring two people to share a name.
  */
-async function commonsPhoto(name: string): Promise<string | null> {
+const NOT_A_PORTRAIT = /signature|firma de|logo|crest|coat of arms|stadium|estadio|jersey|\bkit\b|\bmap\b|graph|chart|celebrat|trophy|\bfans\b/i;
+
+async function commonsFromCategory(category: string): Promise<string | null> {
   const data = await json<{
-    query?: { pages?: Record<string, { title?: string; imageinfo?: { thumburl?: string }[] }> };
+    query?: { categorymembers?: { title: string }[] };
   }>(
-    `https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=5` +
-      `&gsrsearch=${encodeURIComponent(`"${name}"`)}&prop=imageinfo&iiprop=url&iiurlwidth=320`,
+    `https://commons.wikimedia.org/w/api.php?action=query&format=json&list=categorymembers&cmtype=file` +
+      `&cmlimit=20&cmtitle=${encodeURIComponent(`Category:${category}`)}`,
   );
-  const wanted = normalizeName(name);
-  for (const page of Object.values(data.query?.pages ?? {})) {
-    const title = (page.title ?? '').replace(/^File:/, '').replace(/\.[a-z0-9]+$/i, '');
-    if (!normalizeName(title).includes(wanted)) continue;
-    const url = page.imageinfo?.[0]?.thumburl;
-    if (url) return url;
+  for (const m of data.query?.categorymembers ?? []) {
+    const title = m.title.replace(/^File:/, '');
+    if (NOT_A_PORTRAIT.test(title)) continue;
+    if (!/\.(jpe?g|png)$/i.test(title)) continue;
+    return commonsFile(title);
   }
   return null;
 }
@@ -1191,8 +1202,9 @@ async function fillPhotos(raw: RawSPlayer[], sportWords: RegExp, key: string) {
   if (!sportWords.source.includes('football')) return;
   const stillMissing = need.filter((p) => !p.photo).sort((a, b) => b.gp - a.gp);
   if (!stillMissing.length) return;
-  // v2: the first run of this wrote 1107 rate-limited failures down as "no photo".
-  const extraFile = join(CACHE, `sports-photos-extra-v2-${key}.json`);
+  // v3: v2 was filled under a rule that accepted any file whose title held the name,
+  // which is how a different Juan Iglesias and a scan of a signature got in.
+  const extraFile = join(CACHE, `sports-photos-extra-v3-${key}.json`);
   let extra: Record<string, { url: string | null; at: number }> = {};
   try {
     extra = JSON.parse(await readFile(extraFile, 'utf8'));
@@ -1211,9 +1223,10 @@ async function fillPhotos(raw: RawSPlayer[], sportWords: RegExp, key: string) {
    */
   const lookUp = async (name: string): Promise<{ answered: true; url: string | null } | { answered: false }> => {
     try {
-      const fromWikidata = await wikidataPhoto(name);
-      if (fromWikidata) return { answered: true, url: fromWikidata };
-      return { answered: true, url: await commonsPhoto(name) };
+      const { url, category } = await wikidataPhoto(name);
+      if (url) return { answered: true, url };
+      if (category) return { answered: true, url: await commonsFromCategory(category) };
+      return { answered: true, url: null };
     } catch (err) {
       const rateLimited = String(err).includes('429');
       if (!rateLimited) console.warn(`  ! photo ${name}: ${err instanceof Error ? err.message : err}`);
@@ -1310,7 +1323,7 @@ async function buildOne(id: Exclude<SportId, 'nfl'>) {
   if (id !== 'cfb') await fillPhotos(b.raw, sport.group === 'Soccer' ? /football|soccer/i : sport.group === 'Basketball' ? /basketball/i : sport.group === 'Hockey' ? /hockey/i : /baseball/i, id);
   // Where each face sits in its photo, so the app frames heads instead of guessing from
   // the image's proportions. Cached forever per photo; a few hundred new ones per run.
-  if (sport.photoAlign === 'head') await soft(`${id} photo framing`, undefined, () => fillFocus(b.raw, CACHE, 120));
+  if (sport.photoAlign === 'head') await soft(`${id} photo framing`, undefined, () => fillFocus(b.raw, CACHE, 400));
   const players = projectPlayers(b.raw, {
     sport, offseason, seasonGames: b.seasonGames, teamGames: b.teamGames, week: b.week, maxGames: b.maxGames, gamesLeftByTeam: b.gamesLeftByTeam,
     // Healthy regulars play every game, except where rotation is real: goalies, pitchers, soccer.
