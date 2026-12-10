@@ -52,7 +52,7 @@ export default function BetsScreen() {
         <View style={{ marginBottom: 14 }}>
           <Text style={[styles.h1, { marginBottom: 4 }]}>What the market is charging</Text>
           <Text style={styles.muted}>
-            Week {data?.week ?? ''} lines from {data?.sources.join(' and ') ?? 'the books'}
+            Week {data?.week ?? ''}, priced by {data?.sources.join(' and ') ?? 'the books'}
             {data?.generatedAt ? `, updated ${timeAgo(data.generatedAt)}` : ''}
           </Text>
           <Pressable onPress={() => setExplain((v) => !v)} hitSlop={8} style={{ marginTop: 10 }}>
@@ -171,11 +171,17 @@ function GameBoard({ game }: { game: GameOdds }) {
               </View>
             )}
 
-            <Text style={[styles.muted, { marginTop: 6, fontVariant: ['tabular-nums'] }]}>
-              {team.home ? 'Home' : 'Away'}
-              {team.record ? ` · ${team.record}` : ''}
-              {profit != null ? `    ${formatAmerican(team.moneyLine)} · $100 wins $${Math.round(profit)}` : ''}
-            </Text>
+            <View style={[styles.row, { justifyContent: 'space-between', marginTop: 6 }]}>
+              <Text style={styles.muted}>
+                {team.home ? 'Home' : 'Away'}
+                {team.record ? `, ${team.record}` : ''}
+              </Text>
+              {profit != null && (
+                <Text style={[styles.muted, { fontVariant: ['tabular-nums'] }]}>
+                  {formatAmerican(team.moneyLine)} — $100 wins ${Math.round(profit)}
+                </Text>
+              )}
+            </View>
           </View>
         );
       })}

@@ -406,7 +406,7 @@ async function main() {
     console.log(`  odds: ${games.length} games (${priced} priced), ${kalshi.length} Kalshi markets, week ${week}`);
     return {
       week,
-      sources: ['ESPN (DraftKings lines)', ...(kalshi.length ? ['Kalshi'] : [])],
+      sources: ['DraftKings', ...(kalshi.length ? ['Kalshi'] : [])],
       games,
       kalshi: kalshi.slice(0, 60),
     };

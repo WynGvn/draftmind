@@ -10,7 +10,7 @@ import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native'
 import { AppHeader } from '@/components/AppHeader';
 import { Headshot } from '@/components/Headshot';
 import { NewsCard } from '@/components/NewsCard';
-import { colors, styles , compactCount} from '@/components/ui';
+import { colors, compactCount, styles } from '@/components/ui';
 import { findNextManUp } from '@/lib/insights';
 import { timeAgo } from '@/lib/newsParse';
 import { formatLabel } from '@/lib/scoring';

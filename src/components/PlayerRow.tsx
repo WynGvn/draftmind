@@ -42,9 +42,19 @@ export const PlayerRow = memo(function PlayerRow({ player, index, primary, secon
       )}
       <PosBadge pos={player.pos} />
       <View style={{ flex: 1, marginLeft: 10 }}>
-        <View style={styles.row}>
-          <Text style={[styles.text, { fontFamily: FONT, fontWeight: '600', flexShrink: 1 }]} numberOfLines={1}>
-            {player.name}
+        {/*
+          The name gets the line to itself. Sharing it with an injury tag, a "Playing"
+          chip, a bye badge and a news count meant four things that cannot shrink against
+          one that can, so the only thing that ever gave way was the name — the list read
+          "Jahmyr …", "Kenneth Walke…", "Jaxon Smith-Nj…". The badges say less than the
+          name does and they are short, so they go on the line below with the team.
+        */}
+        <Text style={[styles.text, { fontFamily: FONT, fontWeight: '700' }]} numberOfLines={1}>
+          {player.name}
+        </Text>
+        <View style={[styles.row, { flexWrap: 'wrap', marginTop: 1 }]}>
+          <Text style={styles.muted}>
+            {player.pos === 'DEF' ? 'Team defense' : `${player.team ?? 'FA'}${player.age ? ` · ${player.age}` : ''}`}
           </Text>
           <InjuryTag status={player.injury} />
           {player.update?.playing && (
@@ -66,9 +76,6 @@ export const PlayerRow = memo(function PlayerRow({ player, index, primary, secon
             </Text>
           )}
         </View>
-        <Text style={styles.muted}>
-          {player.pos === 'DEF' ? 'Team defense' : `${player.team ?? 'FA'}${player.age ? ` · ${player.age} yrs` : ''}`}
-        </Text>
         {!!note && (
           <Text style={[styles.muted, { color: colors.textSoft, marginTop: 2 }]} numberOfLines={2}>
             {note}

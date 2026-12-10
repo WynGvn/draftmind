@@ -6,7 +6,7 @@ import { setStatusBarStyle } from 'expo-status-bar';
 import { useCallback, useMemo } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { AppHeader } from '@/components/AppHeader';
-import { colors, styles , compactCount} from '@/components/ui';
+import { colors, compactCount, styles } from '@/components/ui';
 import { weekValue } from '@/lib/multi/engine';
 import type { SPlayer } from '@/lib/multi/types';
 import { timeAgo } from '@/lib/newsParse';
