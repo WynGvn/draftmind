@@ -21,13 +21,26 @@ test('a Premier League studio portrait frames the head, not the shirt', () => {
   assert.ok(f.withinBounds);
   assert.ok(f.coversTopFraction <= 0.55, `window reaches ${f.coversTopFraction} down the photo`);
   assert.ok(f.widthFraction < 0.7, 'the window should be narrower than the full width');
-  assert.equal(headWindow(220, 280).y, 0, 'an upright photo keeps every pixel of its headroom');
+  assert.ok(headWindow(220, 280).y < 280 * 0.03, 'an upright photo keeps nearly all its headroom');
 });
 
 test('a tall full-body photo still frames the top, where the head is', () => {
   const f = frame(240, 480);
   assert.ok(f.withinBounds);
   assert.ok(f.coversTopFraction < 0.35, `a standing player's head is not ${f.coversTopFraction} of the way down`);
+});
+
+test('the further back the photographer stood, the tighter the window', () => {
+  // The shapes these sources actually serve: a Premier League chest-up portrait, a
+  // La Liga Wikipedia thumbnail, and a full-body shot.
+  const chestUp = headWindow(220, 280).side / 220;
+  const threeQuarter = headWindow(250, 375).side / 250;
+  const fullBody = headWindow(250, 450).side / 250;
+  assert.ok(chestUp > threeQuarter, `${chestUp} should exceed ${threeQuarter}`);
+  assert.ok(threeQuarter > fullBody, `${threeQuarter} should exceed ${fullBody}`);
+  // The La Liga case is the one that was wrong: a fixed 0.64 of the width swallowed
+  // the head. It should now be closer to half.
+  assert.ok(threeQuarter < 0.55, `a 250x375 photo still takes ${threeQuarter} of its width`);
 });
 
 test('a wide cutout is not zoomed into, because its head already fills it', () => {

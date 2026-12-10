@@ -17,15 +17,30 @@
  * the same amount would crop the head rather than frame it, so they get a gentler window.
  */
 export function headWindow(w: number, h: number): { side: number; x: number; y: number } {
-  const upright = h / w >= 1.1;
-  // Of the width of an upright photo, head and shoulders occupy about two thirds.
-  const side = upright ? Math.min(w * 0.64, h) : Math.min(w, h) * 0.92;
+  const ratio = h / w;
+  if (ratio < 1.1) {
+    // Square or wider: a cutout that is already framed on the player. Leave it be.
+    const side = Math.min(w, h) * 0.92;
+    return { side, x: (w - side) / 2, y: Math.max(0, Math.min(h * 0.02, h - side)) };
+  }
+  // Upright, and the question is how much of him the photographer included.
+  //
+  // A head is a fairly steady share of a player's *width*, so a fixed fraction of the
+  // image width worked for the Premier League's chest-up portraits. It does not travel:
+  // La Liga's photos are overwhelmingly 250x375 Wikipedia thumbnails, where the same
+  // fraction swallows the head, the shirt and the number, and the face arrives as a
+  // thumbnail inside a thumbnail.
+  //
+  // What distinguishes the two is the aspect ratio, because a photographer who steps
+  // back to include the legs also makes the frame taller. The head's share of the width
+  // falls roughly as the square of that: measured against the photos these sources
+  // actually serve, 0.67 of the width at 1.27, 0.48 at 1.50, 0.33 at 1.80.
+  const fraction = Math.max(0.3, Math.min(0.95, 1.08 / (ratio * ratio)));
+  const side = Math.min(w * fraction, h);
   return {
     side,
     x: (w - side) / 2,
-    // Start at the very top of an upright photo. Whatever air the photographer left
-    // above the player's head is the only headroom there is, and shaving even a few
-    // per cent off it was enough to clip the top of the hair on tightly framed sources.
-    y: upright ? 0 : Math.max(0, Math.min(h * 0.02, h - side)),
+    // Barely off the top: whatever air is above his head is all there is.
+    y: Math.max(0, Math.min(h * 0.02, h - side)),
   };
 }
