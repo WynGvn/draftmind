@@ -25,10 +25,10 @@ import {
 import type { Player, StatLine } from '../src/lib/types.ts';
 import { applyStatus, statusFromNews } from '../src/lib/newsStatus.ts';
 import {
-import { updateAccuracy } from './accuracyStore.mts';
-import { updateChanges } from './changeStore.mts';
   aggregateCoverage, buildMatchups, defenseVsPosition, opponentMap, parseCsv, parseGames, type Defender,
 } from '../src/lib/matchups.ts';
+import { updateAccuracy } from './accuracyStore.mts';
+import { updateChanges } from './changeStore.mts';
 
 const OUT = process.argv[2] ?? 'public/data';
 /** Last week of the NFL regular season. */
@@ -274,7 +274,13 @@ async function main() {
   for (const [id, p] of Object.entries(players)) healthyPlayers[id] = p.injury ? { ...p, injury: null } : p;
   const healthy = projectAll(healthyPlayers, logs, { seasonGames: horizonGames });
   console.log(`  projections for ${model.size} players`);
-  const matchupData = await soft('matchups', { available: false, players: {} }, () => matchups(state, rawPlayers, players, logs));
+  const matchupData = await soft(
+    'matchups',
+    // The same shape a real result has, so a failed fetch publishes an honest empty
+    // week rather than a file the app has to special-case.
+    { available: false, reason: 'not built', season: Number(state.season), week: Number(state.week ?? 0), players: {} },
+    () => matchups(state, rawPlayers, players, logs),
+  );
 
   await write('state.json', state);
   await write('players.json', players);

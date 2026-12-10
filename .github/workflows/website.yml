@@ -46,6 +46,11 @@ jobs:
           key: game-logs-${{ github.run_id }}
           restore-keys: game-logs-
 
+      # The build scripts are not part of the app's typecheck, so a syntax error in one
+      # of them used to surface as a failed deploy. Half a minute here saves that.
+      - name: Check the build scripts
+        run: npx tsc -p tsconfig.scripts.json --noEmit
+
       - name: Build data (players, stats, news, ADP, projections)
         run: LIVE_SITE=https://wyngvn.github.io/${{ github.event.repository.name }} node --experimental-strip-types scripts/build-data.mts public/data .data-cache
 
