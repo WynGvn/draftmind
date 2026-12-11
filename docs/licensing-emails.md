@@ -1,40 +1,14 @@
-# Two emails to send
+# One email to send
 
-Both ask for permission that is currently missing. Both are free to ask. Send them from an address you will actually read, and expect silence from at least one — silence is a no, not a yes.
+Free to ask, and worth asking. Send it from an address you will actually read. Silence is a no, not a yes.
+
+There was a second letter here, to Kalshi, asking permission to show their prices. It is gone: the betting feature was removed rather than kept waiting on an answer, so there is nothing left to ask them for.
 
 Everything between the dividers is the email. Copy it as it stands and fill in the square brackets. No line is wrapped, so it will reflow to whatever width your mail app uses.
 
-Send the Kalshi one first. It reads far better while the feature is already switched off.
-
 ---
 
-## 1. Kalshi — written authorisation to show prices
-
-**To:** support@kalshi.com, asking to be routed to whoever handles API and data licensing.
-
-**Subject:** Request for written authorisation to display Kalshi prices in a free app
-
----
-
-Hello,
-
-I build Fantasy Scout, a free fantasy sports app. Until this week it showed Kalshi prices on a page that explains how to read a betting line.
-
-Reading your Developer Agreement properly, section 3.1 limits API use to facilitating a member's own trading and bars sharing collected data with third parties without your written authorisation, and the data terms of use are personal and non-commercial. My app fetched prices on a schedule and republished them to its users, which is the thing those clauses describe. I have switched that off rather than carry on while I ask.
-
-I would like to know whether you would authorise it, on whatever terms suit you. What I would want to show is current prices on a small number of sports markets, attributed to Kalshi by name, refreshed roughly hourly rather than streamed, and not stored as history. It would be presented as information with an explanation of what the price means. The app takes no bets, places no bets, links to no sportsbook and earns nothing from any bet.
-
-If there are conditions that would make this acceptable — particular attribution wording, a delay, a refresh limit, a link back to Kalshi, a licence — I would follow them. If the answer is no, that is a complete answer and the feature stays off.
-
-Thank you for your time.
-
-[Your name]
-https://wyngvn.github.io/draftmind/
-[Your email]
-
----
-
-## 2. Sleeper — tips, and a possible paid tier
+## Sleeper — tips, and a possible paid tier
 
 **To:** the address on https://docs.sleeper.com, which asks you to reach out directly about commercial use. If none is listed, support@sleeper.com, asking to be routed to whoever handles API licensing.
 
@@ -74,6 +48,4 @@ https://wyngvn.github.io/draftmind/
 
 **Sleeper says yes to a paid tier** → the main obstacle is gone for the NFL side of the app, and `ENABLED` in `src/lib/membership.ts` moves one step closer. ESPN still needs replacing before you charge.
 
-**Kalshi says yes** → set `ODDS_SOURCE` in the workflow and the betting boards come back exactly as they were, with whatever attribution they ask for.
-
-**Either says no, or neither replies** → nothing breaks. The app stays as it is now: free, with the board off.
+**They say no, or never reply** → nothing breaks. The app stays as it is now: free.

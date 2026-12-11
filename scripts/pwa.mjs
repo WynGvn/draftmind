@@ -81,7 +81,7 @@ if (!html.includes('id="fs-boot"')) {
 // Deep links, reloads, and reopening the installed app on a tab other than Home.
 //
 // This is a single-page app: every route is drawn by JavaScript after index.html loads.
-// GitHub Pages does not know that. Ask it for /draftmind/bets and it looks for a file at
+// GitHub Pages does not know that. Ask it for /draftmind/players and it looks for a file at
 // that path, does not find one, and serves 404.html with an HTTP 404 status.
 //
 // Copying index.html to 404.html — which is what this script used to do — makes the app

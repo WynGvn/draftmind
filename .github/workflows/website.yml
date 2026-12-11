@@ -73,8 +73,6 @@ jobs:
             fs.writeFileSync('app.json', JSON.stringify(app, null, 2));
           "
 
-      - name: Build betting boards
-        run: node --experimental-strip-types scripts/build-odds.mts public/data
 
       - name: Export website
         run: npx expo export --platform web --output-dir dist

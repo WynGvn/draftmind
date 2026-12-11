@@ -46,22 +46,19 @@ the service — which is what this build does, hourly.
 money enters into it. This is the weakest part of the stack and the first thing a
 licensed provider would replace.*
 
-### Kalshi — `api.elections.kalshi.com`
-Prices on the Betting tab.
+### Kalshi — removed
+Betting prices, until December 2026.
 
-The market data endpoints are public and keyless, but the terms attached are narrow.
-Kalshi's Developer Agreement limits API use to facilitating a member's own trading on
-the exchange, and bars collecting, caching, aggregating or storing API data for any
-other purpose, or sharing it with third parties without written authorisation. The data
-terms of use are personal and non-commercial, and bar systematic retrieval to build a
-database.
+Their market data endpoints are public and keyless, but the terms attached are narrow:
+the Developer Agreement limits API use to facilitating a member's own trading on the
+exchange and bars sharing collected data with third parties without written
+authorisation, and the data terms of use are personal and non-commercial. The app
+fetched prices on a schedule and republished them to every user, which is third-party
+redistribution however free the app is.
 
-Fantasy Scout fetches these prices on a schedule, stores them in a file and republishes
-that file to everyone who opens the app. That is third-party redistribution.
-
-*Status: **outside terms today.** Being free does not cover it; the redistribution is
-the problem. Options are to ask Kalshi for written authorisation, or to stop
-republishing their prices.*
+*Status: gone. The betting feature was removed rather than kept switched off — it could
+only come back with a licensed odds feed, which is a cost that was not worth carrying
+for it. The code is in the git history if that ever changes.*
 
 ### Wikimedia Commons and Wikidata
 Soccer player photographs.
@@ -99,7 +96,6 @@ A paid Fantasy Scout needs, at minimum:
 - a licensed data provider to replace ESPN (SportMonks, API-Football, Sportradar and
   similar; roughly $30–60 a month at the small end, more for full NFL coverage),
 - a commercial licence from Sleeper, or no Sleeper integration,
-- written authorisation from Kalshi, or no Kalshi prices,
 - Apple In-App Purchase for anything sold inside an iOS app, which takes 15–30%,
 - and a server, because entitlements cannot be checked by a static site.
 
