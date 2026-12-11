@@ -33,18 +33,30 @@ off to once a day on its own.
 
 *Status: within terms while the app is free. A paid app needs a licence from Sleeper.*
 
-### ESPN — undocumented endpoints
-Projections, soccer, baseball and basketball rosters and stats, scoreboards, some
-headshots.
+### ESPN — removed from the NFL build, still behind the other sports
+ESPN publishes no developer API. Its Terms of Use grant a licence for **personal,
+non-commercial use only**, and route to Disney's Terms of Use, which ban using a robot
+or script to access, monitor, copy or extract the service. The automated access is
+barred on its own, before money enters into it.
 
-ESPN publishes no developer API. Its Terms of Use grant a licence to use the service
-for **personal, non-commercial use only**, and route to Disney's Terms of Use, which
-ban using a robot, script or other automated means to access, monitor, copy or extract
-the service — which is what this build does, hourly.
+**Gone from the NFL build** (December 2026). It supplied a second projection and the
+bye weeks; the byes now come from the schedule, which is a plain fact rather than an
+inference from a zero, and the projection blend is the model plus Sleeper.
 
-*Status: **outside terms today.** The automated access is banned on its own, before
-money enters into it. This is the weakest part of the stack and the first thing a
-licensed provider would replace.*
+**Still supplies the other sports.** Soccer, baseball, basketball, hockey and college
+football run on ESPN entirely — rosters, stats, scoreboards. Removing it there does not
+degrade those sports, it deletes them. The free alternatives for those leagues
+(`statsapi.mlb.com`, `stats.nba.com`, the NHL endpoints) are undocumented and unlicensed
+in exactly the same way, so swapping one for another buys nothing. Only a paid provider
+fixes this.
+
+**The one ESPN use that is fine:** importing a user's own ESPN fantasy league. That runs
+on the user's device, at their request, for a league they have deliberately set public,
+one request per action. That is a person reading their own data — which is what
+"personal use" means — not this project sweeping ESPN on a schedule.
+
+*Status: the automated half is gone for NFL and remains for the other sports. The league
+import stays.*
 
 ### Kalshi — removed
 Betting prices, until December 2026.
@@ -79,6 +91,17 @@ player headshots, hotlinked.
 No licence, in either direction. Common practice is not permission.
 
 *Status: grey while free; clearly worse attached to a paid product.*
+
+### nflverse
+NFL schedules, betting lines, play-by-play.
+
+Published on GitHub under **CC BY 4.0**: free to use, including commercially, with
+attribution. Credited in the app's About page as required. Some releases carry data
+nflverse credits to third parties — FTN charting is CC BY-SA 4.0 and wants "FTN Data via
+nflverse" if it is ever used — so a new dataset from them needs its own check rather
+than an assumption that the repository licence covers everything inside it.
+
+*Status: within terms, commercially too. The strongest source in this list.*
 
 ### News RSS feeds
 Headline, a snippet and a link to the publisher, never the article text.

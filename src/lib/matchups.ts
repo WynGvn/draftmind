@@ -159,6 +159,37 @@ export function parseGames(rows: Record<string, string>[], seasons: number[]): G
     }));
 }
 
+/**
+ * The weeks each team does not play, from the schedule itself.
+ *
+ * A bye used to be inferred from a projection of zero, which is a guess about what a
+ * number means rather than a fact: a benched player and a team on bye both project
+ * zero. The schedule says plainly who is playing, so the answer is a lookup, and the
+ * same file already supplies the week's matchups.
+ *
+ * Only weeks the schedule actually covers are considered, so a season whose later
+ * weeks are not yet published does not report every team as permanently on bye.
+ */
+export function byeWeeks(games: Game[], season: number): Record<string, number[]> {
+  const played = new Map<string, Set<number>>();
+  const weeks = new Set<number>();
+  for (const g of games) {
+    if (g.season !== season) continue;
+    weeks.add(g.week);
+    for (const team of [g.home, g.away]) {
+      if (!played.has(team)) played.set(team, new Set());
+      played.get(team)!.add(g.week);
+    }
+  }
+  const all = [...weeks].sort((a, b) => a - b);
+  const out: Record<string, number[]> = {};
+  for (const [team, hasGame] of played) {
+    const off = all.filter((w) => !hasGame.has(w));
+    if (off.length) out[team] = off;
+  }
+  return out;
+}
+
 export function opponentMap(games: Game[]): Map<string, string> {
   const m = new Map<string, string>();
   for (const g of games) {

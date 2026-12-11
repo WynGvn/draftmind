@@ -29,7 +29,6 @@ export interface AccuracyInput {
   week: number;
   seasonType: string;
   model: Map<string, PlayerProjection>;
-  espnLines: Record<string, { byWeek: Record<number, number> }> | null;
   sleeperByWeek: Record<string, Record<number, number>> | null;
   positions: Record<string, string>;
   logs: GameLog[];
@@ -80,8 +79,6 @@ export async function updateAccuracy(input: AccuracyInput): Promise<void> {
       const line: Partial<Record<Source, number>> = {};
       const mine = points(proj.week as unknown as Record<string, number | undefined>);
       if (mine != null) line.model = mine;
-      const espn = input.espnLines?.[id]?.byWeek?.[week];
-      if (typeof espn === 'number') line.espn = Math.round(espn * 100) / 100;
       const sleeper = input.sleeperByWeek?.[id]?.[week];
       if (typeof sleeper === 'number') line.sleeper = Math.round(sleeper * 100) / 100;
       if (Object.keys(line).length) players[id] = line;

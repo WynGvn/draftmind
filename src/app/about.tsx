@@ -38,9 +38,9 @@ export default function AboutScreen() {
         <Card>
           <H2>Where the numbers come from</H2>
           <P>
-            Stats, schedules and injury news come from public feeds published by ESPN, Sleeper and the
-            leagues themselves. Projections are Fantasy Scout's own, built from those stats; they are
-            estimates and they are often wrong.
+            Player and league data comes from Sleeper. Schedules, betting lines and play-by-play come
+            from nflverse, under a Creative Commons licence. Projections are Fantasy Scout's own, built
+            from those stats; they are estimates and they are often wrong.
           </P>
           <P>Rankings and projections are rebuilt every hour.</P>
           <P>
@@ -72,7 +72,9 @@ export default function AboutScreen() {
           </P>
           <P>
             News headlines and snippets come from each publisher's own feed, credited by name, and every article
-            opens on the publisher's site. Fantasy Scout does not reproduce article text.
+            opens on the publisher's site. Fantasy Scout does not reproduce article text.</P>
+          <P>
+            NFL schedule and play-by-play data: nflverse (github.com/nflverse), used under CC BY 4.0.
           </P>
         </Card>
 

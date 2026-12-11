@@ -32,7 +32,7 @@ const STAT_LABELS: [string, string][] = [
 
 export default function PlayerScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { players, byId, ranked, settings, stats, sleeperProjections, seasonPoints, model, nfl, newsByPlayer, newsStatus, newsLoading, matchups, startSitResults, playerNotes, espn, sleeperRos, horizon, byesFor } = useData();
+  const { players, byId, ranked, settings, stats, sleeperProjections, seasonPoints, model, nfl, newsByPlayer, newsStatus, newsLoading, matchups, startSitResults, playerNotes, sleeperRos, horizon, byesFor } = useData();
   const byes = byesFor(id);
   const scouting = playerNotes?.players[id];
   const matchup = matchups?.available ? matchups.players[id] : undefined;
@@ -207,14 +207,8 @@ export default function PlayerScreen() {
                   • Sleeper: {pointsFor(sleeperProjections.lines[id], settings).toFixed(0)} pts for the {sleeperProjections.season} season.
                 </Text>
               ) : null}
-              {espn?.lines[id]?.ros != null && (
-                <Text style={[styles.muted, { marginBottom: 2 }]}>
-                  • ESPN: {espn.lines[id].ros!.toFixed(0)} PPR pts over the {espn.weeksAhead} weeks left
-                  {espn.lines[id].owned != null ? `, rostered in ${Math.round(espn.lines[id].owned!)}% of their leagues` : ''}.
-                </Text>
-              )}
               <Text style={[styles.muted, { marginTop: 4, fontSize: 11 }]}>
-                The board averages these with the Fantasy Scout number rather than trusting any one of them.
+                The board averages these with the Fantasy Scout number rather than trusting either one.
               </Text>
             </View>
           </Card>

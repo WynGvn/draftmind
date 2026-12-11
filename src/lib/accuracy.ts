@@ -10,6 +10,13 @@
  * projected before a week's games start, and scores it once the results are in.
  */
 
+/**
+ * Who made a projection.
+ *
+ * ESPN stays in this union although nothing produces it any more: weeks scored before
+ * December 2026 hold ESPN's numbers, and dropping the name would make that history
+ * unreadable rather than make it go away. New weeks carry the model and Sleeper.
+ */
 export type Source = 'model' | 'espn' | 'sleeper';
 
 /** What each source said about each player, taken before kickoff. */

@@ -18,7 +18,6 @@ import { NEWS_SOURCES } from '../src/lib/newsSources.ts';
 import { buildNameIndex, organize, parseFeed, type NewsItem } from '../src/lib/newsParse.ts';
 import { projectAll, type GameLog, type PlayerProjection } from '../src/lib/projectionEngine.ts';
 import { buildPlayerNotes } from '../src/lib/playerNotes.ts';
-import { espnFilter, espnScoredWeeks, espnUrl, matchEspnToSleeper, parseEspnPlayers } from '../src/lib/espnData.ts';
 import {
   logWeeks, POSITION_QUERY, projectionSeasons, SLEEPER_UNDOCUMENTED, SLEEPER_V1, slimPlayers, slimStats, slimWeek, sumWeeklyProjections,
   statsSeason, type NflState, type RawPlayer, type RawStatRow, type RawWeekRow, type WeekLogRow,
@@ -26,7 +25,7 @@ import {
 import type { Player, StatLine } from '../src/lib/types.ts';
 import { applyStatus, statusFromNews } from '../src/lib/newsStatus.ts';
 import {
-  aggregateCoverage, buildMatchups, defenseVsPosition, opponentMap, parseCsv, parseGames, type Defender,
+  aggregateCoverage, buildMatchups, byeWeeks, defenseVsPosition, opponentMap, parseCsv, parseGames, type Defender,
 } from '../src/lib/matchups.ts';
 import { updateAccuracy } from './accuracyStore.mts';
 import { updateChanges } from './changeStore.mts';
@@ -210,7 +209,15 @@ async function matchups(state: NflState, raw: Record<string, RawSleeperPlayer>, 
   const dvp = defenseVsPosition(logs, players, opponentMap(games), dvpSeason);
   const result = buildMatchups({ players, spots, defenders, coverage, dvp, games, week: state.week, season });
   console.log(`  matchups: ${Object.keys(result).length} players, ${coverage.size} defenders with coverage, ${games.length} games`);
-  return { available: Object.keys(result).length > 0, season, week: state.week, players: result };
+  // Which weeks each team is idle, straight from the schedule. This used to be read off
+  // ESPN's projections, where a bye and a benched player both showed up as a zero.
+  return {
+    available: Object.keys(result).length > 0,
+    season,
+    week: state.week,
+    players: result,
+    byes: byeWeeks(games, season),
+  };
 }
 
 function compactModel(model: Map<string, PlayerProjection>, healthy: Map<string, PlayerProjection>) {
@@ -395,33 +402,6 @@ async function main() {
   console.log(`  notes for ${withNotes} players, game logs for ${Object.values(noteFile).filter((p) => p.games.length).length}`);
   await write('notes-player.json', { season, weeks: Number(state.week ?? 0), players: noteFile });
 
-  // ESPN's own projections, as a second opinion. Undocumented and unlicensed, so it is
-  // wrapped: if it fails the board still builds, one opinion lighter.
-  const espnData = await soft('espn projections', null, async () => {
-    const res = await fetch(espnUrl(season), {
-      headers: {
-        'X-Fantasy-Filter': espnFilter(1500),
-        accept: 'application/json',
-        'user-agent': 'Mozilla/5.0 (compatible; FantasyScout/1.0)',
-      },
-    });
-    if (!res.ok) throw new Error(`ESPN ${res.status}`);
-    const raw = await res.json();
-    const scored = espnScoredWeeks(raw, season);
-    const fromWeek = scored + 1;
-    const parsed = parseEspnPlayers(raw, season, fromWeek);
-    const { byId, matched, unmatched } = matchEspnToSleeper(parsed, players);
-    console.log(`  espn: ${parsed.length} players, ${matched} matched, ${unmatched} unmatched, ROS from week ${fromWeek}`);
-    const lines: Record<string, { ros: number | null; week: number | null; owned: number | null; byWeek: Record<number, number>; byes: number[] }> = {};
-    for (const [id, e] of Object.entries(byId)) {
-      lines[id] = { ros: e.restOfSeason, week: e.week, owned: e.owned, byWeek: e.byWeek, byes: e.byes };
-    }
-    const onBye = Object.values(lines).filter((l) => l.byes.length).length;
-    console.log(`  espn: ${onBye} players with a bye or no game in the window`);
-    return { season, fromWeek, weeksAhead: Math.max(0, LAST_WEEK + 1 - fromWeek), matched, lines };
-  });
-  if (espnData) await write('espn.json', { generatedAt: new Date().toISOString(), ...espnData });
-
   // Sleeper's weekly projections for the weeks still to be played. Its season-level
   // projection is a preseason number that is never revised, so the share of it that is
   // left is not a rest-of-season figure at all; these are.
@@ -485,7 +465,6 @@ async function main() {
       week: Number(state.week ?? 0),
       seasonType: state.season_type,
       model,
-      espnLines: espnData?.lines ?? null,
       sleeperByWeek: sleeperRos?.byWeek ?? null,
       positions: Object.fromEntries(Object.entries(players).map(([id, p]) => [id, p.pos])),
       logs,

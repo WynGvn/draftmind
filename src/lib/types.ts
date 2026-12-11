@@ -62,18 +62,6 @@ export interface PlayerNotesData {
   players: Record<string, { notes: string[]; games: [number, number][]; total: number }>;
 }
 
-/** ESPN's rest-of-season projections and ownership, published hourly by the data build. */
-export interface EspnData {
-  season: number;
-  /** First week their rest-of-season number covers. */
-  fromWeek: number;
-  weeksAhead: number;
-  matched: number;
-  lines: Record<
-    string,
-    { ros: number | null; week: number | null; owned: number | null; byWeek?: Record<number, number>; byes?: number[] }
-  >;
-}
 
 /**
  * Which weeks the draft board is valuing.

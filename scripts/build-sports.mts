@@ -8,7 +8,7 @@
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { normalizeName } from '../src/lib/espnData.ts';
+import { normalizeName } from '../src/lib/names.ts';
 import { normalizeText, parseFeed } from '../src/lib/newsParse.ts';
 import { projectPlayers, type RawSPlayer } from '../src/lib/multi/project.ts';
 import type { SNews, SportData } from '../src/lib/multi/types.ts';

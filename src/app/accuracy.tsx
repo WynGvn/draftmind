@@ -15,6 +15,11 @@ interface AccuracyFile {
 }
 
 const LABEL: Record<Source, string> = { model: 'Fantasy Scout', espn: 'ESPN', sleeper: 'Sleeper' };
+/**
+ * ESPN is still listed because weeks scored before December 2026 hold its numbers, and
+ * a chart that silently dropped them would misrepresent those weeks rather than tidy
+ * them. Nothing produces an ESPN line any more, so recent weeks simply have none.
+ */
 const ORDER: Source[] = ['model', 'espn', 'sleeper'];
 
 /** One source's average miss, drawn as a bar so three of them can be compared at a glance. */

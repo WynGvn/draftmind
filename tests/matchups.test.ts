@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   aggregateCoverage, buildMatchups, cornerSpots, defenseVsPosition, impliedPoints, opponentMap, ordinal, parseCsv,
-  parseGames, receiverSpots, sleeperTeam, type Defender,
+  parseGames, receiverSpots, sleeperTeam, byeWeeks, type Defender,
 } from '../src/lib/matchups.ts';
 import type { GameLog } from '../src/lib/projectionEngine.ts';
 import type { Player, Position } from '../src/lib/types.ts';
@@ -104,4 +104,31 @@ test('start/sit verdicts follow adjusted rank, with Out and Bye handled', () => 
   assert.ok((r.get('w40')?.posRank ?? 99) < 40);
   const mults = new Map(entries.map((e) => [e.id, e.mult]));
   assert.equal(pickStarter(['w10', 'w5', 'hurt'], r, mults), 'w5');
+});
+
+test('reads byes off the schedule rather than guessing from a zero', () => {
+  const games = [
+    { season: 2026, week: 1, home: 'KC', away: 'DET', spread: null, total: null },
+    { season: 2026, week: 2, home: 'KC', away: 'BUF', spread: null, total: null },
+    // week 2 has no DET game: that is a bye
+    { season: 2026, week: 3, home: 'KC', away: 'DET', spread: null, total: null },
+  ];
+  const byes = byeWeeks(games, 2026);
+  assert.deepEqual(byes.DET, [2]);
+  assert.equal(byes.KC, undefined, 'a team that plays every published week has no bye');
+});
+
+test('a season whose later weeks are unpublished does not put everyone on bye', () => {
+  const games = [{ season: 2026, week: 1, home: 'KC', away: 'DET', spread: null, total: null }];
+  assert.deepEqual(byeWeeks(games, 2026), {}, 'only weeks the schedule covers are judged');
+});
+
+test('ignores other seasons', () => {
+  const games = [
+    { season: 2025, week: 7, home: 'KC', away: 'DET', spread: null, total: null },
+    { season: 2026, week: 1, home: 'KC', away: 'DET', spread: null, total: null },
+    { season: 2026, week: 2, home: 'KC', away: 'BUF', spread: null, total: null },
+    { season: 2026, week: 3, home: 'KC', away: 'DET', spread: null, total: null },
+  ];
+  assert.deepEqual(byeWeeks(games, 2026).DET, [2]);
 });
