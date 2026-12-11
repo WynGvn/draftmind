@@ -8,7 +8,7 @@ function P({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * What this app does with data, where the numbers come from, and what the odds are not.
+ * What this app does with data, and where the numbers come from.
  *
  * Three different readers need this page: anyone wondering whether the projections can
  * be trusted, anyone wondering what happens to their information, and App Review.
@@ -36,24 +36,11 @@ export default function AboutScreen() {
         </Card>
 
         <Card>
-          <H2>Odds are information, not advice</H2>
-          <P>
-            The Betting tab shows prices that bookmakers and exchanges are publicly quoting, and explains
-            what they mean. It is there to make a number legible, not to tell anyone what to back.
-          </P>
-          <P>
-            Fantasy Scout does not take bets, does not place bets, and has no link to any sportsbook. It
-            makes no betting recommendations and earns nothing from any bet. Betting is for adults, in
-            places where it is legal, and every price shown is set by someone who intends to profit from it.
-          </P>
-        </Card>
-
-        <Card>
           <H2>Where the numbers come from</H2>
           <P>
             Stats, schedules and injury news come from public feeds published by ESPN, Sleeper and the
-            leagues themselves. Odds come from public price feeds including Kalshi. Projections are
-            Fantasy Scout's own, built from those stats; they are estimates and they are often wrong.
+            leagues themselves. Projections are Fantasy Scout's own, built from those stats; they are
+            estimates and they are often wrong.
           </P>
           <P>Rankings and projections are rebuilt every hour.</P>
           <P>
