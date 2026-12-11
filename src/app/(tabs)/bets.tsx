@@ -31,6 +31,8 @@ export default function BetsScreen() {
   const [loading, setLoading] = useState(true);
   const [missing, setMissing] = useState(false);
   const [explain, setExplain] = useState(false);
+  /** Set when the boards are switched off deliberately, rather than simply unpriced. */
+  const [offReason, setOffReason] = useState<string | null>(null);
   const leagueName = sport ? (SPORTS[sport]?.name ?? sport) : 'this league';
 
   // Each league has its own board. Reading one shared file is how the NBA's Betting tab
@@ -46,6 +48,12 @@ export default function BetsScreen() {
       })
       .catch(() => setMissing(true))
       .finally(() => setLoading(false));
+    // Why there is no board matters: "nobody is pricing these games" is a different
+    // thing from "we are not allowed to republish the prices", and saying the first
+    // when the second is true would be a lie told by an empty state.
+    staticJson<{ disabled?: string }>('odds-index.json')
+      .then((i) => setOffReason(i.disabled ?? null))
+      .catch(() => setOffReason(null));
   }, [sport]);
   useEffect(load, [load]);
 
@@ -57,10 +65,13 @@ export default function BetsScreen() {
     return (
       <Screen>
         <View style={{ padding: 24, paddingTop: 48 }}>
-          <Text style={[styles.h2, { marginBottom: 8 }]}>No {leagueName} betting right now</Text>
+          <Text style={[styles.h2, { marginBottom: 8 }]}>
+            {offReason ? 'The odds board is off' : `No ${leagueName} betting right now`}
+          </Text>
           <Text style={[styles.muted, { lineHeight: 21 }]}>
-            Nobody is pricing {leagueName} games at the moment — usually because the season is over or has not started.
-            The board comes back when the fixtures do.
+            {offReason
+              ? 'Fantasy Scout showed prices collected from other companies\u2019 feeds, and their terms do not allow those prices to be passed on to you. Rather than keep doing it, the board is switched off until there is a source that permits it.'
+              : `Nobody is pricing ${leagueName} games at the moment — usually because the season is over or has not started. The board comes back when the fixtures do.`}
           </Text>
         </View>
       </Screen>

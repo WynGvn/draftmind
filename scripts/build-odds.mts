@@ -130,9 +130,37 @@ async function buildLeague(
   return { games, kalshi, week, sources: [book, ...(kalshi.length ? ['Kalshi'] : [])] };
 }
 
+/**
+ * Whether there is a source whose terms allow us to republish its prices.
+ *
+ * There is not, at present, which is why this is off. The two sources this was built
+ * on are both read-only to us: ESPN grants personal, non-commercial use and bans
+ * automated access outright, and Kalshi's developer agreement bars storing its market
+ * data for anything but your own trading on the exchange, or sharing it with third
+ * parties without written authorisation. Publishing a file of their prices to every
+ * user is the thing both of those describe.
+ *
+ * Everything below still works. Set ODDS_SOURCE to a licensed feed — The Odds API's
+ * free tier permits redistribution with attribution, and Kalshi may grant written
+ * authorisation if asked — and the boards come back exactly as they were.
+ */
+const LICENSED_SOURCE = process.env.ODDS_SOURCE ?? '';
+
 async function main() {
   await mkdir(OUT, { recursive: true });
   const index: Record<string, { games: number; name: string }> = {};
+
+  if (!LICENSED_SOURCE) {
+    // An empty index, not a missing one: the app reads this to decide whether the
+    // Betting tab exists, so writing it empty takes the tab away cleanly rather than
+    // leaving yesterday's prices on the site forever.
+    await writeFile(
+      join(OUT, 'odds-index.json'),
+      JSON.stringify({ generatedAt: new Date().toISOString(), sports: {}, disabled: 'no licensed odds source' }),
+    );
+    console.log('  odds: boards are off — no source whose terms permit republishing prices');
+    return;
+  }
 
   for (const id of Object.keys(ODDS_LEAGUES) as SportId[]) {
     const name = SPORTS[id]?.name ?? id;
