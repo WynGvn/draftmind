@@ -62,7 +62,6 @@ interface DataState {
    * covers the whole board.
    */
   playerNotes: PlayerNotesData | null;
-  /** ESPN's rest-of-season projections and ownership, as a second opinion on the board. */
   /** Sleeper's weekly projections for the weeks still to be played, added up. */
   sleeperRos: SeasonData | null;
   /** Which weeks the board is valuing: everything left, or the fantasy playoffs. */
@@ -296,9 +295,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
 
   /**
-   * Weeks in the current window where a player has no game. ESPN carries a bye as a
-   * projected zero; Sleeper simply has no row for him that week, so a week missing from
-   * its per-week numbers means the same thing.
+   * Weeks ahead in the current window where a player's team has no game.
+   *
+   * Read from the published schedule, which states it outright. Where the schedule has
+   * nothing to say, Sleeper's weekly numbers stand in: it has no row for a player in a
+   * week his team is idle, so a missing week means the same thing.
    */
   const byesFor = useCallback(
     (id: string): number[] => {
@@ -345,14 +346,15 @@ export function DataProvider({ children }: { children: ReactNode }) {
     let draftable: Player[];
 
     if (projectionSource === 'model') {
-      // Three projections, averaged across whichever exist. None of them is reliably the
-      // best one: the model reads this season's role changes well but overrates a player
-      // back from injury on six hot games; Sleeper holds hot-streak veterans closer to
-      // earth but was badly late on the same role changes; ESPN is the only one of the
-      // three with a projections staff behind it and the only one that publishes a week
-      // for every week still to be played. Averaging them beat any one alone on every
+      // Two projections, averaged across whichever exist. Neither is reliably the better:
+      // the model reads this season's role changes well but overrates a player back from
+      // injury on six hot games, while Sleeper holds hot-streak veterans closer to earth
+      // and was badly late on the same role changes. Averaging beat either alone on every
       // player checked by hand, and anchoring a model to the market is what the published
       // rest-of-season boards do rather than trusting their own numbers outright.
+      //
+      // This was three until ESPN was removed in December 2026 over its terms. Losing an
+      // opinion costs some accuracy, and the accuracy screen is where that shows up.
       projOf = (id) => {
         const parts: number[] = [];
         const mine = model.get(id);
