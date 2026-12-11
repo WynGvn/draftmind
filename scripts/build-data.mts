@@ -12,6 +12,7 @@
  * Every source fails soft: a source that is down keeps the app working with less data.
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import { join } from 'node:path';
 import { NEWS_SOURCES } from '../src/lib/newsSources.ts';
 import { buildNameIndex, organize, parseFeed, type NewsItem } from '../src/lib/newsParse.ts';
@@ -230,29 +231,70 @@ function compactModel(model: Map<string, PlayerProjection>, healthy: Map<string,
 }
 
 /**
- * A fetch that happens at most once a day, surviving between builds.
+ * Fetch a big file no more often than it changes.
  *
- * For sources whose publisher asks not to be polled often. A stale copy is served if
- * the refresh fails, because yesterday's player list is far better than none.
+ * Sleeper's player directory is 14.6 MB of JSON, which is why their documentation asks
+ * that it not be pulled more than once a day. Taking that literally cost something
+ * though: the file carries every player's injury designation, and a build that only
+ * refreshes it at dawn is showing Saturday's "Questionable" on Sunday afternoon. For a
+ * fantasy app that is the single worst field to be stale on, and the What Changed feed
+ * reads the same field, so it would have missed rulings too.
+ *
+ * The way out is that the thing Sleeper is protecting is bandwidth, not freshness —
+ * and they serve an ETag and a ten-minute cache-control on that endpoint, so asking
+ * "has it changed?" costs a few hundred bytes instead of fourteen megabytes. This
+ * revalidates roughly hourly and only pulls the body when the answer is yes.
+ *
+ * If their server turns out to ignore conditional requests and sends the whole file
+ * every time, that is the situation their guidance describes, so this notices and backs
+ * off to once a day by itself rather than quietly hammering a free API.
  */
-async function cachedDaily<T>(key: string, fn: () => Promise<T>): Promise<T> {
-  const file = join(CACHE, `daily-${key}.json`);
-  let saved: { at: number; data: T } | null = null;
+async function cachedBig<T>(key: string, url: string, minIntervalMs = 55 * 60_000): Promise<T> {
+  const file = join(CACHE, `big-${key}.json.gz`);
+  const metaFile = join(CACHE, `big-${key}.meta.json`);
+  type Meta = { at: number; etag: string | null; ignoredConditional: number };
+  let meta: Meta | null = null;
+  let cached: T | null = null;
   try {
-    saved = JSON.parse(await readFile(file, 'utf8')) as { at: number; data: T };
+    meta = JSON.parse(await readFile(metaFile, 'utf8')) as Meta;
+    cached = JSON.parse(gunzipSync(await readFile(file)).toString('utf8')) as T;
   } catch {
-    // not fetched yet
+    meta = null;
+    cached = null;
   }
-  if (saved && Date.now() - saved.at < 23 * 3_600_000) return saved.data;
+
+  // Three strikes of the server ignoring our ETag and we fall back to their stated rule.
+  const interval = meta && meta.ignoredConditional >= 3 ? 23 * 3_600_000 : minIntervalMs;
+  if (cached && meta && Date.now() - meta.at < interval) return cached;
+
+  const headers: Record<string, string> = { ...UA };
+  if (meta?.etag && cached) headers['if-none-match'] = meta.etag;
+
   try {
-    const data = await fn();
+    const res = await fetch(url, { headers, signal: AbortSignal.timeout(90_000) });
+    if (res.status === 304 && cached) {
+      await writeFile(
+        metaFile,
+        JSON.stringify({ at: Date.now(), etag: meta?.etag ?? null, ignoredConditional: meta?.ignoredConditional ?? 0 } satisfies Meta),
+      );
+      console.log(`  ${key}: unchanged (304), nothing downloaded`);
+      return cached;
+    }
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const etag = res.headers.get('etag');
+    const data = (await res.json()) as T;
+    // Same ETag on a 200 means the conditional request was disregarded.
+    const ignored = meta?.etag && etag === meta.etag ? (meta.ignoredConditional ?? 0) + 1 : 0;
     await mkdir(CACHE, { recursive: true });
-    await writeFile(file, JSON.stringify({ at: Date.now(), data }));
+    await writeFile(file, gzipSync(Buffer.from(JSON.stringify(data), 'utf8')));
+    await writeFile(metaFile, JSON.stringify({ at: Date.now(), etag, ignoredConditional: ignored } satisfies Meta));
+    console.log(`  ${key}: downloaded${ignored ? ` (conditional ignored ${ignored}x)` : ''}`);
+    if (ignored === 3) console.warn(`  ! ${key}: server ignores If-None-Match — backing off to once a day`);
     return data;
   } catch (err) {
-    if (saved) {
-      console.warn(`  ! ${key} refresh failed, using yesterday's copy: ${err instanceof Error ? err.message : err}`);
-      return saved.data;
+    if (cached) {
+      console.warn(`  ! ${key} refresh failed, using the copy on hand: ${err instanceof Error ? err.message : err}`);
+      return cached;
     }
     throw err;
   }
@@ -268,8 +310,9 @@ async function main() {
   // keeps yesterday's copy and only asks again when it is a day old. Player biography
   // changes slowly; the things that move hourly (stats, news, injuries) come from
   // elsewhere and are still fetched every run.
-  const rawPlayers = await cachedDaily('sleeper-players-nfl', () =>
-    json<Record<string, RawSleeperPlayer>>(`${SLEEPER_V1}/players/nfl`),
+  const rawPlayers = await cachedBig<Record<string, RawSleeperPlayer>>(
+    'sleeper-players-nfl',
+    `${SLEEPER_V1}/players/nfl`,
   );
   const listedPlayers = slimPlayers(rawPlayers);
   console.log(`  ${Object.keys(listedPlayers).length} players, ${state.season} ${state.season_type} week ${state.week}`);

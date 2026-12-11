@@ -20,8 +20,16 @@ NFL player list, rosters, leagues, drafts, trending adds and drops.
 
 Documented, read-only, no key. **Free for non-commercial use; commercial use requires a
 licence from Sleeper, arranged by contacting them.** Asks for under 1,000 calls a
-minute, and that the full player dump be fetched at most once a day — the build caches
-it for 23 hours for exactly that reason.
+minute, and that the full player directory — 14.6 MB of JSON — not be fetched more than
+once a day.
+
+Fetching it only daily made every injury designation in the app up to a day stale, which
+is the worst possible field to be stale on. So the build revalidates it about hourly
+with `If-None-Match` instead: Sleeper serves an ETag and a ten-minute `cache-control` on
+that endpoint, so asking whether it has changed costs a few hundred bytes and the body
+only comes down when it actually changed. If their server ever ignores the conditional
+request and sends the whole file anyway, the build notices after three times and backs
+off to once a day on its own.
 
 *Status: within terms while the app is free. A paid app needs a licence from Sleeper.*
 

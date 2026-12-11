@@ -30,8 +30,10 @@ be routed to whoever handles API licensing.
 > - The app is free, with no advertising, no purchases and no affiliate links.
 > - It reads only public endpoints — the player list, leagues, rosters, drafts, and
 >   trending adds and drops. It never writes anything.
-> - The full player file is fetched once a day, not on every build, and everything else
->   stays far below your 1,000 calls a minute guidance.
+> - The 14.6 MB player directory is not downloaded on every build. It is revalidated
+>   with `If-None-Match` against the ETag you serve, so the body only comes down when it
+>   has actually changed; everything else stays far below your 1,000 calls a minute
+>   guidance. If that is not how you would like it handled, tell me and I will change it.
 > - Sleeper is credited in the app as the source of this data.
 >
 > I am considering adding an optional paid tier, which as I read your terms would make
