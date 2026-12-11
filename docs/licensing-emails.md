@@ -36,11 +36,16 @@ be routed to whoever handles API licensing.
 >   guidance. If that is not how you would like it handled, tell me and I will change it.
 > - Sleeper is credited in the app as the source of this data.
 >
-> I am considering adding an optional paid tier, which as I read your terms would make
-> the use commercial. Before doing that I would like to know what you would want in
-> return — a licence fee, attribution, a cap on calls, or something else entirely. If
-> the answer is that you would rather I did not, I would like to know that too, and I
-> will leave the app free.
+> I intend to keep the app free. Two questions, so that I am not guessing at where your
+> line sits:
+>
+> 1. Would you consider it still non-commercial if I accepted voluntary tips that unlock
+>    nothing — no paid tier, no gated features, nobody paying for access?
+> 2. If I ever did add a paid tier, what would you want in return — a licence fee,
+>    attribution, a cap on calls, something else?
+>
+> If the answer to either is that you would rather I did not, I would like to know that
+> too, and I will leave it exactly as it is.
 >
 > Happy to send anything that would help: the endpoints used, call volumes, or a build
 > of the app.
@@ -92,7 +97,10 @@ licensing. Their Developer Agreement (§3.1) is the clause to name.
 
 ## What a yes changes
 
-**Sleeper says yes** → the main obstacle to a paid tier is gone for the NFL side of the
+**Sleeper says tips are fine** → you can put a tip jar in without the licensing question
+hanging over it. This is the likeliest useful yes, and the cheapest to act on.
+
+**Sleeper says yes to a paid tier** → the main obstacle is gone for the NFL side of the
 app, and `ENABLED` in `src/lib/membership.ts` moves one step closer. ESPN still needs
 replacing before you charge.
 
