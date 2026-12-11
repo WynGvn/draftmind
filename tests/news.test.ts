@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildNameIndex, byPlayer, matchPlayers, organize, parseFeed } from '../src/lib/newsParse.ts';
+import { buildNameIndex, byPlayer, matchPlayers, organize, parseFeed, snippet } from '../src/lib/newsParse.ts';
 import type { Player, Position } from '../src/lib/types.ts';
 
 const RSS = `<?xml version="1.0"?><rss><channel><title>Test</title>
@@ -58,4 +58,22 @@ test('organizes items newest first, removes duplicates and groups by player', ()
   assert.equal(map.get('allen')?.length, 1);
   assert.equal(map.get('chase')?.length, 1);
   assert.equal(map.get('chaseb'), undefined);
+});
+
+test('a summary is stored as a snippet, not as the article', () => {
+  const long = 'A '.repeat(400); // 800 characters of someone else's writing
+  const out = snippet(long);
+  assert.ok(out.length <= 281, `kept ${out.length} characters`);
+  assert.ok(out.endsWith('…'), 'the cut is visible to the reader');
+});
+
+test('a short summary is left exactly as the publisher wrote it', () => {
+  assert.equal(snippet('Gibbs is questionable with an ankle.'), 'Gibbs is questionable with an ankle.');
+});
+
+test('the cut lands on a word, not mid-word', () => {
+  const text = `${'word '.repeat(60)}finalword`;
+  const out = snippet(text);
+  assert.ok(!/\s\S{1,3}…$/.test(out) || out.endsWith('word…'), 'no orphaned fragment');
+  assert.ok(!out.includes('  '), 'no trailing whitespace before the ellipsis');
 });

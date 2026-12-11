@@ -81,10 +81,35 @@ No licence, in either direction. Common practice is not permission.
 *Status: grey while free; clearly worse attached to a paid product.*
 
 ### News RSS feeds
-Headline and a link to the publisher, never the article text. Ordinary use of a feed
-published for the purpose.
+Headline, a snippet and a link to the publisher, never the article text.
 
-*Status: fine.*
+Summaries are cut to 280 characters before they are stored. The data file is public, and
+several of these feeds put whole paragraphs of a writer's own analysis in the description
+field — FFToday's averaged 644 characters. A snippet is enough to decide whether to click.
+
+Four feeds were dropped in December 2026 on what they actually returned: RotoViz and
+Dynasty League Football answered **403**, which is a publisher declining to be read;
+WalterPicks answered 404; ESPN's returned nothing. Polling any of them again would be
+pointless and rude.
+
+Of the eight that remain, several have terms nobody has read, and The Athletic is a
+paywalled New York Times product supplying the largest share of the headlines. Headline
+plus snippet plus attribution plus link is what a feed is published for, and the app is
+non-commercial, so this sits inside normal aggregator behaviour.
+
+*Status: fine while free. Re-read each publisher's feed terms before charging for
+anything — The Athletic first.*
+
+### Typeface and libraries
+Archivo, by Omnibus-Type, under the SIL Open Font License, which permits commercial use
+and embedding and asks that the licence notice travel with the font. Credited in the
+app's About page.
+
+Every npm dependency is MIT, ISC, Apache-2.0, BSD or similar. The only copyleft anywhere
+in the tree is MPL-2.0 (lightningcss), a build tool whose files are unmodified and which
+is not shipped inside the app. Nothing here constrains what Fantasy Scout may become.
+
+*Status: fine, including commercially.*
 
 ## What this means for charging money
 

@@ -60,6 +60,26 @@ function link(block: string): string {
   return /^https?:\/\//.test(guid) ? guid : '';
 }
 
+/**
+ * How much of a feed's description to keep.
+ *
+ * A headline, a snippet and a link to the publisher is what a feed is for. Storing the
+ * whole description is something else: these summaries are published in a data file
+ * anyone can download, and some feeds put several paragraphs of a writer's own analysis
+ * in that field. At 280 characters a reader gets enough to decide whether to click, and
+ * the publisher keeps the article.
+ */
+const SUMMARY_CHARS = 280;
+
+/** A snippet of the description, cut at a word rather than mid-syllable. */
+export function snippet(text: string, limit = SUMMARY_CHARS): string {
+  const clean = text.trim();
+  if (clean.length <= limit) return clean;
+  const cut = clean.slice(0, limit);
+  const lastSpace = cut.lastIndexOf(' ');
+  return `${(lastSpace > limit * 0.6 ? cut.slice(0, lastSpace) : cut).trimEnd()}…`;
+}
+
 /** Parses an RSS 2.0 or Atom feed into items (players not matched yet). */
 export function parseFeed(xml: string, sourceId: string, sourceName: string): NewsItem[] {
   const blocks = xml.match(/<item\b[\s\S]*?<\/item>/gi) ?? xml.match(/<entry\b[\s\S]*?<\/entry>/gi) ?? [];
@@ -75,7 +95,7 @@ export function parseFeed(xml: string, sourceId: string, sourceName: string): Ne
       sourceId,
       sourceName,
       title,
-      summary: plainText(tag(block, ['description', 'summary'])),
+      summary: snippet(plainText(tag(block, ['description', 'summary']))),
       url,
       publishedAt: Number.isFinite(parsed) ? parsed : 0,
       playerIds: [],

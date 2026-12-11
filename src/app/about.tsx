@@ -64,6 +64,18 @@ export default function AboutScreen() {
           </Pressable>
         </Card>
 
+        <Card>
+          <H2>Built with</H2>
+          <P>
+            The typeface is Archivo, by Omnibus-Type, used under the SIL Open Font License. The app is built on
+            open-source software released under the MIT, ISC, Apache and BSD licences.
+          </P>
+          <P>
+            News headlines and snippets come from each publisher's own feed, credited by name, and every article
+            opens on the publisher's site. Fantasy Scout does not reproduce article text.
+          </P>
+        </Card>
+
         <View style={{ height: 8 }} />
         <Text style={[styles.muted, { textAlign: 'center' }]}>
           Fantasy Scout is not affiliated with the NFL, NBA, MLB, NHL, WNBA, the Premier League, LaLiga,
