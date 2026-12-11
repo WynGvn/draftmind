@@ -305,9 +305,20 @@ export function DataProvider({ children }: { children: ReactNode }) {
       const weeks = horizon === 'playoffs' ? PLAYOFF_WEEKS : null;
       // The schedule is the plain answer: his team either has a game that week or it
       // does not. Everything else here is inference from a missing or zero projection.
+      //
+      // Only byes still to come. The schedule holds the whole season, and a bye in week
+      // 5 is not news in December — it is a fact about a game already played, and a
+      // badge reading "Bye 5" next to a player you are deciding whether to start is
+      // worse than no badge. ESPN's version only ever covered the weeks ahead, so this
+      // keeps what the badge has always meant.
       const team = players[id]?.team;
       const scheduled = team ? matchups?.byes?.[team] : undefined;
-      if (scheduled?.length) return weeks ? scheduled.filter((w) => weeks.includes(w)) : scheduled;
+      if (scheduled?.length) {
+        const ahead = scheduled.filter((w) => w >= (matchups?.week ?? 0));
+        const window = weeks ? ahead.filter((w) => weeks.includes(w)) : ahead;
+        if (window.length) return window;
+        if (!weeks) return [];
+      }
       const sleeperWeeks = sleeperRos?.byWeek?.[id];
       if (!sleeperWeeks) return [];
       const window = weeks ?? Object.keys(sleeperWeeks).map(Number);
@@ -319,7 +330,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const { ranked, byId } = useMemo(() => {
     const pool = Object.values(viewPlayers);
     /**
-     * ESPN and Sleeper's weekly numbers are PPR. Rescaling off the player's own model
+     * Sleeper's weekly numbers are PPR. Rescaling off the player's own model
      * line is exact, because the only difference between the presets is what a reception
      * is worth to him.
      */
