@@ -457,7 +457,7 @@ export function useData(): DataState {
 
 export function sourceLabel(source: ProjectionSource): string {
   return source === 'model'
-    ? 'Fantasy Scout, Sleeper and ESPN projections averaged'
+    ? 'Fantasy Scout and Sleeper projections averaged'
     : source === 'sleeper'
       ? 'Sleeper projections'
       : 'estimated values';
