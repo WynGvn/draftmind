@@ -1,37 +1,102 @@
 # Where Fantasy Scout's data comes from, and on what terms
 
-Kept so the position is written down somewhere rather than remembered.
+Checked against each publisher's own terms, December 2026. Not legal advice; it is a
+record of what the terms say so that nobody has to guess later.
 
 ## The short version
 
-Fantasy Scout is **free and non-commercial**: no purchase, no subscription, no
-advertising, no affiliate links, no revenue of any kind. That is not only a product
-choice. Several of the sources below are free *for non-commercial use* and chargeable
-otherwise, so the moment the app earns money, the terms it relies on stop applying and
-the data has to be licensed instead.
+**Fantasy Scout is free and non-commercial, and most of its data is only available on
+that condition.** Three of the sources below permit personal, non-commercial use and
+nothing more. Charging for the app — a subscription, a one-off purchase, advertising or
+affiliate revenue — does not bend those terms, it steps outside them.
 
-**Anyone adding a paywall, ads or an affiliate link to this app has to revisit this
-file first.**
+**Two sources are already outside their terms even while the app is free**, and are
+marked below. Those are worth fixing whatever happens with pricing.
 
-## Sources
+## Source by source
 
-| Source | Used for | Terms |
-| --- | --- | --- |
-| **Sleeper API** (`api.sleeper.app`) | NFL player list, rosters, leagues, drafts, trending adds/drops | Documented, read-only, no key. Free for non-commercial use; commercial use requires a licence from Sleeper. Asks for under 1,000 calls/minute, and that the full player dump be fetched **at most once a day** — the build caches it for 23 hours for exactly this reason. |
-| **Sleeper (undocumented)** (`api.sleeper.com`) | Weekly projections | Not documented and not promised. Wrapped so a failure costs a second opinion, not the build. |
-| **ESPN (undocumented)** | Projections, soccer/baseball/basketball rosters and stats, scoreboards | ESPN has published no public developer API since 2014. These endpoints are undocumented and unsanctioned; they could change or close at any time, and they are not licensed. Every one fails soft. **This is the weakest link in the stack.** |
-| **Kalshi** (`api.elections.kalshi.com`) | Betting prices | Public, keyless, from a CFTC-regulated exchange. Displayed as information; the app takes no bets and earns nothing from any. |
-| **Wikimedia Commons / Wikidata** | Soccer player photographs | CC-BY and CC-BY-SA. Free for any use **provided the photographer is credited** — which the app does, on each player's page and on a credits screen. This is the only image source whose terms the app can point to. |
-| **League media servers** (`resources.premierleague.com`, `a.espncdn.com`, `sleepercdn.com`, `assets.nhle.com`) | Player headshots | Hotlinked, unlicensed. Common practice, not permission. Lowest-risk while the app is free and non-commercial. |
-| **News RSS feeds** | Headlines | Public feeds, used as headline plus link to the publisher, never reproducing article text. |
+### Sleeper — `api.sleeper.app`
+NFL player list, rosters, leagues, drafts, trending adds and drops.
 
-## What money would buy
+Documented, read-only, no key. **Free for non-commercial use; commercial use requires a
+licence from Sleeper, arranged by contacting them.** Asks for under 1,000 calls a
+minute, and that the full player dump be fetched at most once a day — the build caches
+it for 23 hours for exactly that reason.
 
-A licensed provider (SportMonks, API-Football, Sportradar and similar, roughly
-$30–60/month at the small end) would replace the ESPN dependency and the hotlinked
-headshots with data and images that come with the right to use them, and would supply
-uniform studio headshots for the leagues that have none today.
+*Status: within terms while the app is free. A paid app needs a licence from Sleeper.*
 
-Until then the free position is: stay non-commercial, credit what requires crediting,
-respect each publisher's stated rate limits, and keep every unsanctioned source behind a
-soft failure so the app degrades rather than breaks.
+### ESPN — undocumented endpoints
+Projections, soccer, baseball and basketball rosters and stats, scoreboards, some
+headshots.
+
+ESPN publishes no developer API. Its Terms of Use grant a licence to use the service
+for **personal, non-commercial use only**, and route to Disney's Terms of Use, which
+ban using a robot, script or other automated means to access, monitor, copy or extract
+the service — which is what this build does, hourly.
+
+*Status: **outside terms today.** The automated access is banned on its own, before
+money enters into it. This is the weakest part of the stack and the first thing a
+licensed provider would replace.*
+
+### Kalshi — `api.elections.kalshi.com`
+Prices on the Betting tab.
+
+The market data endpoints are public and keyless, but the terms attached are narrow.
+Kalshi's Developer Agreement limits API use to facilitating a member's own trading on
+the exchange, and bars collecting, caching, aggregating or storing API data for any
+other purpose, or sharing it with third parties without written authorisation. The data
+terms of use are personal and non-commercial, and bar systematic retrieval to build a
+database.
+
+Fantasy Scout fetches these prices on a schedule, stores them in a file and republishes
+that file to everyone who opens the app. That is third-party redistribution.
+
+*Status: **outside terms today.** Being free does not cover it; the redistribution is
+the problem. Options are to ask Kalshi for written authorisation, or to stop
+republishing their prices.*
+
+### Wikimedia Commons and Wikidata
+Soccer player photographs.
+
+CC-BY and CC-BY-SA. **Commercial use is expressly permitted** — these licences do not
+restrict it — on condition the photographer and licence are credited, which the app does
+on each player's page and on a credits screen. The app displays the unmodified file and
+frames it in the layout, rather than publishing a cropped derivative, so ShareAlike has
+nothing to attach to.
+
+*Status: within terms, and the only source that stays within them if the app ever
+charges.*
+
+### League and platform media servers
+`resources.premierleague.com`, `a.espncdn.com`, `sleepercdn.com`, `assets.nhle.com` —
+player headshots, hotlinked.
+
+No licence, in either direction. Common practice is not permission.
+
+*Status: grey while free; clearly worse attached to a paid product.*
+
+### News RSS feeds
+Headline and a link to the publisher, never the article text. Ordinary use of a feed
+published for the purpose.
+
+*Status: fine.*
+
+## What this means for charging money
+
+The app's own work — the projection model, the accuracy record, the notes, the draft and
+trade engines, the design — is yours to sell. The data underneath it mostly is not.
+
+A paid Fantasy Scout needs, at minimum:
+
+- a licensed data provider to replace ESPN (SportMonks, API-Football, Sportradar and
+  similar; roughly $30–60 a month at the small end, more for full NFL coverage),
+- a commercial licence from Sleeper, or no Sleeper integration,
+- written authorisation from Kalshi, or no Kalshi prices,
+- Apple In-App Purchase for anything sold inside an iOS app, which takes 15–30%,
+- and a server, because entitlements cannot be checked by a static site.
+
+## The rule
+
+**Anyone adding a paywall, a subscription, advertising or an affiliate link has to work
+through this file first.** The free licences are not a technicality; they are the only
+reason most of this data is here at all.
