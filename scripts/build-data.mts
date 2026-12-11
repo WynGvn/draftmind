@@ -265,7 +265,12 @@ async function cachedBig<T>(key: string, url: string, minIntervalMs = 55 * 60_00
 
   // Three strikes of the server ignoring our ETag and we fall back to their stated rule.
   const interval = meta && meta.ignoredConditional >= 3 ? 23 * 3_600_000 : minIntervalMs;
-  if (cached && meta && Date.now() - meta.at < interval) return cached;
+  if (cached && meta && Date.now() - meta.at < interval) {
+    // Say so. A step that silently does nothing is indistinguishable from a step that
+    // silently fails, which is how a fortnight of empty photo credits went unnoticed.
+    console.log(`  ${key}: reusing the copy from ${Math.round((Date.now() - meta.at) / 60_000)} min ago`);
+    return cached;
+  }
 
   const headers: Record<string, string> = { ...UA };
   if (meta?.etag && cached) headers['if-none-match'] = meta.etag;
