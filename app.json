@@ -8,7 +8,7 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "ios": {
-      "supportsTablet": true,
+      "supportsTablet": false,
       "bundleIdentifier": "com.draftmind.app",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
@@ -32,7 +32,7 @@
       "shortName": "Fantasy Scout",
       "themeColor": "#0B131E",
       "backgroundColor": "#0B131E",
-      "description": "Rankings, projections and a draft board for 21 fantasy leagues."
+      "description": "Rankings, projections and a draft board for 12 fantasy leagues."
     },
     "plugins": [
       "expo-router"
