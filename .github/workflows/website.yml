@@ -60,8 +60,11 @@ jobs:
       - name: Ensure an image decoder
         run: command -v convert >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick)
 
-      # NBA, WNBA, NHL, MLB and soccer. A sport that fails keeps the copy already live.
+      # College football, from CollegeFootballData. A sport that fails keeps the copy
+      # already live, so a missing key leaves yesterday's data up rather than a blank app.
       - name: Build data for other sports
+        env:
+          CFBD_API_KEY: ${{ secrets.CFBD_API_KEY }}
         run: LIVE_SITE=https://wyngvn.github.io/${{ github.event.repository.name }} node --experimental-strip-types scripts/build-sports.mts public/data .data-cache
 
       - name: Point the app at this site's address

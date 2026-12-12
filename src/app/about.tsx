@@ -76,12 +76,17 @@ export default function AboutScreen() {
           <P>
             NFL schedule and play-by-play data: nflverse (github.com/nflverse), used under CC BY 4.0.
           </P>
+          <P>
+            College football data: CollegeFootballData (collegefootballdata.com). College players show a photo
+            only where a freely licensed one exists, and games played is taken from the team's completed games,
+            so a player who missed time is credited with more than he played.
+          </P>
         </Card>
 
         <View style={{ height: 8 }} />
         <Text style={[styles.muted, { textAlign: 'center' }]}>
-          Fantasy Scout is not affiliated with the NFL, NBA, MLB, NHL, WNBA, the Premier League, LaLiga,
-          Serie A, the Bundesliga, Ligue 1, MLS, ESPN or Sleeper.
+          Fantasy Scout is not affiliated with the NFL, the NCAA or any college or conference, ESPN,
+          CollegeFootballData or Sleeper.
         </Text>
       </ScrollView>
     </Screen>

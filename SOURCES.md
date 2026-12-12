@@ -33,7 +33,7 @@ off to once a day on its own.
 
 *Status: within terms while the app is free. A paid app needs a licence from Sleeper.*
 
-### ESPN — removed from the NFL build, still behind the other sports
+### ESPN — gone from every sport the app builds
 ESPN publishes no developer API. Its Terms of Use grant a licence for **personal,
 non-commercial use only**, and route to Disney's Terms of Use, which ban using a robot
 or script to access, monitor, copy or extract the service. The automated access is
@@ -43,20 +43,39 @@ barred on its own, before money enters into it.
 bye weeks; the byes now come from the schedule, which is a plain fact rather than an
 inference from a zero, and the projection blend is the model plus Sleeper.
 
-**Still supplies the other sports.** Soccer, baseball, basketball, hockey and college
-football run on ESPN entirely — rosters, stats, scoreboards. Removing it there does not
-degrade those sports, it deletes them. The free alternatives for those leagues
-(`statsapi.mlb.com`, `stats.nba.com`, the NHL endpoints) are undocumented and unlicensed
-in exactly the same way, so swapping one for another buys nothing. Only a paid provider
-fixes this.
+**Gone from college football** (December 2026), which was the last active sport still
+running on it — rosters, stats, scoreboards and news. It now runs on
+CollegeFootballData, which licenses exactly this. No active sport calls ESPN.
+
+**The ten archived sports** still have ESPN-backed builders in the file, but
+`ACTIVE_SPORTS` stops them being fetched at all. If any of them is ever switched back
+on, it needs a licensed source first — the code being present is not permission to run
+it. Their free alternatives (`statsapi.mlb.com`, `stats.nba.com`, the NHL endpoints) are
+undocumented and unlicensed in the same way, so swapping one for another buys nothing.
 
 **The one ESPN use that is fine:** importing a user's own ESPN fantasy league. That runs
 on the user's device, at their request, for a league they have deliberately set public,
 one request per action. That is a person reading their own data — which is what
 "personal use" means — not this project sweeping ESPN on a schedule.
 
-*Status: the automated half is gone for NFL and remains for the other sports. The league
-import stays.*
+*Status: no automated ESPN access in anything the app builds. The league import stays.*
+
+### CollegeFootballData
+College football: teams, rosters, player season stats and the schedule.
+
+Needs a free API key, held in the `CFBD_API_KEY` repository secret and never in the
+repo. Their terms permit **commercial use**, and scheduled polling is encouraged rather
+than tolerated — the opposite of every undocumented endpoint this project has had to
+walk away from. The free tier's call limit is not published; paid Patreon tiers raise
+the shared quota and add live data.
+
+Two honest limits: CFBD publishes no headshots, so college players show a Wikimedia
+photo where one exists and a silhouette otherwise; and games played is not carried on
+the season stat lines, so the team's completed games stand in for it, which flatters a
+player who missed time.
+
+*Status: within terms, commercially too, and the only sport source here that says so in
+writing.*
 
 ### Kalshi — removed
 Betting prices, until December 2026.

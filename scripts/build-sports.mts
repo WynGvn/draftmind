@@ -917,101 +917,194 @@ const CFB_NAMES: Record<string, Record<string, string>> = {
   general: { gamesPlayed: 'gp' },
 };
 
+const CFBD = 'https://api.collegefootballdata.com';
+
+/**
+ * CollegeFootballData needs a key, which lives in the CFBD_API_KEY repository secret and
+ * never in the repo. Commercial use is permitted and scheduled polling is explicitly
+ * encouraged, which is why college football is here rather than on ESPN's undocumented
+ * endpoints, whose terms allow neither.
+ */
+async function cfbdJson<T>(path: string, timeoutMs = 90_000): Promise<T> {
+  const key = process.env.CFBD_API_KEY;
+  if (!key) throw new Error('CFBD_API_KEY is not set \u2014 add it as a repository secret');
+  const res = await fetch(`${CFBD}${path}`, {
+    headers: { ...UA, authorization: `Bearer ${key}` },
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+  if (!res.ok) throw new Error(`${res.status} ${path}`);
+  return (await res.json()) as T;
+}
+
+interface CfbdStat {
+  playerId?: string | number;
+  player?: string;
+  team?: string;
+  category?: string;
+  statType?: string;
+  stat?: number | string;
+}
+interface CfbdRosterPlayer {
+  id?: string | number;
+  firstName?: string;
+  lastName?: string;
+  team?: string;
+  position?: string;
+}
+interface CfbdTeam {
+  school?: string;
+  abbreviation?: string;
+}
+/** The games endpoint has carried flat and nested team fields at different times; read both. */
+interface CfbdGame {
+  week?: number;
+  startDate?: string;
+  completed?: boolean;
+  status?: string;
+  homeTeam?: string | { name?: string };
+  awayTeam?: string | { name?: string };
+}
+
+const teamName = (v: string | { name?: string } | undefined): string | null =>
+  typeof v === 'string' ? v : (v?.name ?? null);
+
+/** The (category, statType) pairs the app scores on. Everything else is ignored. */
+const CFBD_STATS: Record<string, Record<string, string>> = {
+  passing: { YDS: 'passYd', TD: 'passTd', INT: 'int' },
+  rushing: { YDS: 'rushYd', TD: 'rushTd' },
+  receiving: { YDS: 'recYd', TD: 'recTd', REC: 'rec' },
+  fumbles: { LOST: 'fumLost' },
+};
+
 async function cfb(): Promise<Built> {
   const sport = SPORTS.cfb;
   const seasonYear = month >= 8 ? year : year - 1;
-  // Every FBS player with stats: ~9 pages of 1,000. Season stats change once a week.
-  const pages = await cached(`cfb-stats-v3-${seasonYear}`, 6 * 3600_000, async () => {
-    const out: { athlete: { id: string; displayName: string; teamId?: string; teamShortName?: string; position?: { abbreviation?: string }; headshot?: { href?: string } }; cats: Record<string, Record<string, number>> }[] = [];
-    // ESPN's player list (names, teams, positions, games) comes without yardage for
-    // college players, so take the stats from ESPN's season leaders, top 1,000 per stat.
-    const byId = new Map<string, (typeof out)[number]>();
-    for (let page = 1; page <= 4; page++) {
-      const d = await json<EspnByAthlete & { pagination?: { pages?: number } }>(
-        `https://site.web.api.espn.com/apis/common/v3/sports/football/college-football/statistics/byathlete?limit=1000&season=${seasonYear}&isqualified=false&category=offense&page=${page}`,
-        90_000,
-      );
-      for (const a of d.athletes) {
-        const pos = a.athlete.position?.abbreviation;
-        if (!pos || !['QB', 'RB', 'WR', 'TE'].includes(pos)) continue;
-        const at = a.athlete as typeof a.athlete & { teamId?: string };
-        const general = a.categories.find((c) => c.name === 'general');
-        const gp = general?.values[0] ?? 0;
-        byId.set(at.id, { athlete: { id: at.id, displayName: at.displayName, teamId: at.teamId, teamShortName: at.teamShortName, position: at.position, headshot: at.headshot }, cats: { general: { gp: gp ?? 0 } } });
-      }
-      if (!d.pagination?.pages || page >= d.pagination.pages) break;
-    }
-    const leaders = await json<EspnLeaders>(
-      `https://sports.core.api.espn.com/v2/sports/football/leagues/college-football/seasons/${seasonYear}/types/2/leaders?limit=1000`,
-      120_000,
-    );
-    const KEYS: Record<string, string> = {
-      passingYards: 'passYd', passingTouchdowns: 'passTd', rushingYards: 'rushYd', rushingTouchdowns: 'rushTd',
-      receivingYards: 'recYd', receivingTouchdowns: 'recTd', receptions: 'rec',
-    };
-    console.log(`  cfb leader categories: ${leaders.categories.map((c) => `${c.name}:${c.leaders.length}`).join(', ')}`);
-    for (const c of leaders.categories) {
-      const key = KEYS[c.name];
-      if (!key) continue;
-      for (const l of c.leaders) {
-        const aid = l.athlete.$ref.match(/athletes\/(\d+)/)?.[1];
-        const row = aid ? byId.get(aid) : undefined;
-        if (row) (row.cats.stats ??= {})[key] = l.value;
-      }
-    }
-    out.push(...[...byId.values()].filter((r) => r.cats.stats));
-    return out;
-  });
 
-  // Schedule for the next six weeks (bowls and the playoff), one day at a time.
-  const days = Array.from({ length: 45 }, (_, i) => inDays(i));
-  const events = await cached(`cfb-schedule-${today}`, 6 * 3600_000, async () =>
+  // School names to the abbreviations the schedule and rosters are keyed on.
+  const teams = await cached(`cfbd-teams-${seasonYear}`, 7 * 24 * 3600_000, () =>
+    cfbdJson<CfbdTeam[]>(`/teams/fbs?year=${seasonYear}`),
+  );
+  const abbrOf = new Map<string, string>();
+  for (const t of teams) if (t.school) abbrOf.set(t.school, t.abbreviation || t.school);
+
+  // Season stat lines in long form: one row per player, category and stat type.
+  const stats = await cached(`cfbd-stats-${seasonYear}`, 6 * 3600_000, () =>
+    cfbdJson<CfbdStat[]>(`/stats/player/season?year=${seasonYear}&classification=fbs`),
+  );
+
+  // What the endpoint actually returns, logged so the mapping above can be checked
+  // against reality rather than against the documentation.
+  const seen = new Map<string, Set<string>>();
+  for (const st of stats) {
+    if (!st.category) continue;
+    const set = seen.get(st.category) ?? new Set<string>();
+    if (st.statType) set.add(st.statType);
+    seen.set(st.category, set);
+  }
+  console.log(
+    `  cfb: ${stats.length} stat rows; ${[...seen].map(([c, t]) => `${c}[${[...t].join('|')}]`).join(' ')}`,
+  );
+
+  // Positions come from the roster; the stat lines do not carry them.
+  const roster = await cached(`cfbd-roster-${seasonYear}`, 7 * 24 * 3600_000, () =>
+    cfbdJson<CfbdRosterPlayer[]>(`/roster?year=${seasonYear}&classification=fbs`),
+  );
+  const posOf = new Map<string, string>();
+  const nameOf = new Map<string, string>();
+  for (const r of roster) {
+    if (r.id == null) continue;
+    const id = String(r.id);
+    if (r.position) posOf.set(id, r.position);
+    const full = [r.firstName, r.lastName].filter(Boolean).join(' ').trim();
+    if (full) nameOf.set(id, full);
+  }
+  console.log(`  cfb: ${roster.length} roster entries, ${posOf.size} with a position`);
+
+  const byPlayer = new Map<string, { name: string; team: string | null; totals: Record<string, number> }>();
+  for (const st of stats) {
+    if (st.playerId == null) continue;
+    const key = CFBD_STATS[st.category ?? '']?.[st.statType ?? ''];
+    if (!key) continue;
+    const value = typeof st.stat === 'string' ? Number(st.stat) : st.stat;
+    if (value == null || !Number.isFinite(value)) continue;
+    const id = String(st.playerId);
+    const row = byPlayer.get(id) ?? {
+      name: st.player ?? nameOf.get(id) ?? id,
+      team: st.team ? (abbrOf.get(st.team) ?? st.team) : null,
+      totals: {} as Record<string, number>,
+    };
+    row.totals[key] = (row.totals[key] ?? 0) + value;
+    byPlayer.set(id, row);
+  }
+
+  // The regular season and the postseason, which in December is the whole point.
+  const games = await cached(`cfbd-games-${seasonYear}-${today}`, 6 * 3600_000, async () =>
     (
-      await pool(days, 6, (d) =>
-        soft(`cfb scoreboard ${d}`, { events: [] as EspnCfbEvent[] }, () =>
-          json<{ events: EspnCfbEvent[] }>(`https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?dates=${ymd(d)}&groups=80&limit=200`),
+      await Promise.all(
+        (['regular', 'postseason'] as const).map((t) =>
+          soft(`cfb games ${t}`, [] as CfbdGame[], () =>
+            cfbdJson<CfbdGame[]>(`/games?year=${seasonYear}&seasonType=${t}&classification=fbs`),
+          ),
         ),
       )
-    ).flatMap((r) => r.events ?? []),
+    ).flat(),
   );
-  const abbrById = new Map<string, string>();
+
   const week: Record<string, string[]> = {};
   const gamesLeftByTeam: Record<string, number> = {};
+  const played: Record<string, number> = {};
   const end = inDays(7);
-  for (const e of events) {
-    const c = e.competitions[0];
-    if (!c) continue;
-    for (const me of c.competitors) {
-      const them = c.competitors.find((x) => x !== me);
-      if (!them) continue;
-      abbrById.set(me.team.id, me.team.abbreviation);
-      gamesLeftByTeam[me.team.abbreviation] = (gamesLeftByTeam[me.team.abbreviation] ?? 0) + 1;
-      if (e.date.slice(0, 10) < end) (week[me.team.abbreviation] ??= []).push(me.homeAway === 'home' ? them.team.abbreviation : `@${them.team.abbreviation}`);
+  let shapeLogged = false;
+  for (const g of games) {
+    const home = teamName(g.homeTeam);
+    const away = teamName(g.awayTeam);
+    if (!home || !away) {
+      if (!shapeLogged) {
+        console.log(`  ! cfb game shape unexpected: ${JSON.stringify(g).slice(0, 200)}`);
+        shapeLogged = true;
+      }
+      continue;
+    }
+    const h = abbrOf.get(home) ?? home;
+    const a = abbrOf.get(away) ?? away;
+    const day = (g.startDate ?? '').slice(0, 10);
+    if (g.completed === true || g.status === 'completed') {
+      played[h] = (played[h] ?? 0) + 1;
+      played[a] = (played[a] ?? 0) + 1;
+      continue;
+    }
+    gamesLeftByTeam[h] = (gamesLeftByTeam[h] ?? 0) + 1;
+    gamesLeftByTeam[a] = (gamesLeftByTeam[a] ?? 0) + 1;
+    if (day && day >= today && day < end) {
+      (week[h] ??= []).push(a);
+      (week[a] ??= []).push(`@${h}`);
     }
   }
-  const sample = pages.find((p) => p.cats.stats?.passYd);
-  if (sample) console.log(`  cfb sample: ${JSON.stringify(sample).slice(0, 300)}`);
-  const raw: RawSPlayer[] = pages.map(({ athlete: a, cats }) => {
-    const t: Record<string, number> = { ...cats.stats };
-    const gp = cats.general?.gp ?? 0;
-    const team = (a.teamId && abbrById.get(String(a.teamId))) || a.teamShortName || null;
-    return {
-      id: a.id,
-      name: a.displayName,
-      team,
-      pos: a.position!.abbreviation!,
-      photo: a.headshot?.href ?? `https://a.espncdn.com/i/headshots/college-football/players/full/${a.id}.png`,
+
+  const raw: RawSPlayer[] = [];
+  for (const [id, row] of byPlayer) {
+    const pos = posOf.get(id);
+    if (!pos || !['QB', 'RB', 'WR', 'TE'].includes(pos)) continue;
+    // Games played is not in the season stat lines, so the team's completed games stand
+    // in for it. That is right for a player who started every week and generous to one
+    // who missed time; the per-game rates it feeds are labelled accordingly.
+    const gp = (row.team && played[row.team]) || 0;
+    raw.push({
+      id,
+      name: row.name,
+      team: row.team,
+      pos,
+      // CFBD publishes no headshots, so the shared Wikimedia pass supplies what it can
+      // and the rest show a silhouette. Nothing is hotlinked from anyone.
+      photo: null,
       gp,
-      totals: { gp, ...t },
-    };
-  });
-  // Keep the players who matter, ordered by fantasy points. College football has
-  // thousands of skill players, so this is the one sport that needs trimming before
-  // projection; the shared cap trims again afterwards.
+      totals: { gp, ...row.totals },
+    });
+  }
+  console.log(`  cfb: ${raw.length} skill players with stats, ${Object.keys(week).length} teams playing inside a week`);
+
   raw.sort((x, y) => fantasyPoints(y.totals, y.pos, sport) - fantasyPoints(x.totals, x.pos, sport));
   const kept = raw.slice(0, 1800);
-  // Fantasy leagues end with the regular season: once only bowl teams are left,
-  // rank players for a full season (next year's drafts) and keep bowl games in This Week.
   const busy = Object.keys(week).length;
   const anyGames = busy >= 40;
   return {
@@ -1024,13 +1117,15 @@ async function cfb(): Promise<Built> {
     week,
     raw: kept,
     news: {
-      espn: 'football/college-football',
+      // No ESPN news for college football: their terms do not allow it. The feeds below
+      // carry a headline, a snippet and a link to the publisher, nothing more.
+      espn: '',
       rss: [
         { name: 'CBS Sports', url: 'https://www.cbssports.com/rss/headlines/college-football/' },
         { name: 'Yahoo Sports', url: 'https://sports.yahoo.com/college-football/rss/' },
       ],
     },
-    sources: [{ name: 'ESPN', ok: kept.length > 0, items: kept.length }],
+    sources: [{ name: 'CollegeFootballData', ok: kept.length > 0, items: kept.length }],
   };
 }
 
@@ -1267,8 +1362,11 @@ interface EspnNews {
 async function sportNews(b: Built, players: { id: string; name: string; team: string | null }[]): Promise<{ items: SNews[]; sources: SportData['sources'] }> {
   const sources: SportData['sources'] = [];
   const items: SNews[] = [];
-  const espn = await soft(`espn news ${b.news.espn}`, null, () => json<EspnNews>(`https://site.api.espn.com/apis/site/v2/sports/${b.news.espn}/news?limit=50`));
-  sources.push({ name: 'ESPN', ok: !!espn, items: espn?.articles?.length ?? 0 });
+  // A sport with no ESPN path takes none of its news from ESPN.
+  const espn = b.news.espn
+    ? await soft(`espn news ${b.news.espn}`, null, () => json<EspnNews>(`https://site.api.espn.com/apis/site/v2/sports/${b.news.espn}/news?limit=50`))
+    : null;
+  if (b.news.espn) sources.push({ name: 'ESPN', ok: !!espn, items: espn?.articles?.length ?? 0 });
   for (const a of espn?.articles ?? []) {
     const url = a.links?.web?.href;
     if (!url) continue;
@@ -1377,6 +1475,7 @@ async function main() {
   const archived = (Object.keys(BUILDERS) as SportId[]).filter((id) => !ACTIVE_SPORTS.includes(id));
   if (archived.length) console.log(`  archived, not fetched: ${archived.join(', ')}`);
   const failed: string[] = [];
+  const rescued: string[] = [];
   await pool(ids, 4, async (id) => {
     try {
       await buildOne(id);
@@ -1389,13 +1488,24 @@ async function main() {
         await soft(`${id} keep live copy`, null, async () => {
           const body = await text(`${live}/data/sports/${id}.json`);
           await writeFile(join(OUT, `${id}.json`), body);
+          rescued.push(id);
           console.log(`  ${id}: kept the live copy`);
         });
       }
     }
   });
   await writeFile(join(OUT, 'index.json'), JSON.stringify({ generatedAt: new Date().toISOString(), failed }));
-  if (failed.length === ids.length) process.exit(1);
+  // Failing the job here fails the whole deploy, NFL and the rest of the site with it.
+  // That was a fair trade when this script built ten sports and a total failure meant
+  // something was badly wrong; now that it builds one, a single sport's bad afternoon
+  // would take the site down with it. So stop only when a sport is both broken and
+  // unrecoverable, leaving nothing at all to serve for it.
+  const lost = failed.filter((id) => !rescued.includes(id));
+  if (lost.length === ids.length && ids.length > 0) {
+    console.error(`  ! every sport failed with no copy to fall back on: ${lost.join(', ')}`);
+    process.exit(1);
+  }
+  if (failed.length) console.log(`  finished with ${failed.length} failed, ${rescued.length} kept from the live site`);
 }
 
 main();
