@@ -12,7 +12,7 @@ import { normalizeName } from '../src/lib/names.ts';
 import { normalizeText, parseFeed } from '../src/lib/newsParse.ts';
 import { projectPlayers, type RawSPlayer } from '../src/lib/multi/project.ts';
 import type { SNews, SportData } from '../src/lib/multi/types.ts';
-import { fantasyPoints, SPORTS, type SportId } from '../src/lib/sports.ts';
+import { ACTIVE_SPORTS, fantasyPoints, SPORTS, type SportId } from '../src/lib/sports.ts';
 import { fillFocus } from './photoFocus.mts';
 import { fetchCredits } from './photoCredit.mts';
 
@@ -1367,7 +1367,15 @@ async function buildOne(id: Exclude<SportId, 'nfl'>) {
 async function main() {
   await mkdir(OUT, { recursive: true });
   console.log('Building Fantasy Scout data for other sports…');
-  const ids = (Object.keys(BUILDERS) as Exclude<SportId, 'nfl'>[]).filter((id) => !ONLY || ONLY.includes(id));
+  // Only the sports the app actually offers. A sport switched off in ACTIVE_SPORTS is
+  // not fetched at all: the point of switching it off was to stop reaching for data
+  // this project has no licence to take, and a build that keeps fetching it hourly
+  // while the app hides the result would have missed the point entirely.
+  const ids = (Object.keys(BUILDERS) as Exclude<SportId, 'nfl'>[])
+    .filter((id) => ACTIVE_SPORTS.includes(id))
+    .filter((id) => !ONLY || ONLY.includes(id));
+  const archived = (Object.keys(BUILDERS) as SportId[]).filter((id) => !ACTIVE_SPORTS.includes(id));
+  if (archived.length) console.log(`  archived, not fetched: ${archived.join(', ')}`);
   const failed: string[] = [];
   await pool(ids, 4, async (id) => {
     try {

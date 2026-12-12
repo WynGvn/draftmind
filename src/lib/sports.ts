@@ -303,13 +303,38 @@ export const SPORTS: Record<SportId, SportConfig> = {
   mls: { id: 'mls', name: 'MLS', short: 'MLS', color: '#5486DE', ...SOCCER_BASE },
 };
 
-export const SPORT_GROUPS: { group: SportGroup; sports: SportId[] }[] = [
+const EVERY_GROUP: { group: SportGroup; sports: SportId[] }[] = [
   { group: 'Football', sports: ['nfl', 'cfb'] },
   { group: 'Basketball', sports: ['nba', 'wnba'] },
   { group: 'Hockey', sports: ['nhl'] },
   { group: 'Baseball', sports: ['mlb'] },
   { group: 'Soccer', sports: ['epl', 'laliga', 'seriea', 'bundesliga', 'ligue1', 'mls'] },
 ];
+
+/**
+ * The sports the app actually offers.
+ *
+ * Everything outside this list is built and shipped by code that still works — it is
+ * switched off, not deleted, because the reason it is off is a licence rather than a
+ * bug. Basketball, hockey, baseball and soccer all ran on ESPN's undocumented
+ * endpoints, whose terms grant personal, non-commercial use and ban automated access;
+ * the NBA's and WNBA's go further and name fantasy games and regularly-updated
+ * statistics databases as prohibited uses outright.
+ *
+ * Football stays because it is the one sport this app can stand behind: the NFL runs on
+ * Sleeper, which is free for non-commercial use, plus nflverse under CC BY 4.0, and
+ * college football has a home at CollegeFootballData, whose terms say in as many words
+ * that commercial use is permitted and that scheduled polling is encouraged.
+ *
+ * To bring a sport back, put its id in here and give its builder a licensed source.
+ * Nothing else needs changing: the picker, the tabs, the data build and the sport
+ * switcher all read this list.
+ */
+export const ACTIVE_SPORTS: SportId[] = ['nfl', 'cfb'];
+
+export const SPORT_GROUPS = EVERY_GROUP
+  .map((g) => ({ ...g, sports: g.sports.filter((id) => ACTIVE_SPORTS.includes(id)) }))
+  .filter((g) => g.sports.length > 0);
 
 export const ALL_SPORTS = SPORT_GROUPS.flatMap((g) => g.sports);
 
