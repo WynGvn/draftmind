@@ -13,7 +13,9 @@ const base = (process.argv[3] ?? '').replace(/\/$/, '');
 const manifest = {
   name: 'Fantasy Scout',
   short_name: 'Fantasy Scout',
-  description: 'Fantasy projections, news, start/sit, trades, report cards and mock drafts for the NFL, NBA, WNBA, NHL, MLB and top soccer leagues.',
+  // Must match what the app actually does: Apple rejects metadata that promises more
+  // than the app delivers, and the archived sports are no longer in it.
+  description: 'Fantasy projections, news, start/sit, trades, report cards, mock drafts and game replays for the NFL and college football.',
   start_url: `${base}/`,
   scope: `${base}/`,
   display: 'standalone',

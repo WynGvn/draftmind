@@ -32,7 +32,7 @@
       "shortName": "Fantasy Scout",
       "themeColor": "#0B131E",
       "backgroundColor": "#0B131E",
-      "description": "Rankings, projections and a draft board for 12 fantasy leagues."
+      "description": "Fantasy projections, news, start/sit, trades, report cards, mock drafts and game replays for the NFL and college football."
     },
     "plugins": [
       "expo-router"
