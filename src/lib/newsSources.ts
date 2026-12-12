@@ -13,8 +13,24 @@
  * answered 404; and ESPN's returned nothing at all. Polling any of them again would be
  * both pointless and rude.
  *
- * Feeds marked "unverified" have terms nobody has read. That is tolerable while the app
- * is free and non-commercial; it is not if it ever charges. See SOURCES.md.
+ * Three more were removed after reading their terms rather than their status codes:
+ *
+ * - The Athletic, served from nytimes.com. The NYT terms cover RSS feeds by name, limit
+ *   the content to personal and non-commercial use, and prohibit caching or archiving it
+ *   except by a search engine's spiders. There is also precedent that is hard to ignore
+ *   for an app heading to the App Store: the NYT told Apple that the Pulse News Reader
+ *   app made commercial use of their RSS feed in violation of those terms, and Apple
+ *   blocked the app.
+ * - RotoBaller, whose terms forbid reproducing, republishing, storing or transmitting
+ *   their content. This app stores a summary of every item in a public file.
+ * - PlayerProfiler, whose terms forbid aggregating, repurposing or republishing their
+ *   content, and separately forbid using it to build a competing content service.
+ *
+ * Feeds marked "unverified" have terms whose operative clause nobody has read yet. That
+ * is a tolerable risk while the app is free; it is not once it charges, because almost
+ * every publisher's licence turns on exactly that word. Before the membership ships,
+ * either these are verified one by one or the news feature stops storing other people's
+ * words and keeps only a headline and a link. See SOURCES.md.
  */
 export interface NewsSource {
   id: string;
@@ -24,14 +40,11 @@ export interface NewsSource {
 }
 
 export const NEWS_SOURCES: NewsSource[] = [
-  { id: 'athletic', name: 'The Athletic', url: 'https://www.nytimes.com/athletic/rss/nfl/', kind: 'news' },
   { id: 'sbnation', name: 'SB Nation', url: 'https://www.sbnation.com/rss/nfl/index.xml', kind: 'news' },
   { id: 'cbs', name: 'CBS Sports', url: 'https://www.cbssports.com/rss/headlines/nfl/', kind: 'news' }, // unverified
   { id: 'pft', name: 'Pro Football Talk', url: 'https://profootballtalk.nbcsports.com/feed/', kind: 'news' }, // unverified
   { id: 'pff', name: 'PFF', url: 'https://www.pff.com/feed', kind: 'fantasy' },
   { id: 'fftoday', name: 'FFToday', url: 'https://www.fftoday.com/rss/news.xml', kind: 'fantasy' },
-  { id: 'playerprofiler', name: 'PlayerProfiler', url: 'https://www.playerprofiler.com/feed', kind: 'fantasy' },
-  { id: 'rotoballer', name: 'RotoBaller', url: 'https://www.rotoballer.com/category/nfl/feed', kind: 'fantasy' }, // unverified
 ];
 
 /**

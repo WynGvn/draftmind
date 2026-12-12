@@ -139,13 +139,42 @@ Dynasty League Football answered **403**, which is a publisher declining to be r
 WalterPicks answered 404; ESPN's returned nothing. Polling any of them again would be
 pointless and rude.
 
-Of the eight that remain, several have terms nobody has read, and The Athletic is a
-paywalled New York Times product supplying the largest share of the headlines. Headline
-plus snippet plus attribution plus link is what a feed is published for, and the app is
-non-commercial, so this sits inside normal aggregator behaviour.
+**Three more were dropped on what their terms say**, after actually reading them rather
+than marking them unverified:
 
-*Status: fine while free. Re-read each publisher's feed terms before charging for
-anything — The Athletic first.*
+- **The Athletic** — served from nytimes.com. The NYT terms name RSS feeds explicitly,
+  limit content to personal, non-commercial use, and prohibit caching or archiving it
+  except by a search engine's spiders. The precedent matters more than the wording for an
+  app heading to the App Store: the NYT told Apple that the Pulse News Reader app made
+  commercial use of their RSS feed in violation of those terms, and Apple blocked it.
+  This was the largest single supplier of headlines here, and it still has to go.
+- **RotoBaller** — their terms forbid reproducing, republishing, **storing** or
+  transmitting their content. This app stores a summary of every item in a public file,
+  which is the thing named.
+- **PlayerProfiler** — their terms forbid scraping to aggregate, repurpose or republish
+  content, and separately forbid using it to build a competing content service. A
+  fantasy app republishing their fantasy headlines is both halves of that sentence.
+
+Five remain: SB Nation, CBS Sports, Pro Football Talk, PFF and FFToday. PFF publishes
+its feeds openly and invites people to subscribe to them; the operative clause in its
+terms has not been read, and nor have the others'.
+
+**The structural problem, stated plainly.** Publisher feed terms almost universally turn
+on the words *personal* and *non-commercial*. The moment the app charges for anything,
+"we only show a headline and a snippet" stops being a defence, because the licence was
+never about how much was taken. Contrast TechCrunch, which spells out that you may
+display feed content with attribution and a link, no inserted advertising, no
+modification — that is what permission looks like when it exists, and none of the five
+has said it.
+
+Two honest ways out before the membership ships: verify all five one by one and drop
+whoever says no, or stop storing other people's words at all and keep a headline and a
+link. The second is less work, survives a terms change, and costs a snippet. There is
+also a third worth weighing on its merits rather than its licensing: the app already
+writes its own player notes from game logs, and that is content nobody can withdraw.
+
+*Status: the three with explicit prohibitions are gone. The remaining five are
+unverified and are a blocker for charging, not for shipping free.*
 
 ### Typeface and libraries
 Archivo, by Omnibus-Type, under the SIL Open Font License, which permits commercial use
