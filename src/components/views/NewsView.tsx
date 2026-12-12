@@ -5,7 +5,9 @@ import { FONT } from '@/components/typography';
 import { NewsCard } from '@/components/NewsCard';
 import { PlayerRow } from '@/components/PlayerRow';
 import { Card, Chip, colors, H2, Screen, styles } from '@/components/ui';
+import { useFavouriteTeam } from '@/lib/favouriteTeam';
 import { findNextManUp } from '@/lib/insights';
+import { isAboutTeam, TEAM_NAME, TEAMS, TOPIC_LABELS, TOPIC_ORDER, topicsOf, type Topic } from '@/lib/newsTopics';
 import { getTrending, type TrendingEntry } from '@/lib/sleeper';
 import { useData } from '@/lib/store';
 
@@ -36,6 +38,12 @@ export function NewsView({ tabs = ['headlines', 'opportunity', 'adds', 'drops', 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.tab]);
   const [playersOnly, setPlayersOnly] = useState(true);
+  /** Which kind of headline to show. null is everything, which is the default. */
+  const [topic, setTopic] = useState<Topic | null>(null);
+  /** The club filter, separate from topic so the two can be combined. */
+  const [teamOnly, setTeamOnly] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [favourite, setFavourite] = useFavouriteTeam();
   const [adds, setAdds] = useState<TrendingEntry[]>([]);
   const [drops, setDrops] = useState<TrendingEntry[]>([]);
   const [loading, setLoading] = useState(false);
@@ -66,6 +74,16 @@ export function NewsView({ tabs = ['headlines', 'opportunity', 'adds', 'drops', 
 
   // Players whose role grows because a teammate is hurt (from the Fantasy Scout model).
   const nextUp = useMemo(() => findNextManUp(players, model, healthyModel, settings), [players, model, healthyModel, settings]);
+
+  // A story counts as a club's when it names them or names one of their players, so
+  // "Mahomes ruled out" reaches someone following Kansas City without the word Chiefs.
+  const teamOfPlayer = useCallback((id: string) => players[id]?.team ?? null, [players]);
+  const headlines = useMemo(() => {
+    let list = news.filter((n) => !playersOnly || n.playerIds.length > 0);
+    if (teamOnly && favourite) list = list.filter((n) => isAboutTeam(n, favourite, teamOfPlayer));
+    else if (topic) list = list.filter((n) => topicsOf(n).includes(topic));
+    return list;
+  }, [news, playersOnly, topic, teamOnly, favourite, teamOfPlayer]);
 
   const trending = tab === 'adds' ? adds : drops;
   const listTab = tab === 'adds' || tab === 'drops';
@@ -104,6 +122,59 @@ export function NewsView({ tabs = ['headlines', 'opportunity', 'adds', 'drops', 
                 <Chip label="Fantasy players only" active={playersOnly} onPress={() => setPlayersOnly(true)} />
                 <Chip label="All NFL" active={!playersOnly} onPress={() => setPlayersOnly(false)} />
               </View>
+              {/* What the story is about, which is a different question from whose it is. */}
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 8 }}>
+                <View style={styles.row}>
+                  <Chip
+                    label="All"
+                    active={topic === null && !teamOnly}
+                    onPress={() => { setTopic(null); setTeamOnly(false); }}
+                  />
+                  {TOPIC_ORDER.map((t) => (
+                    <Chip
+                      key={t}
+                      label={TOPIC_LABELS[t]}
+                      active={topic === t}
+                      onPress={() => { setTopic(topic === t ? null : t); setTeamOnly(false); }}
+                    />
+                  ))}
+                  <Chip
+                    label={favourite ? TEAM_NAME[favourite].split(' ').slice(-1)[0] : 'My team'}
+                    active={teamOnly}
+                    onPress={() => {
+                      if (!favourite) { setPicking(true); return; }
+                      setTeamOnly(!teamOnly);
+                      setTopic(null);
+                    }}
+                  />
+                  {favourite && <Chip label="Change" active={false} onPress={() => setPicking(true)} />}
+                </View>
+              </ScrollView>
+
+              {picking && (
+                <Card style={{ marginTop: 10 }}>
+                  <H2>Follow a team</H2>
+                  <Text style={[styles.muted, { marginTop: 4, marginBottom: 8, lineHeight: 19 }]}>
+                    Kept on this device. No account, no email, nothing sent anywhere.
+                  </Text>
+                  <View style={[styles.row, { flexWrap: 'wrap' }]}>
+                    {TEAMS.map((t) => (
+                      <Chip
+                        key={t.abbr}
+                        label={t.nickname}
+                        active={favourite === t.abbr}
+                        onPress={() => {
+                          const next = favourite === t.abbr ? null : t.abbr;
+                          setFavourite(next);
+                          setTeamOnly(!!next);
+                          setTopic(null);
+                          setPicking(false);
+                        }}
+                      />
+                    ))}
+                  </View>
+                </Card>
+              )}
             </View>
           )}
           {tab === 'opportunity' && (
@@ -120,15 +191,21 @@ export function NewsView({ tabs = ['headlines', 'opportunity', 'adds', 'drops', 
           )}
         </View>
 
-        {tab === 'headlines' &&
-          news
-            .filter((n) => !playersOnly || n.playerIds.length > 0)
-            .slice(0, 100)
-            .map((item) => <NewsCard key={item.id} item={item} players={players} />)}
-        {tab === 'headlines' && news.length === 0 && (
-          <Text style={[styles.muted, { padding: 20, textAlign: 'center' }]}>
-            {newsLoading ? 'Loading headlines…' : 'No headlines right now. Pull down to try again.'}
-          </Text>
+        {tab === 'headlines' && (
+          <>
+            {headlines.slice(0, 100).map((item) => <NewsCard key={item.id} item={item} players={players} />)}
+            {news.length > 0 && headlines.length === 0 && (
+              <Text style={[styles.muted, { padding: 20, textAlign: 'center', lineHeight: 20 }]}>
+                Nothing under {teamOnly && favourite ? TEAM_NAME[favourite] : TOPIC_LABELS[topic!]} right now.
+                {'\n'}Try another filter — the stories are still there.
+              </Text>
+            )}
+            {news.length === 0 && (
+              <Text style={[styles.muted, { padding: 20, textAlign: 'center' }]}>
+                {newsLoading ? 'Loading headlines…' : 'No headlines right now. Pull down to try again.'}
+              </Text>
+            )}
+          </>
         )}
 
         {tab === 'opportunity' &&
