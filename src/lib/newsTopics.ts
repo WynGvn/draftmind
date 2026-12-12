@@ -142,16 +142,25 @@ export function teamsOf(item: { title: string; summary?: string }): string[] {
 /**
  * Whether a headline belongs to one club.
  *
- * A player on the roster counts as much as the club's name: "Mahomes ruled out" is
- * Kansas City news whether or not the word Chiefs appears, and a reader following a
- * team cares more about that than about a sentence that happens to name them.
+ * Judged on the headline alone, for the reason the categories are: a club named in
+ * passing further down is not what the story is about. A league-wide rookie ranking
+ * whose third sentence mentions a Kansas City cornerback is not Chiefs news, and
+ * someone following the Chiefs who is shown it will stop trusting the tab.
+ *
+ * A player counts as much as the club does, provided he is in the headline: "Mahomes
+ * ruled out" is Kansas City news whether or not the word Chiefs appears, which is the
+ * case the club name alone would miss.
  */
 export function isAboutTeam(
-  item: { title: string; summary?: string; playerIds?: string[] },
+  item: { title: string; playerIds?: string[] },
   team: string,
-  teamOfPlayer?: (id: string) => string | null,
+  player?: (id: string) => { team: string | null; name: string } | null,
 ): boolean {
-  if (teamsOf(item).includes(team)) return true;
-  if (!teamOfPlayer) return false;
-  return (item.playerIds ?? []).some((id) => teamOfPlayer(id) === team);
+  if (teamsOf({ title: item.title }).includes(team)) return true;
+  if (!player) return false;
+  const title = item.title.toLowerCase();
+  return (item.playerIds ?? []).some((id) => {
+    const p = player(id);
+    return !!p && p.team === team && title.includes(p.name.toLowerCase());
+  });
 }

@@ -77,13 +77,19 @@ export function NewsView({ tabs = ['headlines', 'opportunity', 'adds', 'drops', 
 
   // A story counts as a club's when it names them or names one of their players, so
   // "Mahomes ruled out" reaches someone following Kansas City without the word Chiefs.
-  const teamOfPlayer = useCallback((id: string) => players[id]?.team ?? null, [players]);
+  const lookupPlayer = useCallback(
+    (id: string) => {
+      const p = players[id];
+      return p ? { team: p.team, name: p.name } : null;
+    },
+    [players],
+  );
   const headlines = useMemo(() => {
     let list = news.filter((n) => !playersOnly || n.playerIds.length > 0);
-    if (teamOnly && favourite) list = list.filter((n) => isAboutTeam(n, favourite, teamOfPlayer));
+    if (teamOnly && favourite) list = list.filter((n) => isAboutTeam(n, favourite, lookupPlayer));
     else if (topic) list = list.filter((n) => topicsOf(n).includes(topic));
     return list;
-  }, [news, playersOnly, topic, teamOnly, favourite, teamOfPlayer]);
+  }, [news, playersOnly, topic, teamOnly, favourite, lookupPlayer]);
 
   const trending = tab === 'adds' ? adds : drops;
   const listTab = tab === 'adds' || tab === 'drops';

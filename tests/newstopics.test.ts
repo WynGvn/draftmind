@@ -81,11 +81,34 @@ test('every club has a distinct abbreviation and nickname', () => {
   assert.equal(new Set(TEAMS.map((t) => t.nickname)).size, 32);
 });
 
-test('a player on the roster makes it team news even when the club is not named', () => {
-  const story = { title: 'Mahomes ruled out for Sunday', summary: '', playerIds: ['p1'] };
-  const teamOf = (id: string) => (id === 'p1' ? 'KC' : null);
-  assert.ok(isAboutTeam(story, 'KC', teamOf), 'his club is the story whether or not it is named');
-  assert.ok(!isAboutTeam(story, 'DEN', teamOf));
+const roster: Record<string, { team: string | null; name: string }> = {
+  mahomes: { team: 'KC', name: 'Patrick Mahomes' },
+  higgins: { team: 'CIN', name: 'Tee Higgins' },
+  delane: { team: 'KC', name: 'Mansoor Delane' },
+};
+const look = (id: string) => roster[id] ?? null;
+
+test('a player in the headline makes it his club news', () => {
+  const story = { title: 'Patrick Mahomes ruled out for Sunday', playerIds: ['mahomes'] };
+  assert.ok(isAboutTeam(story, 'KC', look), 'his club is the story whether or not it is named');
+  assert.ok(!isAboutTeam(story, 'DEN', look));
+});
+
+test('another club player in the headline is not your news', () => {
+  // Real miss: this turned up under Chiefs.
+  const story = { title: 'Tee Higgins good to go for Week 14', playerIds: ['higgins'] };
+  assert.ok(!isAboutTeam(story, 'KC', look));
+  assert.ok(isAboutTeam(story, 'CIN', look));
+});
+
+test('a club mentioned only in the body is not what the story is about', () => {
+  // Real miss: a league-wide ranking whose summary named a Kansas City cornerback.
+  const story = {
+    title: 'NFL rookie rankings: Highest-graded players after Week 13',
+    summary: 'Kansas City Chiefs cornerback Mansoor Delane leads the rankings.',
+    playerIds: ['delane'],
+  };
+  assert.ok(!isAboutTeam(story, 'KC', look), 'a passing mention is not team news');
 });
 
 test('without a roster lookup it falls back to the club name alone', () => {
