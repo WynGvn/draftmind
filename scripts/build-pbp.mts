@@ -11,7 +11,7 @@
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { gunzipSync } from 'node:zlib';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import { parseCsv } from '../src/lib/matchups.ts';
 import type { GameMeta, Play } from '../src/lib/playByPlay.ts';
 
@@ -93,9 +93,25 @@ function markFinishes(plays: Play[]): void {
   }
 }
 
+/** What the last successful build published, kept so a 304 has something to republish. */
+interface Bundle {
+  index: { generatedAt: string; season: number; games: GameMeta[] };
+  games: Record<string, string>;
+}
+
+async function publish(outDir: string, bundle: Bundle): Promise<number> {
+  await mkdir(join(outDir, 'pbp'), { recursive: true });
+  for (const [id, json] of Object.entries(bundle.games)) {
+    await writeFile(join(outDir, 'pbp', `${id}.json`), json);
+  }
+  await writeFile(join(outDir, 'pbp-index.json'), JSON.stringify(bundle.index));
+  return bundle.index.games.length;
+}
+
 export async function buildPbp(season: number, outDir: string, cacheDir: string): Promise<number> {
   const url = PBP_URL.replace('{season}', String(season));
   const etagFile = join(cacheDir, `pbp-${season}.etag`);
+  const bundleFile = join(cacheDir, `pbp-${season}.bundle.json.gz`);
   let etag: string | null = null;
   try { etag = (await readFile(etagFile, 'utf8')).trim(); } catch { /* first run */ }
 
@@ -103,11 +119,35 @@ export async function buildPbp(season: number, outDir: string, cacheDir: string)
     headers: { ...UA, ...(etag ? { 'if-none-match': etag } : {}) },
     signal: AbortSignal.timeout(180_000),
   });
+
   if (res.status === 304) {
-    console.log('  pbp: unchanged since the last build');
-    return 0;
+    // The site is rebuilt from an empty folder every run, so "nothing changed upstream"
+    // is not the same as "nothing to do": without republishing, the replays would simply
+    // disappear from the site until nflverse next touched the file.
+    try {
+      const kept = JSON.parse(gunzipSync(await readFile(bundleFile)).toString('utf8')) as Bundle;
+      const n = await publish(outDir, kept);
+      console.log(`  pbp: unchanged upstream, republished ${n} games`);
+      return n;
+    } catch {
+      console.log('  pbp: unchanged upstream but nothing kept — fetching in full');
+      const full = await fetch(url, { headers: UA, signal: AbortSignal.timeout(180_000) });
+      if (!full.ok) throw new Error(`pbp HTTP ${full.status}`);
+      return await fromCsv(full, season, outDir, cacheDir, bundleFile, etagFile);
+    }
   }
   if (!res.ok) throw new Error(`pbp HTTP ${res.status}`);
+  return await fromCsv(res, season, outDir, cacheDir, bundleFile, etagFile);
+}
+
+async function fromCsv(
+  res: Response,
+  season: number,
+  outDir: string,
+  cacheDir: string,
+  bundleFile: string,
+  etagFile: string,
+): Promise<number> {
 
   const csv = gunzipSync(Buffer.from(await res.arrayBuffer())).toString('utf8');
   const rows = parseCsv(csv);
@@ -126,8 +166,8 @@ export async function buildPbp(season: number, outDir: string, cacheDir: string)
     byGame.set(g, list);
   }
 
-  await mkdir(join(outDir, 'pbp'), { recursive: true });
   const index: GameMeta[] = [];
+  const bodies: Record<string, string> = {};
   for (const [gameId, gameRows] of byGame) {
     const plays = gameRows.map(toPlay).filter((p): p is Play => p !== null);
     if (plays.length < 10) continue; // a game that has not really started
@@ -144,17 +184,22 @@ export async function buildPbp(season: number, outDir: string, cacheDir: string)
       date: str(first.game_date),
     };
     index.push(meta);
-    await writeFile(join(outDir, 'pbp', `${gameId}.json`), JSON.stringify({ ...meta, plays }));
+    bodies[gameId] = JSON.stringify({ ...meta, plays });
   }
 
   index.sort((a, b) => b.week - a.week || (b.date ?? '').localeCompare(a.date ?? '') || a.id.localeCompare(b.id));
-  await writeFile(join(outDir, 'pbp-index.json'), JSON.stringify({ generatedAt: new Date().toISOString(), season, games: index }));
 
+  const bundle: Bundle = {
+    index: { generatedAt: new Date().toISOString(), season, games: index },
+    games: bodies,
+  };
+  await publish(outDir, bundle);
+
+  await mkdir(cacheDir, { recursive: true });
+  await writeFile(bundleFile, gzipSync(Buffer.from(JSON.stringify(bundle))));
   const newEtag = res.headers.get('etag');
-  if (newEtag) {
-    await mkdir(cacheDir, { recursive: true });
-    await writeFile(etagFile, newEtag);
-  }
+  if (newEtag) await writeFile(etagFile, newEtag);
+
   console.log(`  pbp: ${index.length} games across weeks ${[...keep].sort((a, b) => a - b).join(', ')}`);
   return index.length;
 }
