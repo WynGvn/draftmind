@@ -327,7 +327,11 @@ async function main() {
     'sleeper-players-nfl',
     `${SLEEPER_V1}/players/nfl`,
   );
-  const listedPlayers = slimPlayers(rawPlayers);
+  // Between the Super Bowl and the draft, keep the incoming class: a mock draft for next
+  // season with no rookies in it is not a mock draft for next season. In season a
+  // teamless player is just a free agent, and the list is long enough already.
+  const offseason = state.season_type === 'off' || state.season_type === 'pre';
+  const listedPlayers = slimPlayers(rawPlayers, { keepUnsignedRookies: offseason });
   console.log(`  ${Object.keys(listedPlayers).length} players, ${state.season} ${state.season_type} week ${state.week}`);
 
   // News first: game-day headlines can update injury designations before Sleeper does.

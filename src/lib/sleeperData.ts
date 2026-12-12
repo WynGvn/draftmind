@@ -45,10 +45,29 @@ export interface RawPlayer {
   active?: boolean;
 }
 
-export function slimPlayer(id: string, p: RawPlayer): Player | null {
+/**
+ * Whether a player with no NFL team should be kept.
+ *
+ * In season, a teamless player is a free agent nobody is starting, and keeping him only
+ * lengthens the list. Between the Super Bowl and the draft he may instead be an incoming
+ * rookie who has not been assigned to anyone yet, and leaving the whole class out means
+ * an offseason draft board with no rookies in it at all.
+ */
+export interface SlimOptions {
+  /** True in the offseason, when a teamless rookie is a prospect rather than a castoff. */
+  keepUnsignedRookies?: boolean;
+}
+
+/** An incoming rookie: no NFL team yet, and no NFL seasons behind him. */
+export function isUnsignedRookie(p: { team: string | null; exp: number | null }): boolean {
+  return !p.team && (p.exp ?? 0) === 0;
+}
+
+export function slimPlayer(id: string, p: RawPlayer, opts: SlimOptions = {}): Player | null {
   const pos = p.position as Position | undefined;
   if (!pos || !POSITIONS.includes(pos)) return null;
-  if (pos !== 'DEF' && (!p.team || p.active === false)) return null;
+  const prospect = opts.keepUnsignedRookies && !p.team && (p.years_exp ?? 0) === 0;
+  if (pos !== 'DEF' && ((!p.team && !prospect) || p.active === false)) return null;
   const name =
     pos === 'DEF'
       ? `${p.first_name ?? id} ${p.last_name ?? 'D/ST'}`.trim()
@@ -68,10 +87,10 @@ export function slimPlayer(id: string, p: RawPlayer): Player | null {
   };
 }
 
-export function slimPlayers(raw: Record<string, RawPlayer>): Record<string, Player> {
+export function slimPlayers(raw: Record<string, RawPlayer>, opts: SlimOptions = {}): Record<string, Player> {
   const out: Record<string, Player> = {};
   for (const [id, p] of Object.entries(raw)) {
-    const slim = slimPlayer(id, p);
+    const slim = slimPlayer(id, p, opts);
     if (slim) out[id] = slim;
   }
   return out;
