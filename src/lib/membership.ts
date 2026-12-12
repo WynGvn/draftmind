@@ -9,9 +9,10 @@
  * task:
  *
  * 1. The data has to be licensed for commercial use. Sleeper's API is free for
- *    non-commercial use and licensed otherwise; ESPN's terms are personal and
- *    non-commercial and ban automated access outright. Charging for the app does not
- *    bend either of those. See SOURCES.md.
+ *    non-commercial use and licensed otherwise, and that is the open question. College
+ *    football moved to CollegeFootballData, which permits commercial use in writing,
+ *    and nflverse is CC BY 4.0. The news feeds are the other blocker: publisher feed
+ *    terms turn on the word non-commercial almost without exception. See SOURCES.md.
  * 2. There has to be somewhere to check an entitlement. A static site cannot know who
  *    has paid: that needs In-App Purchase on iOS, and a receipt check behind it.
  *
@@ -46,7 +47,7 @@ export const FEATURES: ProFeature[] = [
   {
     key: 'accuracy-history',
     title: 'Full accuracy record',
-    detail: 'Every week scored since launch, by position, against ESPN and Sleeper — not just the last few.',
+    detail: 'Every week scored since launch, by position, against Sleeper and the model — not just the last few.',
   },
   {
     key: 'trade-finder-deep',
