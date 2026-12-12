@@ -29,6 +29,7 @@ import {
 } from '../src/lib/matchups.ts';
 import { updateAccuracy } from './accuracyStore.mts';
 import { updateChanges } from './changeStore.mts';
+import { buildPbp } from './build-pbp.mts';
 
 const OUT = process.argv[2] ?? 'public/data';
 /** Last week of the NFL regular season. */
@@ -473,6 +474,11 @@ async function main() {
       liveSite: process.env.LIVE_SITE,
     }),
   );
+
+  // Every play of the last two weeks, so a game can be watched back rather than read
+  // off a box score. nflverse publishes after games, not during them, so this is a
+  // replay, and the screen says so.
+  await soft('play-by-play', 0, () => buildPbp(season, OUT, CACHE));
 
   await write('meta.json', {
     generatedAt: new Date().toISOString(),

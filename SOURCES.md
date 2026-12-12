@@ -93,13 +93,18 @@ No licence, in either direction. Common practice is not permission.
 *Status: grey while free; clearly worse attached to a paid product.*
 
 ### nflverse
-NFL schedules, betting lines, play-by-play.
+NFL schedules, betting lines, advanced stats, and every play of every game — used for
+the game replays, which publish the last two weeks one file per game.
 
 Published on GitHub under **CC BY 4.0**: free to use, including commercially, with
 attribution. Credited in the app's About page as required. Some releases carry data
 nflverse credits to third parties — FTN charting is CC BY-SA 4.0 and wants "FTN Data via
 nflverse" if it is ever used — so a new dataset from them needs its own check rather
 than an assumption that the repository licence covers everything inside it.
+
+The play-by-play release lands a few hours after a game rather than during it, so the
+replays are honestly labelled as replays. There is no free, properly-licensed live feed;
+in-game data is what the leagues sell.
 
 *Status: within terms, commercially too. The strongest source in this list.*
 
