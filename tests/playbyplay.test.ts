@@ -6,7 +6,8 @@ const play = (over: Partial<Play> = {}): Play => ({
   id: 1, qtr: 1, clock: '12:00', team: 'MIN', down: 1, toGo: 10, yardsToGoal: 75, yards: 0,
   kind: 'pass', text: '', scoring: null, turnover: null,
   passer: null, receiver: null, rusher: null, intercepter: null,
-  kickYards: null, returnYards: null, returner: null, endsAt: null, ...over,
+  kickYards: null, returnYards: null, returner: null, endsAt: null,
+  complete: null, sacked: false, ...over,
 });
 
 test('a gain runs toward the opponent end zone', () => {
@@ -57,7 +58,23 @@ test('summarises a completion by the two men involved', () => {
 });
 
 test('an incompletion is not a nought-yard completion', () => {
-  assert.equal(playSummary(play({ passer: 'K.Cousins', receiver: null, yards: 0 })), 'K.Cousins incomplete');
+  // nflverse names the intended receiver on an incompletion too, so the receiver's
+  // presence says nothing about whether the ball was caught.
+  assert.equal(
+    playSummary(play({ kind: 'pass', passer: 'J.Allen', receiver: 'K.Shakir', yards: 0, complete: false })),
+    'J.Allen incomplete to K.Shakir',
+  );
+  assert.equal(
+    playSummary(play({ kind: 'pass', passer: 'J.Allen', receiver: 'K.Shakir', yards: 12, complete: true })),
+    'J.Allen → K.Shakir, +12 yds',
+  );
+});
+
+test('a sack is not a pass that gained nothing', () => {
+  assert.equal(
+    playSummary(play({ kind: 'pass', passer: 'J.Goff', receiver: null, yards: -7, sacked: true, complete: false })),
+    'J.Goff sacked, -7 yds',
+  );
 });
 
 test('a turnover leads with the turnover', () => {

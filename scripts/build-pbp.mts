@@ -67,6 +67,8 @@ function toPlay(row: Record<string, string>): Play | null {
     returnYards: num(row.return_yards),
     returner: str(row.punt_returner_player_name) ?? str(row.kickoff_returner_player_name),
     endsAt: null,
+    complete: kind === 'pass' ? num(row.complete_pass) === 1 : null,
+    sacked: num(row.sack) === 1,
   };
 }
 

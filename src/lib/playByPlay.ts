@@ -51,6 +51,9 @@ export interface Play {
    * seasons. The next snap's field position is the league's own answer to all three.
    */
   endsAt: number | null;
+  /** A pass that was caught. The intended receiver is named either way, so this decides. */
+  complete: boolean | null;
+  sacked: boolean;
 }
 
 export interface GameMeta {
@@ -148,6 +151,15 @@ export function playSummary(play: Play): string {
   if (play.scoring === 'field-goal') return `Field goal, ${play.yards ? `${play.yards} yds` : 'good'}`;
 
   const score = play.scoring === 'touchdown' ? ' — touchdown' : '';
+  // A sack is filed as a pass play with the quarterback as the passer, so it has to be
+  // caught before the pass branches, or it reads as a throw that went nowhere.
+  if (play.sacked) return `${play.passer ?? 'QB'} sacked, ${yards(play.yards)}`;
+  // The intended receiver is named on an incompletion too, so the completion flag is the
+  // only thing separating "caught it" from "threw at him". Going by the receiver's name
+  // turns every incompletion into a nought-yard catch.
+  if (play.kind === 'pass' && play.complete === false) {
+    return play.receiver ? `${play.passer ?? 'Pass'} incomplete to ${play.receiver}` : `${play.passer ?? 'Pass'} incomplete`;
+  }
   if (play.passer && play.receiver) return `${play.passer} → ${play.receiver}, ${yards(play.yards)}${score}`;
   if (play.passer && play.kind === 'pass') return `${play.passer} incomplete`;
   if (play.rusher) return `${play.rusher} ${yards(play.yards)}${score}`;
