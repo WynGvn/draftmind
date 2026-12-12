@@ -92,3 +92,34 @@ test('without a roster lookup it falls back to the club name alone', () => {
   assert.ok(isAboutTeam({ title: 'Broncos win', playerIds: ['p1'] }, 'DEN'));
   assert.ok(!isAboutTeam({ title: 'Mahomes ruled out', playerIds: ['p1'] }, 'KC'));
 });
+
+test('a word in the summary does not override a clear headline', () => {
+  // Real miss: the summary quoted a head coach, which filed an injury report under
+  // franchise news.
+  const story = {
+    title: 'Raiders list Brock Bowers as questionable, expect him to play',
+    summary: 'Raiders head coach Klint Kubiak said earlier this week that he expects him to play.',
+  };
+  const t = topicsOf(story);
+  assert.ok(t.includes('player'));
+  assert.ok(!t.includes('franchise'), 'a coach being quoted is not a coaching move');
+});
+
+test('fantasy advice is not a coach being sacked', () => {
+  // Real miss: "Fire up Dylan Sampson" matched a bare "fire".
+  const story = {
+    title: "Quinshon Judkins won't play vs. Falcons",
+    summary: "FF Today's Take: Fire up Dylan Sampson, fantasy managers.",
+  };
+  assert.ok(!topicsOf(story).includes('franchise'));
+});
+
+test('a real sacking still reads as franchise news', () => {
+  assert.ok(topicsOf(item('Titans fired head coach after another loss')).includes('franchise'));
+  assert.ok(topicsOf(item('Jets hiring a new offensive coordinator')).includes('franchise'));
+});
+
+test('the summary still rescues a headline that says nothing on its own', () => {
+  const story = { title: 'Sunday notes', summary: 'The Bears waived their veteran kicker this morning.' };
+  assert.ok(topicsOf(story).includes('franchise'));
+});

@@ -37,7 +37,7 @@ const PATTERNS: Record<Topic, RegExp> = {
     /\b(injur\w*|hurt|questionable|doubtful|out for|ruled out|IR\b|placed on|designated to return|concussion|hamstring|ankle|knee|shoulder|groin|calf|back|illness|return(s|ed|ing)?|active|inactive|limited|DNP|practic\w*|surgery|MRI|week[- ]to[- ]week|day[- ]to[- ]day|suspend\w*|appeal|elevat\w*|will (not )?play|won't play|game[- ]time decision|expected to (play|miss)|miss(es|ed)?)\b/i,
   // Something the club did.
   franchise:
-    /\b(trade[sd]?|traded|sign(s|ed|ing)?|releas(e|ed|ing)|waiv(e|ed|ers)|cut\b|claim(s|ed)?|hir(e|ed|ing)|fir(e|ed|ing)|coach|coordinator|contract|extension|restructur\w*|front office|general manager|GM\b|owner|draft|roster move|elevat\w*|practice squad|activat\w*|retir\w*)\b/i,
+    /\b(trade[sd]?|traded|sign(s|ed|ing)?|releas(e|ed|ing)|waiv(e|ed|ers)|cut\b|claim(s|ed)?|hir(ed|ing|es)|fir(ed|ing|es)|coach|coordinator|contract|extension|restructur\w*|front office|general manager|GM\b|owner|draft|roster move|elevat\w*|practice squad|activat\w*|retir\w*)\b/i,
   // Kept its own category so it can be read or avoided on purpose.
   betting:
     /\b(bets?|betting|bettor|odds|parlay|sportsbook|moneyline|spread|over\/under|prop bets?|player props?|DFS|DraftKings|FanDuel|against the spread|ATS\b|picks? and predictions?|best bets?)\b/i,
@@ -60,8 +60,16 @@ const PATTERNS: Record<Topic, RegExp> = {
  * categories narrow the feed, they do not gate it.
  */
 export function topicsOf(item: { title: string; summary?: string; playerIds?: string[] }): Topic[] {
-  const text = `${item.title} ${item.summary ?? ''}`;
-  const found = TOPIC_ORDER.filter((t) => PATTERNS[t].test(text));
+  // The headline is what the story is about; the summary is where words turn up by
+  // accident. Two real examples from the live feed: an injury report whose summary
+  // quoted a head coach was filed as franchise news, and "Fire up Dylan Sampson" — a
+  // line of fantasy advice — read as a coach being fired. So the summary is consulted
+  // only when the headline says nothing, where it rescues an elliptical title rather
+  // than contradicting a clear one.
+  const byTitle = TOPIC_ORDER.filter((t) => PATTERNS[t].test(item.title));
+  const found = byTitle.length
+    ? byTitle
+    : TOPIC_ORDER.filter((t) => PATTERNS[t].test(`${item.title} ${item.summary ?? ''}`));
   if ((item.playerIds?.length ?? 0) > 0 && !found.includes('player')) {
     return TOPIC_ORDER.filter((t) => t === 'player' || found.includes(t));
   }
