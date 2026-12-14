@@ -489,4 +489,6 @@ export interface MatchupData {
   players: Record<string, PlayerMatchup>;
   /** Weeks each team has no game, from the published schedule. */
   byes?: Record<string, number[]>;
+  /** This season's fixtures with kickoff times, for placing a game in time. */
+  schedule?: { week: number; home: string; away: string; kickoff: string | null }[];
 }

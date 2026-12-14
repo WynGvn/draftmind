@@ -24,6 +24,14 @@ export interface Game {
   /** Points the home team is favored by (negative: home is the underdog). */
   spread: number | null;
   total: number | null;
+  /**
+   * Kickoff, as an ISO instant, or null when the schedule has not fixed one.
+   *
+   * Needed to tell "has not played yet" from "played and scored nothing", which look
+   * identical in a stats feed: both are zero. Without it a player on a Monday night
+   * game would show this week's nothing instead of last week's actual total.
+   */
+  kickoff: string | null;
 }
 
 export interface Defender {
@@ -156,7 +164,39 @@ export function parseGames(rows: Record<string, string>[], seasons: number[]): G
       away: sleeperTeam(r.away_team),
       spread: r.spread_line && r.spread_line !== 'NA' ? num(r.spread_line) : null,
       total: r.total_line && r.total_line !== 'NA' ? num(r.total_line) : null,
+      kickoff: kickoffOf(r),
     }));
+}
+
+/**
+ * Kickoff as an instant, from nflverse's local date and time.
+ *
+ * The file gives "2026-12-14" and "20:20" in US Eastern, with no zone on either. Eastern
+ * is UTC-5 in December and UTC-4 under daylight saving, and the NFL season spans the
+ * changeover in early November, so the offset is chosen by date rather than fixed.
+ */
+export function kickoffOf(r: Record<string, string>): string | null {
+  const day = r.gameday;
+  if (!day || day === 'NA' || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+  const time = r.gametime && r.gametime !== 'NA' && /^\d{1,2}:\d{2}/.test(r.gametime) ? r.gametime : '13:00';
+  const [h, m] = time.split(':');
+  const offset = easternOffset(day);
+  return `${day}T${h.padStart(2, '0')}:${m}:00${offset}`;
+}
+
+/** US Eastern is UTC-4 from the second Sunday in March to the first Sunday in November. */
+function easternOffset(day: string): string {
+  const [y, mo, d] = day.split('-').map(Number);
+  const nth = (year: number, month: number, weekday: number, n: number): number => {
+    const first = new Date(Date.UTC(year, month - 1, 1)).getUTCDay();
+    return 1 + ((weekday - first + 7) % 7) + (n - 1) * 7;
+  };
+  const dstStart = nth(y, 3, 0, 2);
+  const dstEnd = nth(y, 11, 0, 1);
+  if (mo > 3 && mo < 11) return '-04:00';
+  if (mo === 3) return d >= dstStart ? '-04:00' : '-05:00';
+  if (mo === 11) return d < dstEnd ? '-04:00' : '-05:00';
+  return '-05:00';
 }
 
 /**

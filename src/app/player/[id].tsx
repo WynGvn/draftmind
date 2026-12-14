@@ -1,12 +1,16 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
+import { useMemo } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { FONT } from '@/components/typography';
 import { GradeBadge, VERDICT_COLORS } from '@/components/MatchupBadge';
 import { NewsCard, openArticle } from '@/components/NewsCard';
+import LiveScore from '@/components/LiveScore';
 import { Card, colors, H2, InjuryTag, PosBadge, Screen, styles } from '@/components/ui';
 import { timeAgo } from '@/lib/newsParse';
 import { moreLinks, NEWS_SOURCES } from '@/lib/newsSources';
 import { formatLabel, pointsFor } from '@/lib/scoring';
+import { useLiveWeek } from '@/lib/liveScore';
+import { weekToShow } from '@/lib/liveWeek';
 import { useData } from '@/lib/store';
 import type { StatLine } from '@/lib/types';
 
@@ -44,6 +48,26 @@ export default function PlayerScreen() {
   const player = players[id];
   const rankedPlayer = byId.get(id);
 
+  // Which week's score belongs at the top, decided from the schedule, then fetched.
+  // The heading names that week, so "Week 13" before he plays and "Week 14" once he
+  // does — the number and the label can never disagree.
+  const season = matchups?.season ?? (nfl ? Number(nfl.season) : null);
+  const games = useMemo(
+    () => (matchups?.schedule ?? []).map((g) => ({ ...g, season: season ?? 0, spread: null, total: null })),
+    [matchups, season],
+  );
+  const currentWeek = matchups?.week ?? (nfl ? Number(nfl.week) : null);
+  const candidate =
+    season != null && currentWeek != null && games.length
+      ? weekToShow(games, player?.team ?? null, season, currentWeek)
+      : null;
+  const { points: livePoints, updatedAt } = useLiveWeek(
+    season,
+    candidate?.week ?? null,
+    candidate?.state === 'live',
+  );
+  const score = candidate ? { ...candidate, points: livePoints?.get(id) ?? null } : null;
+
   if (!player) {
     return (
       <Screen style={{ padding: 20 }}>
@@ -75,6 +99,7 @@ export default function PlayerScreen() {
               .filter(Boolean)
               .join(' · ')}
           </Text>
+          {score && <LiveScore score={score} updatedAt={updatedAt} />}
           {player.injuryNotes && <Text style={[styles.text, { color: colors.warn, marginTop: 8 }]}>Injury: {player.injuryNotes}</Text>}
           {byes.length > 0 && (
             <Text style={[styles.text, { color: colors.gold, marginTop: 8, fontFamily: FONT, fontWeight: '700' }]}>

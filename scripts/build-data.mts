@@ -218,6 +218,12 @@ async function matchups(state: NflState, raw: Record<string, RawSleeperPlayer>, 
     week: state.week,
     players: result,
     byes: byeWeeks(games, season),
+    // The season's fixtures with kickoff times, so the app can tell "has not played
+    // yet" from "played and scored nothing" — identical in a stats feed, both zero.
+    // Only the current season, and only what is needed to place a game in time.
+    schedule: games
+      .filter((g) => g.season === season)
+      .map((g) => ({ week: g.week, home: g.home, away: g.away, kickoff: g.kickoff })),
   };
 }
 
