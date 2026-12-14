@@ -12,6 +12,7 @@ import { Headshot } from '@/components/Headshot';
 import { NewsCard } from '@/components/NewsCard';
 import { colors, compactCount, styles } from '@/components/ui';
 import { findNextManUp } from '@/lib/insights';
+import LeagueConnect from '@/components/LeagueConnect';
 import { timeAgo } from '@/lib/newsParse';
 import { formatLabel } from '@/lib/scoring';
 import { getTrending, type TrendingEntry } from '@/lib/sleeper';
@@ -167,6 +168,9 @@ function HomeScreen() {
           </Pressable>
         ))}
       </View>
+
+      {/* The one setting that makes every other number on this screen right. */}
+      <LeagueConnect settings={settings} />
 
       {/* Quick links */}
       <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 16, marginTop: 16 }}>
