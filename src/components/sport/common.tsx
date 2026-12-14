@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { FlatList, Image, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FONT } from '@/components/typography';
-import { Silhouette } from '@/components/Silhouette';
+import { Initials } from '@/components/Initials';
 import { headWindow } from '@/lib/photoCrop';
 import { Button, Chip, colors, ErrorState, LoadingState, styles } from '@/components/ui';
 import { valuePlayers, type Valued } from '@/lib/multi/engine';
@@ -66,7 +66,7 @@ export function SPhoto({ player, sport, size = 44 }: { player: SPlayer; sport: S
           accessibilityLabel={player.name}
         />
       ) : (
-        <Silhouette size={size} />
+        <Initials name={player.name} pos={player.pos} size={size} />
       )}
     </View>
   );

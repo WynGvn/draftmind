@@ -1424,7 +1424,21 @@ async function buildOne(id: Exclude<SportId, 'nfl'>) {
   const sport = SPORTS[id];
   const offseason = b.phase !== 'in season';
   // Photos for players the main source has none for; the app shows a silhouette otherwise.
-  if (id !== 'cfb') await fillPhotos(b.raw, sport.group === 'Soccer' ? /football|soccer/i : sport.group === 'Basketball' ? /basketball/i : sport.group === 'Hockey' ? /hockey/i : /baseball/i, id);
+  // College football used to take its headshots from ESPN, so this pass skipped it.
+  // ESPN is gone, and skipping left all twelve hundred players faceless. Wikipedia has
+  // a photo for about a quarter of the ones anybody looks at — the rest fall back to
+  // initials, which is honest and beats a wall of identical silhouettes.
+  const photoWords =
+    id === 'cfb'
+      ? /american football|college football/i
+      : sport.group === 'Soccer'
+        ? /football|soccer/i
+        : sport.group === 'Basketball'
+          ? /basketball/i
+          : sport.group === 'Hockey'
+            ? /hockey/i
+            : /baseball/i;
+  await fillPhotos(b.raw, photoWords, id);
   // Where each face sits in its photo, so the app frames heads instead of guessing from
   // the image's proportions. Cached forever per photo; a few hundred new ones per run.
   if (sport.photoAlign === 'head') await soft(`${id} photo framing`, undefined, () => fillFocus(b.raw, CACHE, 400));

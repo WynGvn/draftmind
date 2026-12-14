@@ -1,12 +1,13 @@
 import { router } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { FONT } from '@/components/typography';
 import { Card, Chip, colors, H2, Screen, styles } from '@/components/ui';
 import {
-  formatLabel, isSuperflex, PRESET_LABELS, STANDARD_SLOTS, SUPERFLEX_SLOTS,
+  defaultSettings, formatLabel, isSuperflex, PRESET_LABELS, STANDARD_SLOTS, SUPERFLEX_SLOTS,
 } from '@/lib/scoring';
+import { resetAppData } from '@/lib/resetData';
 import { useData } from '@/lib/store';
 import type { ScoringPreset } from '@/lib/types';
 
@@ -15,6 +16,30 @@ const TEAM_COUNTS = Array.from({ length: 13 }, (_, i) => i + 4);
 
 export function LeagueView() {
   const { settings, setSettings, newsStatus } = useData();
+  const [wiped, setWiped] = useState(false);
+
+  /**
+   * Put the app back to a fresh install, so a setup can be tried again from the start.
+   * Confirmed first: there is no account behind this, so what it clears is gone.
+   */
+  const reset = () => {
+    const go = async () => {
+      await resetAppData();
+      setSettings(defaultSettings());
+      setWiped(true);
+    };
+    const message = 'This clears your league settings, connected team and followed club on this device. It cannot be undone.';
+    if (Platform.OS === 'web') {
+      // eslint-disable-next-line no-alert
+      if (typeof confirm === 'function' && !confirm(message)) return;
+      void go();
+      return;
+    }
+    Alert.alert('Reset app data?', message, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Reset', style: 'destructive', onPress: () => void go() },
+    ]);
+  };
 
   const manual = settings.leagueId === null;
   const [connected, setConnected] = useState<string | null>(null);
@@ -107,6 +132,31 @@ export function LeagueView() {
           <Text style={[styles.muted, { marginTop: 8 }]}>
             Draft ADP from Fantasy Football Calculator. Trending data from Sleeper.
           </Text>
+        </Card>
+
+        {/* Start again, for a setup that went wrong or a league that changed hands. */}
+        <Card style={{ marginTop: 14 }}>
+          <H2>Reset</H2>
+          <Text style={[styles.muted, { marginBottom: 10, lineHeight: 19 }]}>
+            {wiped
+              ? 'Cleared. The app is back to how it opened the first time — pull down on the home screen to reload.'
+              : 'Clears your league settings, connected team and followed club on this device. Nothing is stored anywhere else, so this is all of it.'}
+          </Text>
+          <Pressable
+            onPress={reset}
+            accessibilityRole="button"
+            style={{
+              paddingVertical: 11,
+              borderRadius: 10,
+              borderWidth: 1,
+              borderColor: colors.danger,
+              alignItems: 'center',
+            }}
+          >
+            <Text style={{ fontFamily: FONT, color: colors.danger, fontWeight: '800', fontSize: 14 }}>
+              Reset app data
+            </Text>
+          </Pressable>
         </Card>
       </ScrollView>
     </Screen>
