@@ -1106,7 +1106,12 @@ async function cfb(): Promise<Built> {
   raw.sort((x, y) => fantasyPoints(y.totals, y.pos, sport) - fantasyPoints(x.totals, x.pos, sport));
   const kept = raw.slice(0, 1800);
   const busy = Object.keys(week).length;
-  const anyGames = busy >= 40;
+  // Two games is enough to mean football is being played. A higher bar reads bowl
+  // season as the offseason — a regular Saturday has a hundred-odd teams out, December
+  // has a dozen — and the app would then offer next-season projections to someone
+  // whose team kicks off on Saturday. In the real offseason nothing is scheduled
+  // inside a week, so this still lands on 'offseason' from February to August.
+  const anyGames = busy >= 4;
   return {
     season: String(seasonYear),
     phase: anyGames ? 'in season' : 'offseason',
