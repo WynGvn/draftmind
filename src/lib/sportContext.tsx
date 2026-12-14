@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import { isSportId, type SportId } from './sports';
+import { isActiveSportId, type SportId } from './sports';
 
 const KEY = 'sport-v1';
 
@@ -16,7 +16,9 @@ export function SportProvider({ children }: { children: ReactNode }) {
   const [sport, setState] = useState<SportId | null | undefined>(undefined);
   useEffect(() => {
     AsyncStorage.getItem(KEY)
-      .then((v) => setState(isSportId(v) ? v : null))
+      // An archived sport reads as no pick at all, which puts them on the picker
+      // rather than into a sport whose data stopped being published.
+      .then((v) => setState(isActiveSportId(v) ? v : null))
       .catch(() => setState(null));
   }, []);
   const setSport = useCallback((s: SportId) => {

@@ -342,6 +342,21 @@ export function isSportId(x: unknown): x is SportId {
   return typeof x === 'string' && (ALL_SPORTS as string[]).includes(x);
 }
 
+/**
+ * A sport the app still builds data for.
+ *
+ * Today this agrees with `isSportId`, because `ALL_SPORTS` is derived from the groups
+ * after archiving has filtered them. That is a coincidence of how the list is built,
+ * not a guarantee, and the thing it protects against is nasty: a stored pick for an
+ * archived sport would pass validation and then load a file that is no longer
+ * published, leaving the app dead for that person until they cleared their storage.
+ * Saying what is actually meant at the point of the check costs nothing and does not
+ * depend on `ALL_SPORTS` continuing to be derived that way.
+ */
+export function isActiveSportId(x: unknown): x is SportId {
+  return isSportId(x) && (ACTIVE_SPORTS as string[]).includes(x);
+}
+
 /** Fantasy points for a stat line (totals or per game) under a sport's scoring. */
 export function fantasyPoints(stats: Record<string, number | undefined>, pos: string, sport: SportConfig): number {
   let total = 0;

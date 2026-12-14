@@ -12,7 +12,7 @@ import { valuePlayers, type Valued } from '@/lib/multi/engine';
 import type { SPlayer, SportData } from '@/lib/multi/types';
 import { useSportData } from '@/lib/multi/useSportData';
 import { useSport } from '@/lib/sportContext';
-import { SPORTS, type SportConfig, type SportId } from '@/lib/sports';
+import { ACTIVE_SPORTS, isActiveSportId, SPORTS, type SportConfig, type SportId } from '@/lib/sports';
 
 export type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
 
@@ -107,7 +107,11 @@ export const pts = (n: number) => (Math.abs(n) >= 100 ? Math.round(n).toLocaleSt
 /** Everything a sport screen needs: config, data, players by id, values over replacement. */
 export function useSportBundle() {
   const { sport: id } = useSport();
-  const sportId = (id && id !== 'nfl' ? id : 'nba') as Exclude<SportId, 'nfl'>;
+  // Falling back to a hard-coded 'nba' outlived the sport: it is archived and publishes
+  // nothing, so the fallback itself became the 404. Use whichever non-NFL sport is
+  // actually switched on.
+  const fallback = (ACTIVE_SPORTS.find((s) => s !== 'nfl') ?? 'cfb') as Exclude<SportId, 'nfl'>;
+  const sportId = (id && id !== 'nfl' && isActiveSportId(id) ? id : fallback) as Exclude<SportId, 'nfl'>;
   const sport = SPORTS[sportId];
   const { data, error, loading, refresh } = useSportData(sportId);
   const [teams, setTeamsState] = useState(sport.teams);
