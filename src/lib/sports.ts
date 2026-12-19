@@ -54,6 +54,17 @@ export interface SportConfig {
    * survive. 'head' measures the image and spends most of the crop on the bottom.
    */
   photoAlign?: 'head' | 'center';
+  /**
+   * Whether to measure where the face is, rather than assume it is near the top.
+   *
+   * The detector looks for skin. That works where faces are bare and fails completely
+   * where they are not: in American football the face is behind a facemask, and the
+   * largest skin-coloured things in frame are forearms, hands and other players. Asked
+   * to measure college photos it reported a face in 112 of 114 and put the window on a
+   * jersey, a shoulder, a chest. The plain assumption — upright player, head near the
+   * top — was right on all eight photos it was wrong on.
+   */
+  detectFaces?: boolean;
 }
 
 const SOCCER_SCORING: ScoringRule[] = [
@@ -133,9 +144,11 @@ export const SPORTS: Record<SportId, SportConfig> = {
   },
   cfb: {
     // College photos come from Wikipedia rather than a headshot service, so they arrive
-    // as whatever picture exists: a sideline shot, a crowd, a team photo. The face is
-    // the point, so the app finds it and frames it, the same as soccer.
+    // as whatever picture exists: a sideline shot, a scrum, a posed portrait. Framing on
+    // the head rather than the middle is what makes those usable at thumbnail size.
     photoAlign: 'head' as const,
+    // But not by looking for a face: see detectFaces. Helmets defeat it.
+    detectFaces: false,
     id: 'cfb', name: 'College Football', short: 'CFB', group: 'Football', icon: 'football-helmet', color: '#E64F7E',
     positions: ['QB', 'RB', 'WR', 'TE'],
     slots: [
