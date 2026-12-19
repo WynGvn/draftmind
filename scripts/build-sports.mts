@@ -1143,11 +1143,21 @@ async function cfb(): Promise<Built> {
  */
 let wikiQueue: Promise<unknown> = Promise.resolve();
 
-async function wikiPhotos(names: string[], sportWords: RegExp, key: string): Promise<Map<string, string>> {
+/**
+ * `disambiguator` is the parenthetical Wikipedia hangs on a name that several people
+ * share — "(footballer)" for soccer, "(American football)" for the college game. It
+ * matters more than it looks: the second pass was asking every college player for a
+ * "(footballer)" page, which is the soccer convention and does not exist for them, so
+ * the fallback for common names had never once fired for college football.
+ */
+async function wikiPhotos(names: string[], sportWords: RegExp, key: string, disambiguator: string): Promise<Map<string, string>> {
   // v2: the previous cache filled with nulls for players Wikipedia does have, and a
   // week-long memory of a wrong answer meant a whole league's worth of misses stuck.
   // Of forty Ligue 1 players carrying no photo, twenty-nine resolve on a fresh ask.
-  const file = join(CACHE, `sports-photos-v2-${key}.json`);
+  // v3: every college miss was recorded under a fallback that asked for a "(footballer)"
+  // page — the soccer spelling — so those nulls are answers to a question nobody meant
+  // to ask and should not be believed.
+  const file = join(CACHE, `sports-photos-v3-${key}.json`);
   let known: Record<string, { url: string | null; at: number }> = {};
   try {
     known = JSON.parse(await readFile(file, 'utf8'));
@@ -1202,13 +1212,13 @@ async function wikiPhotos(names: string[], sportWords: RegExp, key: string): Pro
     const batch = todo.slice(i, i + 50);
     const found = await polite(batch);
     if (!found) continue; // not answered: try again next run
-    // Common names often need the "(footballer)" page.
+    // A common name usually needs the disambiguated page instead.
     const missing = batch.filter((n) => !found.has(n));
-    if (missing.length && sportWords.source.includes('football')) {
-      const alt = await polite(missing.map((n) => `${n} (footballer)`));
+    if (missing.length && disambiguator) {
+      const alt = await polite(missing.map((n) => `${n} (${disambiguator})`));
       if (!alt) continue;
       for (const n of missing) {
-        const u = alt.get(`${n} (footballer)`);
+        const u = alt.get(`${n} (${disambiguator})`);
         if (u) found.set(n, u);
       }
     }
@@ -1283,10 +1293,10 @@ async function commonsFromCategory(category: string): Promise<string | null> {
   return null;
 }
 
-async function fillPhotos(raw: RawSPlayer[], sportWords: RegExp, key: string) {
+async function fillPhotos(raw: RawSPlayer[], sportWords: RegExp, key: string, disambiguator: string) {
   const need = raw.filter((p) => !p.photo && p.gp > 0);
   if (!need.length) return;
-  const photos = await wikiPhotos(need.map((p) => p.name), sportWords, key);
+  const photos = await wikiPhotos(need.map((p) => p.name), sportWords, key, disambiguator);
   let n = 0;
   for (const p of need) {
     const u = photos.get(p.name);
@@ -1438,7 +1448,7 @@ async function buildOne(id: Exclude<SportId, 'nfl'>) {
           : sport.group === 'Hockey'
             ? /hockey/i
             : /baseball/i;
-  await fillPhotos(b.raw, photoWords, id);
+  await fillPhotos(b.raw, photoWords, id, id === 'cfb' ? 'American football' : 'footballer');
   // Where each face sits in its photo, so the app frames heads instead of guessing from
   // the image's proportions. Cached forever per photo; a few hundred new ones per run.
   if (sport.photoAlign === 'head') await soft(`${id} photo framing`, undefined, () => fillFocus(b.raw, CACHE, 400));

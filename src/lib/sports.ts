@@ -132,6 +132,10 @@ export const SPORTS: Record<SportId, SportConfig> = {
     positions: ['QB', 'RB', 'WR', 'TE', 'K', 'DEF'], slots: [], bench: 6, teams: 12, scoring: [], periodLabel: 'game', statColumns: [],
   },
   cfb: {
+    // College photos come from Wikipedia rather than a headshot service, so they arrive
+    // as whatever picture exists: a sideline shot, a crowd, a team photo. The face is
+    // the point, so the app finds it and frames it, the same as soccer.
+    photoAlign: 'head' as const,
     id: 'cfb', name: 'College Football', short: 'CFB', group: 'Football', icon: 'football-helmet', color: '#E64F7E',
     positions: ['QB', 'RB', 'WR', 'TE'],
     slots: [
