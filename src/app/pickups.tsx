@@ -5,6 +5,7 @@ import { Headshot } from '@/components/Headshot';
 import RosterScan from '@/components/RosterScan';
 import { FONT } from '@/components/typography';
 import { Card, colors, H2, Screen, styles } from '@/components/ui';
+import { rosterSize } from '@/lib/scoring';
 import { getTrending, type TrendingEntry } from '@/lib/sleeper';
 import { useData } from '@/lib/store';
 import { waiverTargets, type TargetPlayer } from '@/lib/waiverTargets';
@@ -57,12 +58,22 @@ export default function PickupsScreen() {
     [rosterIds, asTarget],
   );
 
-  // Everyone who is not on the roster, best first. Who is genuinely free is the
-  // reader's to check: one screenshot says nothing about the other eleven teams.
-  const pool = useMemo(
-    () => ranked.filter((r) => r.team).map((r) => asTarget(r.id)).filter((p): p is TargetPlayer => p !== null),
-    [ranked, asTarget],
-  );
+  /**
+   * Players who could plausibly be free.
+   *
+   * Everyone-not-on-your-roster is not a waiver list: it offered Justin Jefferson as a
+   * pickup, which is not advice, it is noise. In a league of this size the first
+   * teams × roster-size players on the board are all on somebody's team, so the
+   * candidates start below that line — plus anyone being added in numbers right now,
+   * since being added is proof he was available.
+   */
+  const pool = useMemo(() => {
+    const draftedDepth = settings.teams * rosterSize(settings);
+    return ranked
+      .filter((r, i) => r.team && (i >= draftedDepth || (addCount.get(r.id) ?? 0) > 0))
+      .map((r) => asTarget(r.id))
+      .filter((p): p is TargetPlayer => p !== null);
+  }, [ranked, asTarget, settings, addCount]);
 
   const targets = useMemo(
     () => (roster.length ? waiverTargets(roster, pool, settings.slots as Record<string, number>, { limit: 10 }) : []),
@@ -77,7 +88,8 @@ export default function PickupsScreen() {
           <H2>Start with your team</H2>
           <Text style={[styles.text, { marginTop: 6, lineHeight: 20 }]}>
             Screenshot your roster and this works out who is worth a claim — measured against the weakest man
-            currently in your starting lineup, not against a league-wide leaderboard.
+            currently in your starting lineup, not against a league-wide leaderboard. Figures are points for the
+            rest of the season.
           </Text>
           <RosterScan pool={scanPool} onFound={(found) => setRosterIds((ids) => [...new Set([...ids, ...found])])} />
         </Card>
@@ -129,7 +141,7 @@ export default function PickupsScreen() {
                     <Text style={{ fontFamily: FONT, color: colors.accent, fontWeight: '800', fontSize: 16 }}>
                       +{t.gain.toFixed(1)}
                     </Text>
-                    <Text style={[styles.muted, { fontSize: 11 }]}>a week</Text>
+                    <Text style={[styles.muted, { fontSize: 11 }]}>rest of season</Text>
                   </View>
                 </View>
                 {t.adds > 0 && (
