@@ -13,6 +13,7 @@ import { normalizeText, parseFeed } from '../src/lib/newsParse.ts';
 import { projectPlayers, type RawSPlayer } from '../src/lib/multi/project.ts';
 import type { SNews, SportData } from '../src/lib/multi/types.ts';
 import { ACTIVE_SPORTS, fantasyPoints, SPORTS, type SportId } from '../src/lib/sports.ts';
+import { headWindow } from '../src/lib/photoCrop.ts';
 import { fillFocus } from './photoFocus.mts';
 import { fetchCredits } from './photoCredit.mts';
 
@@ -1150,15 +1151,20 @@ let wikiQueue: Promise<unknown> = Promise.resolve();
  * "(footballer)" page, which is the soccer convention and does not exist for them, so
  * the fallback for common names had never once fired for college football.
  */
-async function wikiPhotos(names: string[], sportWords: RegExp, key: string, disambiguator: string): Promise<Map<string, string>> {
+/** A photo and the size it is served at. */
+interface Shot { url: string; w: number; h: number }
+
+async function wikiPhotos(names: string[], sportWords: RegExp, key: string, disambiguator: string): Promise<Map<string, Shot>> {
   // v2: the previous cache filled with nulls for players Wikipedia does have, and a
   // week-long memory of a wrong answer meant a whole league's worth of misses stuck.
   // Of forty Ligue 1 players carrying no photo, twenty-nine resolve on a fresh ask.
   // v3: every college miss was recorded under a fallback that asked for a "(footballer)"
   // page — the soccer spelling — so those nulls are answers to a question nobody meant
   // to ask and should not be believed.
-  const file = join(CACHE, `sports-photos-v3-${key}.json`);
-  let known: Record<string, { url: string | null; at: number }> = {};
+  // v4: entries now carry the thumbnail's width and height, which is what lets the app
+  // frame a photo without measuring it. v3 rows have the URL but not the size.
+  const file = join(CACHE, `sports-photos-v4-${key}.json`);
+  let known: Record<string, { url: string | null; w?: number; h?: number; at: number }> = {};
   try {
     known = JSON.parse(await readFile(file, 'utf8'));
   } catch {
@@ -1174,7 +1180,10 @@ async function wikiPhotos(names: string[], sportWords: RegExp, key: string, disa
       query?: {
         normalized?: { from: string; to: string }[];
         redirects?: { from: string; to: string }[];
-        pages?: Record<string, { title: string; description?: string; thumbnail?: { source: string } }>;
+        pages?: Record<
+          string,
+          { title: string; description?: string; thumbnail?: { source: string; width?: number; height?: number } }
+        >;
       };
     }>(url);
     const back = new Map<string, string>();
@@ -1185,15 +1194,20 @@ async function wikiPhotos(names: string[], sportWords: RegExp, key: string, disa
     follow(data.query?.normalized);
     follow(data.query?.redirects);
     const byTitle = new Map(Object.values(data.query?.pages ?? {}).map((p) => [p.title, p]));
-    const found = new Map<string, string>();
+    // The dimensions come back with the thumbnail for nothing, and they are what lets
+    // the app frame the picture without waiting to measure it after it loads.
+    const found = new Map<string, Shot>();
     for (const [orig, cur] of back) {
       const page = byTitle.get(cur);
-      if (page?.thumbnail?.source && page.description && sportWords.test(page.description)) found.set(orig, page.thumbnail.source);
+      const t = page?.thumbnail;
+      if (t?.source && page?.description && sportWords.test(page.description)) {
+        found.set(orig, { url: t.source, w: t.width ?? 0, h: t.height ?? 0 });
+      }
     }
     return found;
   };
   // One request at a time across every sport, politely spaced, backing off when asked.
-  const polite = async (titles: string[]): Promise<Map<string, string> | null> => {
+  const polite = async (titles: string[]): Promise<Map<string, Shot> | null> => {
     for (let attempt = 0; attempt < 4; attempt++) {
       const run = wikiQueue.then(async () => {
         await new Promise((r) => setTimeout(r, 1200 * (attempt + 1) ** 2));
@@ -1222,12 +1236,15 @@ async function wikiPhotos(names: string[], sportWords: RegExp, key: string, disa
         if (u) found.set(n, u);
       }
     }
-    for (const n of batch) known[n] = { url: found.get(n) ?? null, at: Date.now() };
+    for (const n of batch) {
+      const shot = found.get(n);
+      known[n] = { url: shot?.url ?? null, w: shot?.w, h: shot?.h, at: Date.now() };
+    }
   }
   await mkdir(CACHE, { recursive: true });
   await writeFile(file, JSON.stringify(known));
-  const out = new Map<string, string>();
-  for (const [n, v] of Object.entries(known)) if (v.url) out.set(n, v.url);
+  const out = new Map<string, Shot>();
+  for (const [n, v] of Object.entries(known)) if (v.url) out.set(n, { url: v.url, w: v.w ?? 0, h: v.h ?? 0 });
   return out;
 }
 
@@ -1299,9 +1316,18 @@ async function fillPhotos(raw: RawSPlayer[], sportWords: RegExp, key: string, di
   const photos = await wikiPhotos(need.map((p) => p.name), sportWords, key, disambiguator);
   let n = 0;
   for (const p of need) {
-    const u = photos.get(p.name);
-    if (u) {
-      p.photo = u;
+    const shot = photos.get(p.name);
+    if (shot) {
+      p.photo = shot.url;
+      // Work out the crop here, where the photo's size is known for nothing. The app
+      // used to measure it after the picture loaded, which never happened on the web
+      // build: the dimensions it read come from a React Native event that the browser
+      // does not provide, so every photo fell back to a centred square — the middle of
+      // a standing player, which is his waist.
+      if (shot.w > 0 && shot.h > 0) {
+        const win = headWindow(shot.w, shot.h);
+        p.focus = [Math.round(win.x), Math.round(win.y), Math.round(win.side), shot.w, shot.h];
+      }
       n++;
     }
   }

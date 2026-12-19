@@ -47,3 +47,22 @@ test('a measurement taken on different pixels is ignored', () => {
   const win = headWindow(250, 394, [10, 20, 120, 300, 500]);
   assert.notEqual(win.side, 120);
 });
+
+test('a window computed at build time carries the size it was computed against', () => {
+  // The browser never reports an image's dimensions through React Native's load event,
+  // so the build records them. Without this the app framed nothing on the web and every
+  // photo showed its middle — on a standing player, his waist.
+  const win = headWindow(250, 494);
+  const stored = [Math.round(win.x), Math.round(win.y), Math.round(win.side), 250, 494];
+  const replayed = headWindow(stored[3], stored[4], stored);
+  assert.equal(replayed.side, stored[2], 'the stored window is used as given');
+  assert.equal(replayed.x, stored[0]);
+  assert.equal(replayed.y, stored[1]);
+});
+
+test('the window for a tall photo sits in its top third', () => {
+  // Drew Mestemaker's photo: 250x494, a quarterback standing full length.
+  const win = headWindow(250, 494);
+  assert.ok(win.y + win.side < 494 / 3, 'the whole window is above the halfway line');
+  assert.ok(win.side <= 250 * 0.31, 'and tight enough that a head fills it');
+});

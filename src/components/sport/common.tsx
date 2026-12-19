@@ -34,13 +34,22 @@ export function SPhoto({ player, sport, size = 44 }: { player: SPlayer; sport: S
   const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
   const c = posColor(sport, player.pos);
 
+  // The photo's size, preferring what the build recorded over what the image reports on
+  // load. That event is a React Native one: on the web build it arrives without any
+  // dimensions, so relying on it meant no photo was ever framed in a browser — every
+  // one fell back to a centred square, which on a standing player is his waist. The
+  // build knows the size already, so it says so rather than asking the browser.
+  const sized = player.focus && player.focus.length >= 5 && player.focus[3] > 0
+    ? { w: player.focus[3], h: player.focus[4] }
+    : natural;
+
   let framed: { width: number; height: number; top: number; left: number } | null = null;
-  if (sport.photoAlign === 'head' && natural && natural.w > 0 && natural.h > 0) {
-    const win = headWindow(natural.w, natural.h, player.focus);
+  if (sport.photoAlign === 'head' && sized && sized.w > 0 && sized.h > 0) {
+    const win = headWindow(sized.w, sized.h, player.focus);
     const scale = size / win.side;
     framed = {
-      width: natural.w * scale,
-      height: natural.h * scale,
+      width: sized.w * scale,
+      height: sized.h * scale,
       left: -win.x * scale,
       top: -win.y * scale,
     };
