@@ -32,13 +32,24 @@ export default function PickupsScreen() {
 
   const addCount = useMemo(() => new Map(adds.map((a) => [a.player_id, a.count])), [adds]);
 
+  /**
+   * A scanned player, with his projection where there is one.
+   *
+   * Deliberately built from the player list rather than the ranked board: the board
+   * leaves out anyone on IR, and reading the roster through it quietly deleted the two
+   * injured men from a scanned team. That is the worst possible pair to lose — an
+   * injured starter is the whole reason somebody is looking for a pickup — and it left
+   * the reader looking at a roster that was not theirs. No projection means no claim on
+   * a starting place, which is the right answer for a man who is not playing.
+   */
   const asTarget = useCallback(
     (id: string): TargetPlayer | null => {
+      const p = players[id];
+      if (!p) return null;
       const r = byId.get(id);
-      if (!r || !r.team) return null;
-      return { id: r.id, name: r.name, pos: r.pos, team: r.team, projection: r.proj, adds: addCount.get(r.id) ?? 0 };
+      return { id, name: p.name, pos: p.pos, team: p.team, projection: r?.proj ?? 0, adds: addCount.get(id) ?? 0 };
     },
-    [byId, addCount],
+    [players, byId, addCount],
   );
 
   const roster = useMemo(
@@ -85,7 +96,9 @@ export default function PickupsScreen() {
               >
                 {players[p.id] && <Headshot player={players[p.id]} size={28} />}
                 <Text style={[styles.text, { flex: 1, marginLeft: 8 }]}>{p.name}</Text>
-                <Text style={styles.muted}>{p.pos} · {p.projection.toFixed(1)}</Text>
+                <Text style={styles.muted}>
+                  {p.pos} · {players[p.id]?.injury ? players[p.id].injury : p.projection.toFixed(1)}
+                </Text>
                 <Text style={{ fontFamily: FONT, color: colors.muted, marginLeft: 10 }}>✕</Text>
               </Pressable>
             ))}

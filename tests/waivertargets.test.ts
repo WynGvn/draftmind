@@ -71,3 +71,19 @@ test('the list is capped so it stays a shortlist', () => {
   const many = Array.from({ length: 30 }, (_, i) => P(`f${i}`, 'WR', 14 + i / 100));
   assert.equal(waiverTargets(roster, many, SLOTS, { limit: 5 }).length, 5);
 });
+
+test('an injured man holds no starting place, so his spot is open', () => {
+  // A scanned roster carries players the ranked board leaves out, who arrive with no
+  // projection. He should still be listed as yours, and should not block a pickup.
+  const hurt: TargetPlayer[] = [
+    P('qb1', 'QB', 20),
+    P('rb1', 'RB', 16), { ...P('rbIR', 'RB', 0), name: 'Injured Back' },
+    P('wr1', 'WR', 15), P('wr2', 'WR', 12),
+    P('te1', 'TE', 8),
+  ];
+  const bar = startingBar(hurt, SLOTS);
+  assert.equal(bar.get('RB')?.id, 'rbIR', 'he is nominally in the lineup at zero');
+  const t = waiverTargets(hurt, [P('free', 'RB', 9)], SLOTS);
+  assert.equal(t[0].gain, 9, 'so anyone playing is a nine-point upgrade on him');
+  assert.equal(t[0].replaces?.id, 'rbIR');
+});
