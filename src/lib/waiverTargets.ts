@@ -1,0 +1,122 @@
+/**
+ * Who to pick up, given the team you already have.
+ *
+ * A list of the most-added players is not advice; it is a leaderboard. The same running
+ * back is the right pickup for a manager whose backfield is thin and a waste of a claim
+ * for one who is already deep there. So this works from the roster: what would actually
+ * start if the week began now, who is the weakest man holding a starting place, and
+ * which available player beats him by enough to be worth the claim.
+ *
+ * What it cannot know is who is free in a particular league, since a screenshot shows
+ * one team and nothing about the other eleven. It reports how widely a player is being
+ * added instead, and the screen says plainly that availability is the reader's to check.
+ */
+
+export interface TargetPlayer {
+  id: string;
+  name: string;
+  pos: string;
+  team: string | null;
+  /** Projected points for the rest of the season, per game. */
+  projection: number;
+  /** How many leagues added him in the last day, where that is known. */
+  adds?: number;
+}
+
+export interface Target {
+  player: TargetPlayer;
+  /** Points a week this would add to the starting lineup. */
+  gain: number;
+  /** The man he would replace. */
+  replaces: { id: string; name: string } | null;
+  pos: string;
+  adds: number;
+}
+
+/** How many of each position a lineup starts. FLEX is counted separately. */
+export type Slots = Record<string, number>;
+
+const FLEXIBLE = ['RB', 'WR', 'TE'];
+
+/**
+ * The weakest starter at each position, once the lineup is filled best-first.
+ *
+ * A flex place is filled by whoever is best left over, so the bar a waiver pickup has
+ * to clear is not the worst player on the roster — it is the worst one currently
+ * holding a place, which is usually a good deal higher.
+ */
+export function startingBar(roster: TargetPlayer[], slots: Slots): Map<string, TargetPlayer | null> {
+  const byPos = new Map<string, TargetPlayer[]>();
+  for (const p of roster) {
+    const list = byPos.get(p.pos) ?? [];
+    list.push(p);
+    byPos.set(p.pos, list);
+  }
+  for (const list of byPos.values()) list.sort((a, b) => b.projection - a.projection);
+
+  const starters = new Map<string, TargetPlayer[]>();
+  const leftovers: TargetPlayer[] = [];
+  for (const [pos, list] of byPos) {
+    const take = slots[pos] ?? 0;
+    starters.set(pos, list.slice(0, take));
+    leftovers.push(...list.slice(take));
+  }
+
+  // The flex goes to the best of whoever is left.
+  const flexCount = slots.FLEX ?? 0;
+  if (flexCount > 0) {
+    const eligible = leftovers.filter((p) => FLEXIBLE.includes(p.pos)).sort((a, b) => b.projection - a.projection);
+    for (const p of eligible.slice(0, flexCount)) {
+      const list = starters.get(p.pos) ?? [];
+      list.push(p);
+      starters.set(p.pos, list);
+    }
+  }
+
+  const bar = new Map<string, TargetPlayer | null>();
+  for (const pos of new Set([...Object.keys(slots), ...byPos.keys()])) {
+    if (pos === 'FLEX') continue;
+    const list = starters.get(pos) ?? [];
+    bar.set(pos, list.length ? list[list.length - 1] : null);
+  }
+  return bar;
+}
+
+/**
+ * Rank pickups by what they would add to the lineup.
+ *
+ * `minGain` keeps the list honest: a player who is a tenth of a point better is not a
+ * reason to spend a waiver claim, and listing him as one wastes the reader's week.
+ */
+export function waiverTargets(
+  roster: TargetPlayer[],
+  available: TargetPlayer[],
+  slots: Slots,
+  opts: { limit?: number; minGain?: number } = {},
+): Target[] {
+  const { limit = 8, minGain = 1 } = opts;
+  const owned = new Set(roster.map((p) => p.id));
+  const bar = startingBar(roster, slots);
+
+  const out: Target[] = [];
+  for (const p of available) {
+    if (owned.has(p.id)) continue;
+    if (!(slots[p.pos] || FLEXIBLE.includes(p.pos))) continue;
+    const incumbent = bar.get(p.pos) ?? null;
+    // Nobody at that position yet: the whole projection is the gain.
+    const gain = incumbent ? p.projection - incumbent.projection : p.projection;
+    if (gain < minGain) continue;
+    out.push({
+      player: p,
+      gain: Math.round(gain * 10) / 10,
+      replaces: incumbent ? { id: incumbent.id, name: incumbent.name } : null,
+      pos: p.pos,
+      adds: p.adds ?? 0,
+    });
+  }
+
+  // Best improvement first; where two are level, the one more people are adding, since
+  // that is the one likelier to be gone tomorrow.
+  out.sort((a, b) => b.gain - a.gain || b.adds - a.adds);
+  return out.slice(0, limit);
+}

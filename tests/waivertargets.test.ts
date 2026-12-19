@@ -1,0 +1,73 @@
+import { strict as assert } from 'node:assert';
+import { test } from 'node:test';
+import { startingBar, waiverTargets, type TargetPlayer } from '../src/lib/waiverTargets.ts';
+
+const P = (id: string, pos: string, projection: number, adds = 0): TargetPlayer =>
+  ({ id, name: `Player ${id}`, pos, team: 'KC', projection, adds });
+
+const SLOTS = { QB: 1, RB: 2, WR: 2, TE: 1, FLEX: 1 };
+
+const roster: TargetPlayer[] = [
+  P('qb1', 'QB', 20),
+  P('rb1', 'RB', 16), P('rb2', 'RB', 11), P('rb3', 'RB', 6),
+  P('wr1', 'WR', 15), P('wr2', 'WR', 12), P('wr3', 'WR', 9),
+  P('te1', 'TE', 8),
+];
+
+test('the bar is the worst man actually starting, not the worst on the roster', () => {
+  // RB3 at 6 is on the bench; the flex goes to WR3 at 9, so the bar at WR is 9, not 12.
+  const bar = startingBar(roster, SLOTS);
+  assert.equal(bar.get('RB')?.id, 'rb2', 'two RB places, so RB2 holds the last one');
+  assert.equal(bar.get('WR')?.id, 'wr3', 'WR3 takes the flex, so he is the bar');
+  assert.equal(bar.get('QB')?.id, 'qb1');
+});
+
+test('a pickup is measured against the man he would replace', () => {
+  const t = waiverTargets(roster, [P('free1', 'RB', 14)], SLOTS);
+  assert.equal(t.length, 1);
+  assert.equal(t[0].replaces?.id, 'rb2', 'he beats the second running back');
+  assert.equal(t[0].gain, 3);
+});
+
+test('a player who improves nothing is not a target', () => {
+  // Better than the bench, worse than anyone starting.
+  const t = waiverTargets(roster, [P('free2', 'RB', 7)], SLOTS);
+  assert.deepEqual(t, []);
+});
+
+test('an empty position makes the whole projection the gain', () => {
+  const thin = roster.filter((p) => p.pos !== 'TE');
+  const t = waiverTargets(thin, [P('te9', 'TE', 7)], SLOTS);
+  assert.equal(t[0].gain, 7);
+  assert.equal(t[0].replaces, null);
+});
+
+test('players already on the roster are not offered back', () => {
+  const t = waiverTargets(roster, [P('rb1', 'RB', 16), P('free3', 'RB', 13)], SLOTS);
+  assert.deepEqual(t.map((x) => x.player.id), ['free3']);
+});
+
+test('the bigger improvement leads, whatever is trending', () => {
+  const t = waiverTargets(roster, [P('small', 'RB', 12, 999999), P('big', 'RB', 15, 1)], SLOTS);
+  assert.deepEqual(t.map((x) => x.player.id), ['big', 'small']);
+});
+
+test('between equal improvements the one being added faster leads', () => {
+  const t = waiverTargets(roster, [P('quiet', 'WR', 13, 10), P('hot', 'WR', 13, 50000)], SLOTS);
+  assert.deepEqual(t.map((x) => x.player.id), ['hot', 'quiet']);
+});
+
+test('a trivial gain is not worth a claim', () => {
+  const t = waiverTargets(roster, [P('marginal', 'RB', 11.4)], SLOTS);
+  assert.deepEqual(t, [], 'four tenths of a point is not advice');
+});
+
+test('a kicker is ignored in a lineup that does not start one', () => {
+  const t = waiverTargets(roster, [P('k1', 'K', 30)], SLOTS);
+  assert.deepEqual(t, []);
+});
+
+test('the list is capped so it stays a shortlist', () => {
+  const many = Array.from({ length: 30 }, (_, i) => P(`f${i}`, 'WR', 14 + i / 100));
+  assert.equal(waiverTargets(roster, many, SLOTS, { limit: 5 }).length, 5);
+});

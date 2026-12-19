@@ -7,6 +7,7 @@ import { FONT } from '@/components/typography';
 import { Headshot } from '@/components/Headshot';
 import { Segmented } from '@/components/Segmented';
 import { PlayerPicker } from '@/components/PlayerPicker';
+import RosterScan from '@/components/RosterScan';
 import { Button, Card, colors, H2, Screen, styles } from '@/components/ui';
 import { findNextManUp } from '@/lib/insights';
 import { loadEspnLeague, loadFantraxNfl, loadSleeperDraft, loadSleeperLeague, matchRosterText, SyncError, type SyncedLeague } from '@/lib/leagueSync';
@@ -130,6 +131,11 @@ function Setup({ onDone }: { onDone: (t: MyTeam) => void }) {
   const [league, setLeague] = useState<SyncedLeague | null>(null);
   // Other site
   const [paste, setPaste] = useState('');
+  // Names the scanner may choose between: real NFL players, defences excluded.
+  const scanPool = useMemo(
+    () => Object.values(players).filter((p) => p.pos !== 'DEF' && p.team).map((p) => ({ id: p.id, name: p.name, pos: p.pos, team: p.team })),
+    [players],
+  );
   const [manualIds, setManualIds] = useState<string[]>([]);
   const [unmatched, setUnmatched] = useState<string[]>([]);
   const [picking, setPicking] = useState(false);
@@ -267,10 +273,22 @@ function Setup({ onDone }: { onDone: (t: MyTeam) => void }) {
 
       {manual && (
         <Card>
-          <Text style={[styles.text, { fontFamily: FONT, fontWeight: '700', marginBottom: 4 }]}>Paste your {platform?.name ?? ''} roster</Text>
+          <Text style={[styles.text, { fontFamily: FONT, fontWeight: '700', marginBottom: 4 }]}>Add your {platform?.name ?? ''} roster</Text>
           <Text style={[styles.muted, { marginBottom: 8 }]}>
             {platform?.help} Positions, teams and stats around the names are fine. Set your scoring and league size in League.
           </Text>
+
+          {/* A screenshot is quicker than typing fifteen names, and everybody has one. */}
+          <RosterScan
+            pool={scanPool}
+            label="Scan a screenshot of your team"
+            onFound={(found: string[]) => {
+              setManualIds((ids) => [...new Set([...ids, ...found])]);
+              setUnmatched([]);
+            }}
+          />
+
+          <Text style={[styles.muted, { marginTop: 12, marginBottom: 6, fontSize: 12 }]}>Or paste the names as text</Text>
           <TextInput
             value={paste}
             onChangeText={setPaste}

@@ -26,7 +26,7 @@ const withStamp = (to: Href): Href =>
 
 const QUICK: { label: string; icon: IconName; color: string; to: Href }[] = [
   { label: 'Start / Sit', icon: 'checkmark-circle', color: '#189BC4', to: { pathname: '/week', params: { view: 'startsit' } } },
-  { label: 'Waivers', icon: 'trending-up', color: '#12A76B', to: { pathname: '/week', params: { view: 'waivers' } } },
+  { label: 'Pickups', icon: 'trending-up', color: '#12A76B', to: { pathname: '/pickups' } },
   { label: 'Report Card', icon: 'ribbon', color: '#E06B63', to: { pathname: '/team', params: { view: 'report' } } },
   { label: 'Trades', icon: 'swap-horizontal', color: '#A57CDA', to: { pathname: '/team', params: { view: 'trade' } } },
 ];
@@ -208,15 +208,6 @@ function HomeScreen() {
         <Text style={[styles.muted, { marginTop: 2 }]}>Rulings and projection moves since you last looked</Text>
       </Pressable>
 
-      {/* Watch a game back, with the ball drawn on the field. */}
-      <Pressable
-        onPress={() => router.push('/games')}
-        accessibilityRole="link"
-        style={{ marginHorizontal: 16, marginTop: 12, padding: 14, backgroundColor: colors.card, borderRadius: 14, borderWidth: 1, borderColor: colors.border }}
-      >
-        <Text style={{ fontFamily: FONT, fontSize: 16, fontWeight: '800', color: colors.text }}>Game replays</Text>
-        <Text style={[styles.muted, { marginTop: 2 }]}>Every play on the field, drive by drive</Text>
-      </Pressable>
 
       {/* Latest news */}
       <View style={[styles.row, { justifyContent: 'space-between', marginTop: 24, marginBottom: 10, marginHorizontal: 16 }]}>

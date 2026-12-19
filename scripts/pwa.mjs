@@ -15,7 +15,7 @@ const manifest = {
   short_name: 'Fantasy Scout',
   // Must match what the app actually does: Apple rejects metadata that promises more
   // than the app delivers, and the archived sports are no longer in it.
-  description: 'Fantasy projections, news, start/sit, trades, report cards, mock drafts and game replays for the NFL and college football.',
+  description: 'Fantasy projections, news, start/sit, trades, report cards, mock drafts for the NFL and college football.',
   start_url: `${base}/`,
   scope: `${base}/`,
   display: 'standalone',

@@ -38,7 +38,7 @@ export default function AboutScreen() {
         <Card>
           <H2>Where the numbers come from</H2>
           <P>
-            Player and league data comes from Sleeper. Schedules, betting lines and play-by-play come
+            Player and league data comes from Sleeper. Schedules, betting lines and advanced stats come
             from nflverse, under a Creative Commons licence. Projections are Fantasy Scout's own, built
             from those stats; they are estimates and they are often wrong.
           </P>
@@ -74,7 +74,7 @@ export default function AboutScreen() {
             News headlines and snippets come from each publisher's own feed, credited by name, and every article
             opens on the publisher's site. Fantasy Scout does not reproduce article text.</P>
           <P>
-            NFL schedule and play-by-play data: nflverse (github.com/nflverse), used under CC BY 4.0.
+            NFL schedule and advanced stats: nflverse (github.com/nflverse), used under CC BY 4.0.
           </P>
           <P>
             College football data: CollegeFootballData (collegefootballdata.com). College players show a photo

@@ -1,0 +1,143 @@
+import { Stack } from 'expo-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Headshot } from '@/components/Headshot';
+import RosterScan from '@/components/RosterScan';
+import { FONT } from '@/components/typography';
+import { Card, colors, H2, Screen, styles } from '@/components/ui';
+import { getTrending, type TrendingEntry } from '@/lib/sleeper';
+import { useData } from '@/lib/store';
+import { waiverTargets, type TargetPlayer } from '@/lib/waiverTargets';
+
+/**
+ * Who to pick up, worked out from the team you already have.
+ *
+ * The trending list answers "who is everyone adding", which is a different question
+ * from "who should I add". This one starts from the roster: fill the lineup, find the
+ * weakest man holding a starting place, and show who beats him and by how much.
+ */
+export default function PickupsScreen() {
+  const { players, ranked, byId, settings } = useData();
+  const [rosterIds, setRosterIds] = useState<string[]>([]);
+  const [adds, setAdds] = useState<TrendingEntry[]>([]);
+
+  useEffect(() => {
+    getTrending('add').then(setAdds).catch(() => {});
+  }, []);
+
+  const scanPool = useMemo(
+    () => Object.values(players).filter((p) => p.pos !== 'DEF' && p.team).map((p) => ({ id: p.id, name: p.name, pos: p.pos, team: p.team })),
+    [players],
+  );
+
+  const addCount = useMemo(() => new Map(adds.map((a) => [a.player_id, a.count])), [adds]);
+
+  const asTarget = useCallback(
+    (id: string): TargetPlayer | null => {
+      const r = byId.get(id);
+      if (!r || !r.team) return null;
+      return { id: r.id, name: r.name, pos: r.pos, team: r.team, projection: r.proj, adds: addCount.get(r.id) ?? 0 };
+    },
+    [byId, addCount],
+  );
+
+  const roster = useMemo(
+    () => rosterIds.map(asTarget).filter((p): p is TargetPlayer => p !== null),
+    [rosterIds, asTarget],
+  );
+
+  // Everyone who is not on the roster, best first. Who is genuinely free is the
+  // reader's to check: one screenshot says nothing about the other eleven teams.
+  const pool = useMemo(
+    () => ranked.filter((r) => r.team).map((r) => asTarget(r.id)).filter((p): p is TargetPlayer => p !== null),
+    [ranked, asTarget],
+  );
+
+  const targets = useMemo(
+    () => (roster.length ? waiverTargets(roster, pool, settings.slots as Record<string, number>, { limit: 10 }) : []),
+    [roster, pool, settings.slots],
+  );
+
+  return (
+    <Screen>
+      <Stack.Screen options={{ title: 'Who to pick up' }} />
+      <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 40 }}>
+        <Card>
+          <H2>Start with your team</H2>
+          <Text style={[styles.text, { marginTop: 6, lineHeight: 20 }]}>
+            Screenshot your roster and this works out who is worth a claim — measured against the weakest man
+            currently in your starting lineup, not against a league-wide leaderboard.
+          </Text>
+          <RosterScan pool={scanPool} onFound={(found) => setRosterIds((ids) => [...new Set([...ids, ...found])])} />
+        </Card>
+
+        {roster.length > 0 && (
+          <Card style={{ marginTop: 14 }}>
+            <H2>Your team, as read</H2>
+            <Text style={[styles.muted, { marginBottom: 8, fontSize: 12 }]}>
+              Tap anyone who should not be here.
+            </Text>
+            {roster.map((p) => (
+              <Pressable
+                key={p.id}
+                onPress={() => setRosterIds((ids) => ids.filter((x) => x !== p.id))}
+                style={[styles.row, { paddingVertical: 6 }]}
+              >
+                {players[p.id] && <Headshot player={players[p.id]} size={28} />}
+                <Text style={[styles.text, { flex: 1, marginLeft: 8 }]}>{p.name}</Text>
+                <Text style={styles.muted}>{p.pos} · {p.projection.toFixed(1)}</Text>
+                <Text style={{ fontFamily: FONT, color: colors.muted, marginLeft: 10 }}>✕</Text>
+              </Pressable>
+            ))}
+          </Card>
+        )}
+
+        {targets.length > 0 && (
+          <Card style={{ marginTop: 14 }}>
+            <H2>Worth a claim</H2>
+            <Text style={[styles.muted, { marginBottom: 10, fontSize: 12, lineHeight: 17 }]}>
+              Availability is the one thing this cannot see — a screenshot of your team says nothing about who
+              else is rostered. Check each man is actually free in your league.
+            </Text>
+            {targets.map((t) => (
+              <View key={t.player.id} style={{ paddingVertical: 9, borderTopWidth: 1, borderTopColor: colors.border }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  {players[t.player.id] && <Headshot player={players[t.player.id]} size={34} />}
+                  <View style={{ flex: 1, marginLeft: 9 }}>
+                    <Text style={{ fontFamily: FONT, color: colors.text, fontWeight: '800', fontSize: 15 }}>
+                      {t.player.name}
+                    </Text>
+                    <Text style={[styles.muted, { fontSize: 12, marginTop: 1 }]}>
+                      {t.player.pos} · {t.player.team}
+                      {t.replaces ? ` · over ${t.replaces.name}` : ' · fills an empty spot'}
+                    </Text>
+                  </View>
+                  <View style={{ alignItems: 'flex-end' }}>
+                    <Text style={{ fontFamily: FONT, color: colors.accent, fontWeight: '800', fontSize: 16 }}>
+                      +{t.gain.toFixed(1)}
+                    </Text>
+                    <Text style={[styles.muted, { fontSize: 11 }]}>a week</Text>
+                  </View>
+                </View>
+                {t.adds > 0 && (
+                  <Text style={[styles.muted, { fontSize: 11, marginTop: 4 }]}>
+                    Added in {t.adds.toLocaleString()} leagues today — likely gone soon.
+                  </Text>
+                )}
+              </View>
+            ))}
+          </Card>
+        )}
+
+        {roster.length > 0 && targets.length === 0 && (
+          <Card style={{ marginTop: 14 }}>
+            <H2>Nothing worth a claim</H2>
+            <Text style={[styles.text, { marginTop: 6, lineHeight: 20 }]}>
+              Nobody available projects better than what you are already starting. That is a good problem.
+            </Text>
+          </Card>
+        )}
+      </ScrollView>
+    </Screen>
+  );
+}
