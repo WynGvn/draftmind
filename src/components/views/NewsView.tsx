@@ -253,18 +253,20 @@ export function NewsView({ tabs = ['headlines', 'opportunity', 'adds', 'drops', 
             );
           })}
 
+        {/*
+          The injury detail belongs to the man above it, so it goes inside his row.
+          Hung underneath as its own line it fell on the far side of the divider and
+          read as a label on the next player — the list said Bucky Irving, Back.
+        */}
         {tab === 'injuries' &&
           injuries.map((p) => (
-            <View key={p.id}>
-              <PlayerRow
-                player={p}
-                primary={{ label: 'proj', value: p.proj.toFixed(0) }}
-                onPress={() => router.push({ pathname: '/player/[id]', params: { id: p.id } })}
-              />
-              {p.injuryNotes && (
-                <Text style={[styles.muted, { paddingHorizontal: 14, paddingBottom: 8, marginTop: -4 }]}>{p.injuryNotes}</Text>
-              )}
-            </View>
+            <PlayerRow
+              key={p.id}
+              player={p}
+              note={p.injuryNotes ?? undefined}
+              primary={{ label: 'proj', value: p.proj.toFixed(0) }}
+              onPress={() => router.push({ pathname: '/player/[id]', params: { id: p.id } })}
+            />
           ))}
       </ScrollView>
     </Screen>

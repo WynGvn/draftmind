@@ -1,14 +1,35 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Tabs } from 'expo-router';
-import { Platform, type ColorValue } from 'react-native';
+import { Platform, View, type ColorValue } from 'react-native';
 import { FONT } from '@/components/typography';
-import { colors } from '@/components/ui';
+import { colors, radius } from '@/components/ui';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
+/**
+ * A tab icon that sits in a rounded tile when it is the one you are on.
+ *
+ * A bare glyph in a colour is the default every framework ships with, and it is most of
+ * why a tab bar reads as scaffolding rather than as part of the app. The tile costs
+ * nothing, marks the current tab at a glance from the corner of the eye, and is the
+ * detail people recognise from apps they already use.
+ */
 const icon = (name: IconName) =>
-  function TabIcon({ color, size }: { color: ColorValue; size: number }) {
-    return <Ionicons name={name} size={size} color={color as string} />;
+  function TabIcon({ color, size, focused }: { color: ColorValue; size: number; focused: boolean }) {
+    return (
+      <View
+        style={{
+          width: 46,
+          height: 32,
+          borderRadius: radius.sm,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: focused ? `${colors.accent}1F` : 'transparent',
+        }}
+      >
+        <Ionicons name={name} size={size - 2} color={color as string} />
+      </View>
+    );
   };
 
 /**
@@ -33,9 +54,13 @@ export default function TabLayout() {
         tabBarStyle: {
           backgroundColor: colors.card,
           borderTopColor: colors.border,
-          ...(BOTTOM_GAP ? { height: 58 + BOTTOM_GAP, paddingBottom: BOTTOM_GAP, paddingTop: 6 } : {}),
+          borderTopWidth: 1,
+          height: 64 + BOTTOM_GAP,
+          paddingBottom: BOTTOM_GAP + 6,
+          paddingTop: 8,
         },
-        tabBarLabelStyle: { fontFamily: FONT, fontWeight: '600' },
+        tabBarLabelStyle: { fontFamily: FONT, fontWeight: '700', fontSize: 10.5, letterSpacing: 0.1, marginTop: 1 },
+        tabBarIconStyle: { marginBottom: -2 },
         tabBarActiveTintColor: colors.accent,
         tabBarInactiveTintColor: colors.muted,
         sceneStyle: { backgroundColor: colors.bg },

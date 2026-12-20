@@ -18,14 +18,24 @@ import type { Position } from '@/lib/types';
  * twenty-one leagues across five sports looking like one product.
  */
 export const colors = {
-  /** Deep midnight navy. The app sits on this; nothing else is this dark. */
-  bg: '#0B131E',
-  /** Elevated slate blue. Only 1.13:1 against the bg, so every card also carries a border. */
-  card: '#15202E',
-  cardAlt: '#1C2938',
+  /**
+   * Deep navy, with blue left in it.
+   *
+   * This used to be #0B131E, which is very nearly black, and a near-black field under a
+   * single bright accent is the look every generated app arrives wearing. Keeping real
+   * blue in the darkest colour is what makes a screen read as a made thing rather than
+   * an absence of light, and it gives the cards something to sit on.
+   */
+  bg: '#0D1524',
+  /**
+   * Elevated slate. Now 1.42:1 against the field rather than 1.13:1, so a card reads as
+   * an object in its own right instead of needing an outline to exist at all.
+   */
+  card: '#1A2538',
+  cardAlt: '#222F46',
   /** Segmented-control track: a notch darker than the card so the thumb reads. */
-  track: '#101B27',
-  border: '#24334A',
+  track: '#131D2F',
+  border: '#2A3A55',
   /** For a rule that marks a real boundary rather than a row separator. */
   borderStrong: '#35486616',
   text: '#F8FAFC',
@@ -74,13 +84,35 @@ export const colors = {
 /** 4-based, with 6 kept for the dense rows. */
 export const space = { xxs: 4, xs: 6, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24, huge: 32 } as const;
 
-/** Radii by role, so hierarchy survives: a badge is not a card is not the featured surface. */
-export const radius = { xs: 5, sm: 8, md: 11, lg: 14, xl: 20, pill: 999 } as const;
+/**
+ * Radii by role, so hierarchy survives: a badge is not a card is not the featured surface.
+ *
+ * Raised throughout. The old values were tight enough that at a glance everything read as
+ * a rectangle with the corners knocked off, which is the difference between a layout and
+ * an interface. Soft corners are most of why a phone app looks like a phone app.
+ */
+export const radius = { xs: 7, sm: 11, md: 16, lg: 20, xl: 26, pill: 999 } as const;
+
+/**
+ * The rounded square that holds an icon.
+ *
+ * Borrowed deliberately: an app made of icon tiles reads as something built on purpose,
+ * where a row of bare glyphs reads as a list of links. The tint is always the glyph's own
+ * colour at low opacity, so the tile says what the icon says rather than adding a colour.
+ */
+export const iconTile = (tint: string, size = 44): ViewStyle => ({
+  width: size,
+  height: size,
+  borderRadius: size * 0.32,
+  alignItems: 'center',
+  justifyContent: 'center',
+  backgroundColor: `${tint}24`,
+});
 
 /** Three levels, and at most one lifted surface per screen. */
 export const elev: { low: ViewStyle; lift: ViewStyle } = {
-  low: { shadowColor: colors.shadow, shadowOpacity: 0.28, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
-  lift: { shadowColor: colors.shadow, shadowOpacity: 0.45, shadowRadius: 20, shadowOffset: { width: 0, height: 10 }, elevation: 8 },
+  low: { shadowColor: colors.shadow, shadowOpacity: 0.33, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
+  lift: { shadowColor: colors.shadow, shadowOpacity: 0.5, shadowRadius: 26, shadowOffset: { width: 0, height: 12 }, elevation: 10 },
 };
 
 /** System fonts only; hierarchy is size, weight and tracking. Numerals are the display face. */
@@ -274,8 +306,8 @@ export const styles = StyleSheet.create({
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: 14,
-    marginBottom: space.md,
+    padding: 16,
+    marginBottom: space.lg,
   },
   /** A surface that holds hairline-separated rows: the board. */
   board: {

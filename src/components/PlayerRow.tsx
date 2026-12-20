@@ -75,8 +75,11 @@ export const PlayerRow = memo(function PlayerRow({ player, index, primary, secon
         {
           flexDirection: 'row',
           alignItems: 'center',
-          paddingVertical: 10,
-          paddingHorizontal: 14,
+          // Rows were 10pt tall-ish and butted together, which is what "crowded" means
+          // on a list of twenty. Letting each row breathe costs a couple of names off
+          // the first screen and makes the one you are looking for findable.
+          paddingVertical: 13,
+          paddingHorizontal: 16,
           borderBottomWidth: 1,
           borderBottomColor: colors.border,
           backgroundColor: pressed ? colors.cardAlt : colors.bg,

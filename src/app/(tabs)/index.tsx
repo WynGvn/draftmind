@@ -10,7 +10,7 @@ import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native'
 import { AppHeader } from '@/components/AppHeader';
 import { Headshot } from '@/components/Headshot';
 import { NewsCard } from '@/components/NewsCard';
-import { colors, compactCount, styles } from '@/components/ui';
+import { colors, compactCount, iconTile, radius, styles } from '@/components/ui';
 import { findNextManUp } from '@/lib/insights';
 import LeagueConnect from '@/components/LeagueConnect';
 import { timeAgo } from '@/lib/newsParse';
@@ -182,16 +182,18 @@ function HomeScreen() {
             style={({ pressed }) => ({
               flex: 1,
               alignItems: 'center',
-              paddingVertical: 12,
-              borderRadius: 14,
+              paddingVertical: 14,
+              borderRadius: radius.lg,
               backgroundColor: colors.card,
               borderWidth: 1,
               borderColor: colors.border,
               opacity: pressed ? 0.7 : 1,
             })}
           >
-            <Ionicons name={q.icon} size={24} color={q.color} />
-            <Text style={{ fontFamily: FONT, color: colors.text, fontSize: 12, fontWeight: '700', marginTop: 4 }} numberOfLines={1}>
+            <View style={iconTile(q.color, 42)}>
+              <Ionicons name={q.icon} size={21} color={q.color} />
+            </View>
+            <Text style={{ fontFamily: FONT, color: colors.text, fontSize: 12, fontWeight: '700', marginTop: 7 }} numberOfLines={1}>
               {q.label}
             </Text>
           </Pressable>
