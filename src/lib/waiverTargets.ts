@@ -7,9 +7,10 @@
  * start if the week began now, who is the weakest man holding a starting place, and
  * which available player beats him by enough to be worth the claim.
  *
- * What it cannot know is who is free in a particular league, since a screenshot shows
- * one team and nothing about the other eleven. It reports how widely a player is being
- * added instead, and the screen says plainly that availability is the reader's to check.
+ * Who is actually free depends on how much the app knows. With a league connected it
+ * knows exactly: every team's roster is in the league, so anyone on none of them is a
+ * free agent, full stop. From a screenshot of one team it cannot know at all, and says
+ * so rather than implying otherwise.
  */
 
 export interface TargetPlayer {
@@ -119,4 +120,23 @@ export function waiverTargets(
   // that is the one likelier to be gone tomorrow.
   out.sort((a, b) => b.gain - a.gain || b.adds - a.adds);
   return out.slice(0, limit);
+}
+
+/**
+ * The players nobody in the league has.
+ *
+ * A connected league carries every team's roster, so this is not an estimate: subtract
+ * the union of them from the player list and what remains is the free agent pool, the
+ * same list the league's own waiver page would show. It makes the guesswork — "anyone
+ * past teams times roster size is probably free" — unnecessary, and that guess was
+ * wrong in both directions: it hid a droppable name somebody had just cut, and offered
+ * a star who had been rostered since August.
+ */
+export function freeAgents<T extends { id: string }>(
+  everyone: T[],
+  teams: { playerIds: string[] }[],
+): T[] {
+  const taken = new Set<string>();
+  for (const t of teams) for (const id of t.playerIds) taken.add(id);
+  return everyone.filter((p) => !taken.has(p.id));
 }

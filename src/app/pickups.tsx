@@ -6,9 +6,11 @@ import RosterScan from '@/components/RosterScan';
 import { FONT } from '@/components/typography';
 import { Card, colors, H2, Screen, styles } from '@/components/ui';
 import { rosterSize } from '@/lib/scoring';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { loadEspnLeague, loadFantraxNfl, loadSleeperLeague, type SyncedLeague } from '@/lib/leagueSync';
 import { getTrending, type TrendingEntry } from '@/lib/sleeper';
 import { useData } from '@/lib/store';
-import { waiverTargets, type TargetPlayer } from '@/lib/waiverTargets';
+import { freeAgents, waiverTargets, type TargetPlayer } from '@/lib/waiverTargets';
 
 /**
  * Who to pick up, worked out from the team you already have.
@@ -21,10 +23,43 @@ export default function PickupsScreen() {
   const { players, ranked, byId, settings } = useData();
   const [rosterIds, setRosterIds] = useState<string[]>([]);
   const [adds, setAdds] = useState<TrendingEntry[]>([]);
+  const [league, setLeague] = useState<SyncedLeague | null>(null);
+  const [loadingLeague, setLoadingLeague] = useState(true);
 
   useEffect(() => {
     getTrending('add').then(setAdds).catch(() => {});
   }, []);
+
+  /**
+   * Use the league if one is connected.
+   *
+   * It carries every team's roster, which answers the one question a screenshot cannot:
+   * who is actually free. It also already knows which team is yours, so there is
+   * nothing to scan.
+   */
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      try {
+        const raw = await AsyncStorage.getItem('my-team-v1');
+        const team = raw ? JSON.parse(raw) : null;
+        if (!team?.leagueId || team.source === 'manual' || team.source === 'draft') return;
+        const loaded =
+          team.source === 'sleeper' ? await loadSleeperLeague(team.leagueId)
+          : team.source === 'espn' ? await loadEspnLeague(team.leagueId, team.season ?? '', players)
+          : await loadFantraxNfl(team.leagueId, players);
+        if (!live) return;
+        setLeague(loaded);
+        const mine = loaded.teams.find((t) => t.id === team.teamId);
+        if (mine) setRosterIds(mine.playerIds);
+      } catch {
+        // A league that will not load is not an error here: scanning still works.
+      } finally {
+        if (live) setLoadingLeague(false);
+      }
+    })();
+    return () => { live = false; };
+  }, [players]);
 
   const scanPool = useMemo(
     () => Object.values(players).filter((p) => p.pos !== 'DEF' && p.team).map((p) => ({ id: p.id, name: p.name, pos: p.pos, team: p.team })),
@@ -68,12 +103,20 @@ export default function PickupsScreen() {
    * since being added is proof he was available.
    */
   const pool = useMemo(() => {
+    const everyone = ranked.filter((r) => r.team);
+    // With a league connected there is nothing to estimate: anyone on none of its
+    // rosters is free, which is the same list the league's own waiver page shows.
+    if (league) {
+      return freeAgents(everyone, league.teams)
+        .map((r) => asTarget(r.id))
+        .filter((p): p is TargetPlayer => p !== null);
+    }
     const draftedDepth = settings.teams * rosterSize(settings);
-    return ranked
-      .filter((r, i) => r.team && (i >= draftedDepth || (addCount.get(r.id) ?? 0) > 0))
+    return everyone
+      .filter((r, i) => i >= draftedDepth || (addCount.get(r.id) ?? 0) > 0)
       .map((r) => asTarget(r.id))
       .filter((p): p is TargetPlayer => p !== null);
-  }, [ranked, asTarget, settings, addCount]);
+  }, [ranked, asTarget, settings, addCount, league]);
 
   const targets = useMemo(
     () => (roster.length ? waiverTargets(roster, pool, settings.slots as Record<string, number>, { limit: 10 }) : []),
@@ -85,13 +128,21 @@ export default function PickupsScreen() {
       <Stack.Screen options={{ title: 'Who to pick up' }} />
       <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 40 }}>
         <Card>
-          <H2>Start with your team</H2>
+          <H2>{league ? league.name : 'Start with your team'}</H2>
           <Text style={[styles.text, { marginTop: 6, lineHeight: 20 }]}>
-            Screenshot your roster and this works out who is worth a claim — measured against the weakest man
-            currently in your starting lineup, not against a league-wide leaderboard. Figures are points for the
-            rest of the season.
+            {league
+              ? 'Your league is connected, so these are the players nobody has rostered — not a guess at who might be free. Figures are points for the rest of the season.'
+              : 'Screenshot your roster and this works out who is worth a claim — measured against the weakest man currently in your starting lineup, not against a league-wide leaderboard. Figures are points for the rest of the season.'}
           </Text>
-          <RosterScan pool={scanPool} onFound={(found) => setRosterIds((ids) => [...new Set([...ids, ...found])])} />
+          {!league && !loadingLeague && (
+            <>
+              <RosterScan pool={scanPool} onFound={(found) => setRosterIds((ids) => [...new Set([...ids, ...found])])} />
+              <Text style={[styles.muted, { fontSize: 12, marginTop: 10, lineHeight: 17 }]}>
+                Connect your league in Report Card and this gets exact: it can then see every team&apos;s roster
+                and tell you who is genuinely unowned.
+              </Text>
+            </>
+          )}
         </Card>
 
         {roster.length > 0 && (
@@ -121,8 +172,9 @@ export default function PickupsScreen() {
           <Card style={{ marginTop: 14 }}>
             <H2>Worth a claim</H2>
             <Text style={[styles.muted, { marginBottom: 10, fontSize: 12, lineHeight: 17 }]}>
-              Availability is the one thing this cannot see — a screenshot of your team says nothing about who
-              else is rostered. Check each man is actually free in your league.
+              {league
+                ? `Free in ${league.name} as of now — nobody in the league has them.`
+                : 'Availability is the one thing this cannot see — a screenshot of your team says nothing about who else is rostered. Check each man is actually free in your league.'}
             </Text>
             {targets.map((t) => (
               <View key={t.player.id} style={{ paddingVertical: 9, borderTopWidth: 1, borderTopColor: colors.border }}>

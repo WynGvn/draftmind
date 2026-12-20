@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { startingBar, waiverTargets, type TargetPlayer } from '../src/lib/waiverTargets.ts';
+import { freeAgents, startingBar, waiverTargets, type TargetPlayer } from '../src/lib/waiverTargets.ts';
 
 const P = (id: string, pos: string, projection: number, adds = 0): TargetPlayer =>
   ({ id, name: `Player ${id}`, pos, team: 'KC', projection, adds });
@@ -86,4 +86,24 @@ test('an injured man holds no starting place, so his spot is open', () => {
   const t = waiverTargets(hurt, [P('free', 'RB', 9)], SLOTS);
   assert.equal(t[0].gain, 9, 'so anyone playing is a nine-point upgrade on him');
   assert.equal(t[0].replaces?.id, 'rbIR');
+});
+
+test('a connected league says exactly who is free', () => {
+  const everyone = [P('a', 'RB', 10), P('b', 'RB', 9), P('c', 'WR', 8), P('d', 'WR', 7)];
+  const teams = [{ playerIds: ['a'] }, { playerIds: ['c', 'd'] }];
+  assert.deepEqual(freeAgents(everyone, teams).map((p) => p.id), ['b']);
+});
+
+test('nobody rostered slips through on a league with empty teams', () => {
+  const everyone = [P('a', 'RB', 10), P('b', 'RB', 9)];
+  assert.deepEqual(freeAgents(everyone, [{ playerIds: [] }]).map((p) => p.id), ['a', 'b']);
+});
+
+test('a star who is rostered is not offered, however good he is', () => {
+  // The old guess ranked by board position and offered anyone deep enough down it.
+  // Knowing the rosters removes the guess in both directions.
+  const everyone = [P('star', 'WR', 25), P('spare', 'WR', 11)];
+  const free = freeAgents(everyone, [{ playerIds: ['star'] }]);
+  const t = waiverTargets(roster, free, SLOTS);
+  assert.deepEqual(t.map((x) => x.player.id), ['spare']);
 });
