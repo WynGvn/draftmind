@@ -28,7 +28,7 @@ const withStamp = (to: Href): Href =>
 const EDGE_CARD = 258;
 
 const QUICK: { label: string; icon: IconName; color: string; to: Href }[] = [
-  { label: 'Start / Sit', icon: 'checkmark-circle', color: '#189BC4', to: { pathname: '/week', params: { view: 'startsit' } } },
+  { label: 'Who to start', icon: 'checkmark-circle', color: '#189BC4', to: { pathname: '/lineup' } },
   { label: 'Pickups', icon: 'trending-up', color: '#12A76B', to: { pathname: '/pickups' } },
   { label: 'Report Card', icon: 'ribbon', color: '#E06B63', to: { pathname: '/team', params: { view: 'report' } } },
   { label: 'Trades', icon: 'swap-horizontal', color: '#A57CDA', to: { pathname: '/team', params: { view: 'trade' } } },
