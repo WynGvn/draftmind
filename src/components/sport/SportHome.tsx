@@ -105,7 +105,7 @@ export function SportHome() {
           onSearch={() => router.push('/players')}
         />
 
-        <View style={{ marginTop: -40, paddingHorizontal: 14 }}>
+        <View style={{ marginTop: 14, paddingHorizontal: 14 }}>
           <SportGate data={data} error={error} refresh={() => refresh(true)}>
             {() => (
               <>

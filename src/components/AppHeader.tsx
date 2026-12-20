@@ -17,7 +17,7 @@ export function AppHeader({ sport, subtitle, onSearch }: { sport: SportId; subti
   const insets = useSafeAreaInsets();
   const s = SPORTS[sport];
   return (
-    <View style={{ backgroundColor: TURF, paddingTop: insets.top + 12, paddingHorizontal: 16, paddingBottom: 52, overflow: 'hidden' }}>
+    <View style={{ backgroundColor: TURF, paddingTop: insets.top + 12, paddingHorizontal: 16, paddingBottom: 16, overflow: 'hidden' }}>
       <FieldBackdrop />
       <View style={[styles.row, { justifyContent: 'space-between' }]}>
         <View style={styles.row}>

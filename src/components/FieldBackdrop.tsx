@@ -19,9 +19,9 @@ import { View } from 'react-native';
 
 /** Turf. Dark enough that white text clears 12:1 over any part of it. */
 export const TURF = '#102C1E';
-const STRIPE = 'rgba(255,255,255,0.028)';
-const YARD = 'rgba(255,255,255,0.11)';
-const YARD_MAJOR = 'rgba(255,255,255,0.17)';
+const STRIPE = 'rgba(255,255,255,0.038)';
+const YARD = 'rgba(255,255,255,0.075)';
+const YARD_MAJOR = 'rgba(255,255,255,0.135)';
 const SIDELINE = 'rgba(255,255,255,0.22)';
 const END_ZONE = 'rgba(0,0,0,0.20)';
 

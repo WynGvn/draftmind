@@ -141,7 +141,7 @@ function HomeScreen() {
         read the room to say what it is and why it is on screen, and the number that
         matters is set big enough to take in without stopping to look for it.
       */}
-      <View style={{ marginTop: -26, marginBottom: 2 }}>
+      <View style={{ marginTop: 16, marginBottom: 2 }}>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: 16, marginBottom: 8 }}>
           <Text style={{ fontFamily: FONT, fontSize: 18, fontWeight: '700', color: colors.text, letterSpacing: -0.2 }}>
             {inSeason ? "This week's edge" : 'Draft prep'}
