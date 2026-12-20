@@ -22,6 +22,8 @@ export interface TargetPlayer {
   projection: number;
   /** How many leagues added him in the last day, where that is known. */
   adds?: number;
+  /** Cannot play: out, on IR, suspended, or otherwise unavailable this week. */
+  out?: boolean;
 }
 
 export interface Target {
@@ -50,8 +52,11 @@ const FLEXIBLE = ['RB', 'WR', 'TE'];
  * who has played fantasy knows it — nobody burns a claim to move from one kicker to
  * a slightly better-projected kicker.
  *
- * They still appear when the slot is genuinely empty, because then it is not an
- * upgrade, it is a lineup you cannot field.
+ * They still appear when the slot is genuinely empty, or when the man in it cannot
+ * play, because then it is not an upgrade, it is a lineup you cannot field. That
+ * second case matters: the first version of this rule looked only at whether somebody
+ * was rostered there, so a kicker on IR still counted as having a kicker and the app
+ * went quiet exactly when it should have spoken up.
  */
 const ONLY_IF_EMPTY = ['K', 'DEF', 'DST'];
 
@@ -119,8 +124,12 @@ export function waiverTargets(
   for (const p of available) {
     if (owned.has(p.id)) continue;
     if (!(slots[p.pos] || FLEXIBLE.includes(p.pos))) continue;
-    const incumbent = bar.get(p.pos) ?? null;
-    // Already have one of these? Then there is nothing here worth a claim.
+    const held = bar.get(p.pos) ?? null;
+    // A man who cannot play is not holding the place. He scores nothing this week, so
+    // the bar he sets is zero and the whole of a replacement's projection is the gain —
+    // which is why a lower-projected kicker is still the right call when yours is on IR.
+    const incumbent = held && held.out ? null : held;
+    // Already have one of these, and he can play? Then there is nothing worth a claim.
     if (incumbent && ONLY_IF_EMPTY.includes(p.pos)) continue;
     // Nobody at that position yet: the whole projection is the gain.
     const gain = incumbent ? p.projection - incumbent.projection : p.projection;

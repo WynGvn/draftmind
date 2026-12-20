@@ -130,3 +130,16 @@ test('a kicker is suggested when the slot is empty', () => {
   const out = waiverTargets(roster, available, { QB: 1, RB: 2, WR: 2, TE: 1, FLEX: 1, K: 1, DEF: 1 });
   assert.ok(out.some((t) => t.pos === 'K'), 'an unfilled kicker slot is a lineup you cannot field');
 });
+
+test('a kicker who cannot play is a slot to fill, not a slot that is taken', () => {
+  const roster: TargetPlayer[] = [
+    { id: 'k1', name: 'Hurt Kicker', pos: 'K', team: 'JAX', projection: 9, out: true },
+    { id: 'rb1', name: 'A Back', pos: 'RB', team: 'NYJ', projection: 14 },
+  ];
+  const available: TargetPlayer[] = [{ id: 'k2', name: 'Fit Kicker', pos: 'K', team: 'BAL', projection: 8 }];
+  const slots = { QB: 1, RB: 2, WR: 2, TE: 1, FLEX: 1, K: 1, DEF: 1 };
+  const out = waiverTargets(roster, available, slots);
+  // He projects LOWER than the injured man and is still the right call, because the
+  // injured man scores nothing at all.
+  assert.ok(out.some((t) => t.player.id === 'k2'), 'should offer a kicker when yours cannot play');
+});

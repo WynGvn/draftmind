@@ -10,6 +10,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { loadEspnLeague, loadFantraxNfl, loadSleeperLeague, type SyncedLeague } from '@/lib/leagueSync';
 import { getTrending, type TrendingEntry } from '@/lib/sleeper';
 import { useData } from '@/lib/store';
+import { cannotPlay } from '@/lib/availability';
 import { freeAgents, waiverTargets, type TargetPlayer } from '@/lib/waiverTargets';
 
 /**
@@ -83,7 +84,12 @@ export default function PickupsScreen() {
       const p = players[id];
       if (!p) return null;
       const r = byId.get(id);
-      return { id, name: p.name, pos: p.pos, team: p.team, projection: r?.proj ?? 0, adds: addCount.get(id) ?? 0 };
+      return {
+        id, name: p.name, pos: p.pos, team: p.team,
+        projection: r?.proj ?? 0,
+        adds: addCount.get(id) ?? 0,
+        out: cannotPlay(p.injury) || p.update?.playing === false,
+      };
     },
     [players, byId, addCount],
   );
