@@ -11,6 +11,7 @@ import { loadEspnLeague, loadFantraxNfl, loadSleeperLeague, type SyncedLeague } 
 import { getTrending, type TrendingEntry } from '@/lib/sleeper';
 import { useData } from '@/lib/store';
 import { cannotPlay } from '@/lib/availability';
+import { worthIt } from '@/lib/wins';
 import { freeAgents, waiverTargets, type TargetPlayer } from '@/lib/waiverTargets';
 
 /**
@@ -21,7 +22,7 @@ import { freeAgents, waiverTargets, type TargetPlayer } from '@/lib/waiverTarget
  * weakest man holding a starting place, and show who beats him and by how much.
  */
 export default function PickupsScreen() {
-  const { players, ranked, byId, settings } = useData();
+  const { players, ranked, byId, settings, nfl } = useData();
   const [rosterIds, setRosterIds] = useState<string[]>([]);
   const [adds, setAdds] = useState<TrendingEntry[]>([]);
   const [league, setLeague] = useState<SyncedLeague | null>(null);
@@ -93,6 +94,14 @@ export default function PickupsScreen() {
     },
     [players, byId, addCount],
   );
+
+  /**
+   * Weeks a pickup can still earn you something.
+   *
+   * Most leagues finish in week 17, so a claim in week 15 is buying three games, not a
+   * season. Pricing it as a season would flatter every late pickup.
+   */
+  const weeksLeft = useMemo(() => Math.max(0, 17 - (nfl?.week ?? 17) + 1), [nfl?.week]);
 
   const roster = useMemo(
     () => rosterIds.map(asTarget).filter((p): p is TargetPlayer => p !== null),
@@ -199,11 +208,14 @@ export default function PickupsScreen() {
                     <Text style={{ fontFamily: FONT, color: colors.accent, fontWeight: '800', fontSize: 16 }}>
                       +{t.gain.toFixed(1)}
                     </Text>
-                    <Text style={[styles.muted, { fontSize: 11 }]}>rest of season</Text>
+                    <Text style={[styles.muted, { fontSize: 11 }]}>pts a week</Text>
                   </View>
                 </View>
+                <Text style={[styles.muted, { fontSize: 11, marginTop: 4 }]}>
+                  {worthIt(t.gain, weeksLeft)}
+                </Text>
                 {t.adds > 0 && (
-                  <Text style={[styles.muted, { fontSize: 11, marginTop: 4 }]}>
+                  <Text style={[styles.muted, { fontSize: 11, marginTop: 2 }]}>
                     Added in {t.adds.toLocaleString()} leagues today — likely gone soon.
                   </Text>
                 )}

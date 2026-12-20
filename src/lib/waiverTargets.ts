@@ -107,8 +107,13 @@ export function startingBar(roster: TargetPlayer[], slots: Slots): Map<string, T
 /**
  * Rank pickups by what they would add to the lineup.
  *
- * `minGain` keeps the list honest: a player who is a tenth of a point better is not a
- * reason to spend a waiver claim, and listing him as one wastes the reader's week.
+ * `minGain` keeps the list honest, and the floor is set by what the projections can
+ * actually resolve rather than by what looks tidy. Weekly projection error runs to
+ * several points on a single player, so a one-point difference between two candidates
+ * carries no information at all — it was inside the error bars the whole time, and
+ * ranking on it dresses noise up as advice. Two points is the conservative end of the
+ * range analysts suggest acting on; note that nobody has published a per-position
+ * error table, so this is a reasoned floor and not a measured one.
  */
 export function waiverTargets(
   roster: TargetPlayer[],
@@ -116,7 +121,7 @@ export function waiverTargets(
   slots: Slots,
   opts: { limit?: number; minGain?: number } = {},
 ): Target[] {
-  const { limit = 8, minGain = 1 } = opts;
+  const { limit = 8, minGain = 2 } = opts;
   const owned = new Set(roster.map((p) => p.id));
   const bar = startingBar(roster, slots);
 
