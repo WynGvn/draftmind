@@ -129,7 +129,57 @@ if (!html.includes('~and~')) {
   html = html.replace(/<head([^>]*)>/, `<head$1>\n    <script>${restorePath}<\/script>`);
 }
 
+// Make the installed app notice that it has been rebuilt.
+//
+// A home-screen web app is not a page you reload. Tap the icon and iOS restores the
+// session you left, often without asking the network for anything at all, so a deploy
+// can go out and the app on the phone carries on showing the build from last week.
+// From the user's side the changes simply did not happen, and the only cure is knowing
+// to force-quit it from the app switcher — which is not something anyone should have to
+// know about their own app.
+//
+// So the build stamps an id into the page and writes the same id to version.json. The
+// app asks for that file when it comes back to the foreground, and reloads if the id on
+// the server is not the id it booted with.
+//
+// Two things keep this from becoming a reload loop. The request is no-store, so the
+// answer is the server's and not the one in the cache that caused the problem. And the
+// attempt is recorded against the id it was made for: if the page comes back still
+// stale, the reload did not work and repeating it will not help, so it stops rather
+// than cycling the app forever.
+const buildId = process.env.GITHUB_SHA?.slice(0, 12) ?? String(Date.now());
+await writeFile(join(dist, 'version.json'), JSON.stringify({ build: buildId }));
+
+const freshness = `(function () {
+  var BUILD = ${JSON.stringify(buildId)};
+  var url = ${JSON.stringify(`${base}/version.json`)};
+  var checking = false;
+  function check() {
+    if (checking || document.visibilityState !== 'visible') return;
+    checking = true;
+    fetch(url, { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (v) {
+        if (!v || !v.build || v.build === BUILD) return;
+        var tried = null;
+        try { tried = window.sessionStorage.getItem('fs.reloaded-for'); } catch (e) {}
+        if (tried === v.build) return;
+        try { window.sessionStorage.setItem('fs.reloaded-for', v.build); } catch (e) {}
+        window.location.reload();
+      })
+      .catch(function () {})
+      .then(function () { checking = false; });
+  }
+  document.addEventListener('visibilitychange', check);
+  window.addEventListener('focus', check);
+  setInterval(check, 15 * 60 * 1000);
+  check();
+})();`;
+if (!html.includes('fs.reloaded-for')) {
+  html = html.replace('</head>', `    <script>${freshness}<\/script>\n  </head>`);
+}
+
 await writeFile(join(dist, 'index.html'), html);
 await writeFile(join(dist, '404.html'), redirectToIndex);
 await writeFile(join(dist, '.nojekyll'), '');
-console.log('PWA files written');
+console.log('PWA files written (build ' + buildId + ')');
