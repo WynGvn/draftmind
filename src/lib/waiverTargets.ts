@@ -40,6 +40,22 @@ export type Slots = Record<string, number>;
 const FLEXIBLE = ['RB', 'WR', 'TE'];
 
 /**
+ * Positions you do not spend a waiver claim to upgrade.
+ *
+ * Everywhere else a projected gain is worth acting on. Here it is not, for a reason
+ * that is about the position rather than about the size of the number: kickers and
+ * defences are projected from such a thin, noisy signal that the difference between
+ * the man you have and the man on the wire is inside the error bars. Ranking them by
+ * projected gain produces a confident recommendation out of a coin flip, and anyone
+ * who has played fantasy knows it — nobody burns a claim to move from one kicker to
+ * a slightly better-projected kicker.
+ *
+ * They still appear when the slot is genuinely empty, because then it is not an
+ * upgrade, it is a lineup you cannot field.
+ */
+const ONLY_IF_EMPTY = ['K', 'DEF', 'DST'];
+
+/**
  * The weakest starter at each position, once the lineup is filled best-first.
  *
  * A flex place is filled by whoever is best left over, so the bar a waiver pickup has
@@ -104,6 +120,8 @@ export function waiverTargets(
     if (owned.has(p.id)) continue;
     if (!(slots[p.pos] || FLEXIBLE.includes(p.pos))) continue;
     const incumbent = bar.get(p.pos) ?? null;
+    // Already have one of these? Then there is nothing here worth a claim.
+    if (incumbent && ONLY_IF_EMPTY.includes(p.pos)) continue;
     // Nobody at that position yet: the whole projection is the gain.
     const gain = incumbent ? p.projection - incumbent.projection : p.projection;
     if (gain < minGain) continue;

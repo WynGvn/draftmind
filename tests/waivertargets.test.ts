@@ -107,3 +107,26 @@ test('a star who is rostered is not offered, however good he is', () => {
   const t = waiverTargets(roster, free, SLOTS);
   assert.deepEqual(t.map((x) => x.player.id), ['spare']);
 });
+
+test('a kicker you already have is never replaced by another kicker', () => {
+  const roster: TargetPlayer[] = [
+    { id: 'k1', name: 'Cam Little', pos: 'K', team: 'JAX', projection: 8 },
+    { id: 'rb1', name: 'Weak Back', pos: 'RB', team: 'NYJ', projection: 6 },
+  ];
+  const available: TargetPlayer[] = [
+    { id: 'k2', name: 'Better Kicker', pos: 'K', team: 'BAL', projection: 11 },
+    { id: 'rb2', name: 'Better Back', pos: 'RB', team: 'DET', projection: 12 },
+  ];
+  const slots = { QB: 1, RB: 2, WR: 2, TE: 1, FLEX: 1, K: 1, DEF: 1 };
+  const out = waiverTargets(roster, available, slots);
+  // The kicker projects three points better and is still not advice.
+  assert.ok(!out.some((t) => t.pos === 'K'), 'should not suggest a kicker over an existing one');
+  assert.ok(out.some((t) => t.player.id === 'rb2'), 'should still suggest the running back');
+});
+
+test('a kicker is suggested when the slot is empty', () => {
+  const roster: TargetPlayer[] = [{ id: 'rb1', name: 'A Back', pos: 'RB', team: 'NYJ', projection: 12 }];
+  const available: TargetPlayer[] = [{ id: 'k2', name: 'Some Kicker', pos: 'K', team: 'BAL', projection: 9 }];
+  const out = waiverTargets(roster, available, { QB: 1, RB: 2, WR: 2, TE: 1, FLEX: 1, K: 1, DEF: 1 });
+  assert.ok(out.some((t) => t.pos === 'K'), 'an unfilled kicker slot is a lineup you cannot field');
+});
