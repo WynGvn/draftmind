@@ -146,8 +146,8 @@ export default function PickupsScreen() {
           <H2>{league ? league.name : 'Start with your team'}</H2>
           <Text style={[styles.text, { marginTop: 6, lineHeight: 20 }]}>
             {league
-              ? 'Your league is connected, so these are the players nobody has rostered — not a guess at who might be free. Figures are points for the rest of the season.'
-              : 'Screenshot your roster and this works out who is worth a claim — measured against the weakest man currently in your starting lineup, not against a league-wide leaderboard. Figures are points for the rest of the season.'}
+              ? 'Your league is connected, so these are the players nobody has rostered — not a guess at who might be free. Figures are points a week, and what that is worth in wins.'
+              : 'Screenshot your roster and this works out who is worth a claim — measured against the weakest man currently in your starting lineup, not against a league-wide leaderboard. Figures are points a week, and what that is worth in wins.'}
           </Text>
           {!league && !loadingLeague && (
             <>
