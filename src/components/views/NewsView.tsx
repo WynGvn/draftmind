@@ -216,21 +216,22 @@ export function NewsView({ tabs = ['headlines', 'opportunity', 'adds', 'drops', 
 
         {tab === 'opportunity' &&
           nextUp.map((o) => (
-            <View key={o.player.id}>
-              <PlayerRow
-                player={o.player}
-                secondary={{ label: 'usually', value: o.usual.toFixed(1) }}
-                primary={{ label: 'this week', value: o.pts.toFixed(1) }}
-                onPress={() => router.push({ pathname: '/player/[id]', params: { id: o.player.id } })}
-              />
-              <Text style={[styles.muted, { paddingHorizontal: 14, paddingBottom: 10, marginTop: -4 }]}>
-                <Text style={{ fontFamily: FONT, color: colors.accent, fontWeight: '800' }}>{o.role}. </Text>
-                <Text style={{ fontFamily: FONT, color: colors.text, fontWeight: '600' }}>
-                  Filling in for {o.causes.map((c) => `${c.name} (${c.injury})`).join(' and ')}.{' '}
+            <PlayerRow
+              key={o.player.id}
+              player={o.player}
+              secondary={{ label: 'usually', value: o.usual.toFixed(1) }}
+              primary={{ label: 'this week', value: o.pts.toFixed(1) }}
+              onPress={() => router.push({ pathname: '/player/[id]', params: { id: o.player.id } })}
+              below={
+                <Text style={[styles.muted, { marginTop: 5, lineHeight: 18 }]}>
+                  <Text style={{ fontFamily: FONT, color: colors.accent, fontWeight: '700' }}>{o.role}. </Text>
+                  <Text style={{ fontFamily: FONT, color: colors.text, fontWeight: '600' }}>
+                    Filling in for {o.causes.map((c) => `${c.name} (${c.injury})`).join(' and ')}.{' '}
+                  </Text>
+                  {o.notes.join(' ')}
                 </Text>
-                {o.notes.join(' ')}
-              </Text>
-            </View>
+              }
+            />
           ))}
         {tab === 'opportunity' && nextUp.length === 0 && (
           <Text style={[styles.muted, { padding: 20, textAlign: 'center' }]}>

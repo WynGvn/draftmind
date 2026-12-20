@@ -6,7 +6,7 @@ import { FONT } from '@/components/typography';
 import { SportIcon } from '@/components/sport/common';
 import { colors, radius, Rule, styles } from '@/components/ui';
 import { SPORTS, type SportId } from '@/lib/sports';
-import { Logo } from '@/components/Logo';
+import { FieldMark } from '@/components/FieldMark';
 
 /**
  * The top of Home for every sport: the app name, one sport switch, one line of
@@ -22,7 +22,7 @@ export function AppHeader({ sport, subtitle, onSearch, bg }: { sport: SportId; s
       ))}
       <View style={[styles.row, { justifyContent: 'space-between' }]}>
         <View style={styles.row}>
-          <Logo size={27} style={{ marginRight: 8 }} />
+          <FieldMark size={25} style={{ marginRight: 9 }} />
           <Text style={{ fontFamily: FONT, color: '#FFFFFF', fontSize: 22, fontWeight: '800', letterSpacing: -0.5 }}>Fantasy Scout</Text>
         </View>
         <Pressable

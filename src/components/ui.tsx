@@ -316,8 +316,10 @@ export const styles = StyleSheet.create({
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: 16,
-    marginBottom: space.lg,
+    // Pulled back in. Loosening these was the fix for "crowded" and it went too far:
+    // air between cards reads as structure, air inside one just reads as a gap.
+    padding: 13,
+    marginBottom: space.md,
   },
   /** A surface that holds hairline-separated rows: the board. */
   board: {

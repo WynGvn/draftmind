@@ -143,7 +143,7 @@ function HomeScreen() {
         matters is set big enough to take in without stopping to look for it.
       */}
       <View style={{ marginTop: -26, marginBottom: 2 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: 16, marginBottom: 10 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: 16, marginBottom: 8 }}>
           <Text style={{ fontFamily: FONT, fontSize: 18, fontWeight: '700', color: colors.text, letterSpacing: -0.2 }}>
             {inSeason ? "This week's edge" : 'Draft prep'}
           </Text>
@@ -177,7 +177,7 @@ function HomeScreen() {
                   width: EDGE_CARD,
                   backgroundColor: pressed ? colors.cardAlt : colors.card,
                   borderRadius: radius.lg,
-                  padding: 14,
+                  padding: 13,
                   overflow: 'hidden',
                 })}
               >
@@ -185,13 +185,13 @@ function HomeScreen() {
                     the whole card, so the colour marks the kind of news without boxing
                     it in. */}
                 <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 3, backgroundColor: e.color }} />
-                <View style={[styles.row, { marginBottom: 10 }]}>
+                <View style={[styles.row, { marginBottom: 7 }]}>
                   <Ionicons name={e.icon} size={13} color={e.color} />
                   <Text style={{ fontFamily: FONT, color: e.color, fontWeight: '700', fontSize: 11.5, marginLeft: 5, letterSpacing: 0.2 }}>
                     {e.label}
                   </Text>
                 </View>
-                <View style={{ flexDirection: 'row', alignItems: 'baseline', marginBottom: 9 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'baseline', marginBottom: 6 }}>
                   <Text style={{ fontFamily: FONT, fontSize: 34, fontWeight: '800', color: colors.text, letterSpacing: -0.8 }}>
                     {e.value}
                   </Text>
@@ -201,7 +201,7 @@ function HomeScreen() {
                     </Text>
                   )}
                 </View>
-                <View style={[styles.row, { marginBottom: 8 }]}>
+                <View style={[styles.row, { marginBottom: 6 }]}>
                   <Headshot player={e.player} size={34} />
                   <View style={{ flex: 1, marginLeft: 9 }}>
                     <Text style={{ fontFamily: FONT, color: colors.text, fontWeight: '600', fontSize: 14.5 }} numberOfLines={1}>
@@ -225,7 +225,7 @@ function HomeScreen() {
       <LeagueConnect settings={settings} />
 
       {/* Quick links */}
-      <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 16, marginTop: 16 }}>
+      <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 16, marginTop: 12 }}>
         {QUICK.map((q) => (
           <Pressable
             key={q.label}
@@ -237,7 +237,7 @@ function HomeScreen() {
               // so the widest label ("Report Card") pushed the last tile off-screen.
               minWidth: 0,
               alignItems: 'center',
-              paddingVertical: 14,
+              paddingVertical: 12,
               borderRadius: radius.lg,
               backgroundColor: colors.card,
               borderWidth: 1,
@@ -248,7 +248,7 @@ function HomeScreen() {
             <View style={iconTile(q.color, 42)}>
               <Ionicons name={q.icon} size={21} color={q.color} />
             </View>
-            <Text style={{ fontFamily: FONT, color: colors.text, fontSize: 12, fontWeight: '700', marginTop: 7 }} numberOfLines={1}>
+            <Text style={{ fontFamily: FONT, color: colors.text, fontSize: 12, fontWeight: '700', marginTop: 6 }} numberOfLines={1}>
               {q.label}
             </Text>
           </Pressable>

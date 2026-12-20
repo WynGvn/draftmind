@@ -20,6 +20,15 @@ interface Props {
   /** Weeks in the window where he has no game. */
   byeWeeks?: number[];
   /**
+   * An explanation that belongs to this player, drawn inside the row.
+   *
+   * It has to live in here rather than beside the row, because the row owns the line
+   * that separates it from the next one. Anything rendered after the row lands on the
+   * far side of that line, which makes it read as a caption for the wrong player — the
+   * list says "Bucky Irving" and then, under the rule, a sentence about somebody else.
+   */
+  below?: React.ReactNode;
+  /**
    * Show his photo in place of the position chip.
    *
    * The headshot already carries his position in the colour of its border, so showing
@@ -44,7 +53,7 @@ interface Props {
  * row with one stood a different height from a row with none. Colour alone separates
  * them now, and every row is exactly three lines tall.
  */
-export const PlayerRow = memo(function PlayerRow({ player, index, primary, secondary, onPress, right, newsCount, note, byeWeeks, photo }: Props) {
+export const PlayerRow = memo(function PlayerRow({ player, index, primary, secondary, onPress, right, newsCount, note, byeWeeks, photo, below }: Props) {
   const injury = player.injury?.trim() || null;
   // Out and doubtful are decisions; questionable is a thing to keep an eye on.
   const injuryColor = injury && /out|ir|pup|sus|doubt/i.test(injury) ? colors.danger : colors.warn;
@@ -73,12 +82,7 @@ export const PlayerRow = memo(function PlayerRow({ player, index, primary, secon
       accessibilityLabel={spoken}
       style={({ pressed }) => [
         {
-          flexDirection: 'row',
-          alignItems: 'center',
-          // Rows were 10pt tall-ish and butted together, which is what "crowded" means
-          // on a list of twenty. Letting each row breathe costs a couple of names off
-          // the first screen and makes the one you are looking for findable.
-          paddingVertical: 13,
+          paddingVertical: 11,
           paddingHorizontal: 16,
           borderBottomWidth: 1,
           borderBottomColor: colors.border,
@@ -86,6 +90,7 @@ export const PlayerRow = memo(function PlayerRow({ player, index, primary, secon
         },
       ]}
     >
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
       {index !== undefined && (
         <Text style={{ fontFamily: FONT, color: colors.muted, width: 28, fontVariant: ['tabular-nums'], fontSize: 13 }}>{index}</Text>
       )}
@@ -137,7 +142,9 @@ export const PlayerRow = memo(function PlayerRow({ player, index, primary, secon
           )}
         </View>
       )}
-      {right}
+        {right}
+      </View>
+      {below}
     </Pressable>
   );
 });
