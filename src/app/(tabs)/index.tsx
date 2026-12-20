@@ -129,7 +129,6 @@ function HomeScreen() {
     >
       <AppHeader
         sport="nfl"
-        bg={colors.brand}
         subtitle={subtitle}
         onSearch={() => router.navigate(withStamp({ pathname: '/players', params: { focus: '1' } }))}
       />
@@ -165,7 +164,13 @@ function HomeScreen() {
             decelerationRate="fast"
             snapToInterval={EDGE_CARD + 11}
             snapToAlignment="start"
-            contentContainerStyle={{ paddingHorizontal: 16, gap: 11 }}
+            /*
+              Cards hug their own content. A horizontal list stretches every child to the
+              tallest one by default, so a card whose reason runs to one line was being
+              padded out to match a card whose reason ran to two — which showed up as a
+              pocket of dead space under the short ones.
+            */
+            contentContainerStyle={{ paddingHorizontal: 16, gap: 11, alignItems: 'flex-start' }}
           >
             {edges.map((e) => (
               <Pressable
@@ -212,7 +217,7 @@ function HomeScreen() {
                     </Text>
                   </View>
                 </View>
-                <Text style={{ fontFamily: FONT, color: colors.textSoft, fontSize: 12.5, lineHeight: 17.5 }} numberOfLines={3}>
+                <Text style={{ fontFamily: FONT, color: colors.textSoft, fontSize: 12.5, lineHeight: 17 }} numberOfLines={2}>
                   {e.reason}
                 </Text>
               </Pressable>

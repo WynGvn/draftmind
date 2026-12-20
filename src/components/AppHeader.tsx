@@ -6,23 +6,22 @@ import { FONT } from '@/components/typography';
 import { SportIcon } from '@/components/sport/common';
 import { colors, radius, Rule, styles } from '@/components/ui';
 import { SPORTS, type SportId } from '@/lib/sports';
-import { FieldMark } from '@/components/FieldMark';
+import { FieldBackdrop, TURF } from '@/components/FieldBackdrop';
+import { Logo } from '@/components/Logo';
 
 /**
  * The top of Home for every sport: the app name, one sport switch, one line of
  * context and the search bar. League settings live in My Team.
  */
-export function AppHeader({ sport, subtitle, onSearch, bg }: { sport: SportId; subtitle?: string; onSearch: () => void; bg: string }) {
+export function AppHeader({ sport, subtitle, onSearch }: { sport: SportId; subtitle?: string; onSearch: () => void }) {
   const insets = useSafeAreaInsets();
   const s = SPORTS[sport];
   return (
-    <View style={{ backgroundColor: bg, paddingTop: insets.top + 12, paddingHorizontal: 16, paddingBottom: 52, overflow: 'hidden' }}>
-      {[0, 1, 2, 3, 4, 5].map((i) => (
-        <View key={i} style={{ position: 'absolute', top: 0, bottom: 0, left: 24 + i * 72, width: 1, backgroundColor: 'rgba(255,255,255,0.07)' }} />
-      ))}
+    <View style={{ backgroundColor: TURF, paddingTop: insets.top + 12, paddingHorizontal: 16, paddingBottom: 52, overflow: 'hidden' }}>
+      <FieldBackdrop />
       <View style={[styles.row, { justifyContent: 'space-between' }]}>
         <View style={styles.row}>
-          <FieldMark size={25} style={{ marginRight: 9 }} />
+          <Logo size={27} style={{ marginRight: 9 }} />
           <Text style={{ fontFamily: FONT, color: '#FFFFFF', fontSize: 22, fontWeight: '800', letterSpacing: -0.5 }}>Fantasy Scout</Text>
         </View>
         <Pressable
