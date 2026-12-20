@@ -140,7 +140,7 @@ export function SportDraft() {
         ) : (
           <View style={{ flex: 1 }}>
             <View style={{ padding: 12, backgroundColor: done ? colors.card : myTurn ? colors.brand : colors.card, borderBottomWidth: 1, borderBottomColor: colors.border }}>
-              <Text style={{ fontFamily: FONT, fontWeight: '900', fontSize: 16, color: myTurn ? colors.onAccent : colors.text }}>
+              <Text style={{ fontFamily: FONT, fontWeight: '800', fontSize: 16, color: myTurn ? colors.onAccent : colors.text }}>
                 {done ? 'Draft complete' : myTurn ? `You're on the clock · pick ${nextPick}` : `Team ${onClock} is picking… (pick ${nextPick})`}
               </Text>
               <Text style={{ fontFamily: FONT, color: myTurn ? 'rgba(255,255,255,0.85)' : colors.muted, fontSize: 12 }}>
@@ -151,7 +151,7 @@ export function SportDraft() {
               <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 40 }}>
                 <Card style={{ alignItems: 'center', borderColor: GRADE_COLOR[result.grade], borderWidth: 2 }}>
                   <Text style={styles.muted}>Your draft grade</Text>
-                  <Text style={{ fontFamily: FONT, fontSize: 60, fontWeight: '900', color: GRADE_COLOR[result.grade] }}>{result.grade}</Text>
+                  <Text style={{ fontFamily: FONT, fontSize: 60, fontWeight: '800', color: GRADE_COLOR[result.grade] }}>{result.grade}</Text>
                   <Text style={styles.text}>{result.rank} of {result.of} teams · {result.points.toLocaleString()} projected starter points</Text>
                 </Card>
                 {result.strengths.map((s) => <Text key={s} style={[styles.text, { marginBottom: 6 }]}>✓ {s}</Text>)}

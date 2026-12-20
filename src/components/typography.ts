@@ -1,35 +1,39 @@
 /**
  * The app's typeface.
  *
- * One family, five weights. Archivo is a grotesque with sturdy, even numerals and a
- * tabular figure set, which is what a stats app needs: in a column of points, every
- * digit has to occupy the same width or the numbers stop lining up. Five static cuts
- * come to 600 KB, where Inter's four would have been over 1 MB — and the site gets
- * installed on phones, so weight matters.
+ * One family, five weights. Rubik is a grotesque with slightly rounded terminals, which
+ * is the whole reason it is here: it reads as friendly without reading as a toy, and an
+ * app somebody opens on a Sunday afternoon should not feel like a spreadsheet. Its
+ * numerals are even-width, which a stats app needs — in a column of points every digit
+ * has to occupy the same space or the numbers stop lining up.
  *
- * Every face is registered under the single family name `Archivo`, so any style that
- * sets `fontWeight` picks the right cut on its own and no screen has to name a face.
+ * It replaced Archivo, which was a reasonable grotesque and completely anonymous. The
+ * lettering is the quietest way an app has of sounding like itself, and the previous
+ * face was not saying anything.
+ *
+ * Every face is registered under the single family name `Rubik`, so any style that sets
+ * `fontWeight` picks the right cut on its own and no screen has to name a face.
  */
-import { Archivo_400Regular } from '@expo-google-fonts/archivo/400Regular';
-import { Archivo_600SemiBold } from '@expo-google-fonts/archivo/600SemiBold';
-import { Archivo_700Bold } from '@expo-google-fonts/archivo/700Bold';
-import { Archivo_800ExtraBold } from '@expo-google-fonts/archivo/800ExtraBold';
-import { Archivo_900Black } from '@expo-google-fonts/archivo/900Black';
+import { Rubik_400Regular } from '@expo-google-fonts/rubik/400Regular';
+import { Rubik_500Medium } from '@expo-google-fonts/rubik/500Medium';
+import { Rubik_600SemiBold } from '@expo-google-fonts/rubik/600SemiBold';
+import { Rubik_700Bold } from '@expo-google-fonts/rubik/700Bold';
+import { Rubik_800ExtraBold } from '@expo-google-fonts/rubik/800ExtraBold';
 import type { FontFamilyDefinition } from 'expo-font';
 
 /** The family name every style refers to. */
-export const FONT = 'Archivo';
+export const FONT = 'Rubik';
 
 /** Passed to `useFonts` in the root layout. Every weight the app styles with. */
 export const FONT_FACES: FontFamilyDefinition[] = [
   {
     fontFamily: FONT,
     fontDefinitions: [
-      { path: Archivo_400Regular, weight: 400 },
-      { path: Archivo_600SemiBold, weight: 600 },
-      { path: Archivo_700Bold, weight: 700 },
-      { path: Archivo_800ExtraBold, weight: 800 },
-      { path: Archivo_900Black, weight: 900 },
+      { path: Rubik_400Regular, weight: 400 },
+      { path: Rubik_500Medium, weight: 500 },
+      { path: Rubik_600SemiBold, weight: 600 },
+      { path: Rubik_700Bold, weight: 700 },
+      { path: Rubik_800ExtraBold, weight: 800 },
     ],
   },
 ];

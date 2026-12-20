@@ -63,7 +63,7 @@ export function TradeView() {
 
         {result ? (
           <Card style={{ marginTop: 8, borderColor: result.verdict === 'win' ? colors.good : result.verdict === 'lose' ? colors.danger : colors.border, borderWidth: 2 }}>
-            <Text style={{ fontFamily: FONT, fontSize: 24, fontWeight: '900', color: result.verdict === 'win' ? colors.good : result.verdict === 'lose' ? colors.danger : colors.text }}>
+            <Text style={{ fontFamily: FONT, fontSize: 24, fontWeight: '800', color: result.verdict === 'win' ? colors.good : result.verdict === 'lose' ? colors.danger : colors.text }}>
               {result.headline}
             </Text>
             <CompareBar give={result.give.total} get={result.get.total} />

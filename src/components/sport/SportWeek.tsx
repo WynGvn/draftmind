@@ -61,7 +61,7 @@ export function SportStartSit() {
                     sub={inSeason ? `${p.week.games} ${p.week.games === 1 ? sport.periodLabel : plural(sport.periodLabel)}${p.week.opp.length ? `: ${p.week.opp.join(', ')}` : ''}` : `${pts(p.projPerGame)} per ${sport.periodLabel}`}
                     right={
                       <View style={{ alignItems: 'flex-end' }}>
-                        <Text style={{ fontFamily: FONT, fontWeight: '900', fontSize: 17, color: colors.text }}>{pts(v)}</Text>
+                        <Text style={{ fontFamily: FONT, fontWeight: '800', fontSize: 17, color: colors.text }}>{pts(v)}</Text>
                         <Text style={{ fontFamily: FONT, color, fontWeight: '800', fontSize: 12 }}>{verdict}</Text>
                       </View>
                     }

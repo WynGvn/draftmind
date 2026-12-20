@@ -343,7 +343,7 @@ function Report({ saved, onChange, onSwitch }: { saved: SavedTeam; onChange: () 
       <Card style={{ alignItems: 'center', borderColor: GRADE_COLOR[report.grade], borderWidth: 2 }}>
         <Text style={styles.muted}>{saved.leagueName ? `${saved.leagueName} · ` : ''}{sport.name}</Text>
         <Text style={[styles.h2, { marginTop: 4 }]}>{name}</Text>
-        <Text style={{ fontFamily: FONT, fontSize: 64, fontWeight: '900', color: GRADE_COLOR[report.grade], lineHeight: 72 }}>{report.grade}</Text>
+        <Text style={{ fontFamily: FONT, fontSize: 64, fontWeight: '800', color: GRADE_COLOR[report.grade], lineHeight: 72 }}>{report.grade}</Text>
         <Text style={[styles.text, { textAlign: 'center' }]}>
           {report.rank ? `${report.rank} of ${report.of} teams · ` : ''}
           {report.points.toLocaleString()} projected starter points {data!.phase === 'in season' ? 'for the rest of the season' : 'next season'}
@@ -381,7 +381,7 @@ function Report({ saved, onChange, onSwitch }: { saved: SavedTeam; onChange: () 
         {report.groups.map((g) => (
           <View key={g.pos} style={{ flexGrow: 1, minWidth: 70, backgroundColor: colors.card, borderRadius: 12, borderWidth: 1, borderColor: colors.border, padding: 10, alignItems: 'center' }}>
             <Text style={{ fontFamily: FONT, color: colors.muted, fontWeight: '700' }}>{g.pos}</Text>
-            <Text style={{ fontFamily: FONT, fontSize: 26, fontWeight: '900', color: GRADE_COLOR[g.grade] }}>{g.grade}</Text>
+            <Text style={{ fontFamily: FONT, fontSize: 26, fontWeight: '800', color: GRADE_COLOR[g.grade] }}>{g.grade}</Text>
           </View>
         ))}
       </View>
@@ -474,7 +474,7 @@ export function SportTrade() {
           <Side title="You get" ids={get} set={setGet} which="get" />
           {result ? (
             <Card style={{ borderColor: color, borderWidth: 2 }}>
-              <Text style={{ fontFamily: FONT, fontSize: 28, fontWeight: '900', color }}>{result.verdict}</Text>
+              <Text style={{ fontFamily: FONT, fontSize: 28, fontWeight: '800', color }}>{result.verdict}</Text>
               <Text style={[styles.text, { marginTop: 4 }]}>{result.summary}</Text>
               <Text style={[styles.muted, { marginTop: 6 }]}>Value over replacement: you give {result.give}, you get {result.get}. Extra players in a deal count less because they take roster spots.</Text>
             </Card>

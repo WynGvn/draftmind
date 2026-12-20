@@ -131,7 +131,7 @@ export function SportHome() {
                         <Text style={styles.muted} numberOfLines={1}>{e.reason}</Text>
                       </View>
                       <View style={{ alignItems: 'flex-end', marginLeft: 8 }}>
-                        <Text style={{ fontFamily: FONT, fontSize: 20, fontWeight: '900', color: colors.text }}>{e.value}</Text>
+                        <Text style={{ fontFamily: FONT, fontSize: 20, fontWeight: '800', color: colors.text }}>{e.value}</Text>
                         <Text style={{ fontFamily: FONT, color: colors.muted, fontSize: 11 }}>{e.unit}</Text>
                       </View>
                     </Pressable>

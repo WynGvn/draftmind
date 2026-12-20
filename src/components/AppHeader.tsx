@@ -23,7 +23,7 @@ export function AppHeader({ sport, subtitle, onSearch, bg }: { sport: SportId; s
       <View style={[styles.row, { justifyContent: 'space-between' }]}>
         <View style={styles.row}>
           <Logo size={27} style={{ marginRight: 8 }} />
-          <Text style={{ fontFamily: FONT, color: '#FFFFFF', fontSize: 22, fontWeight: '900', letterSpacing: -0.5 }}>Fantasy Scout</Text>
+          <Text style={{ fontFamily: FONT, color: '#FFFFFF', fontSize: 22, fontWeight: '800', letterSpacing: -0.5 }}>Fantasy Scout</Text>
         </View>
         <Pressable
           onPress={() => router.push('/start')}

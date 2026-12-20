@@ -24,6 +24,9 @@ type IconName = React.ComponentProps<typeof Ionicons>['name'];
 const withStamp = (to: Href): Href =>
   typeof to === 'string' ? to : { ...to, params: { ...(to.params ?? {}), t: String(Date.now()) } };
 
+/** Deck card width. Narrow enough that the next card peeks and the swipe is obvious. */
+const EDGE_CARD = 258;
+
 const QUICK: { label: string; icon: IconName; color: string; to: Href }[] = [
   { label: 'Start / Sit', icon: 'checkmark-circle', color: '#189BC4', to: { pathname: '/week', params: { view: 'startsit' } } },
   { label: 'Pickups', icon: 'trending-up', color: '#12A76B', to: { pathname: '/pickups' } },
@@ -131,42 +134,91 @@ function HomeScreen() {
         onSearch={() => router.navigate(withStamp({ pathname: '/players', params: { focus: '1' } }))}
       />
 
-      {/* This week's edge */}
-      <View style={{ marginTop: -34, marginHorizontal: 16, backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.border, paddingTop: 14, shadowColor: '#000000', shadowOpacity: 0.4, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 4 }}>
-        <Text style={{ fontFamily: FONT, fontSize: 18, fontWeight: '800', color: colors.text, paddingHorizontal: 16, marginBottom: 4 }}>
-          {inSeason ? "This week's edge" : 'Draft prep'}
-        </Text>
-        {edges.length === 0 && (
-          <Text style={[styles.muted, { padding: 16 }]}>{loading ? 'Loading the latest players…' : 'Pull down to refresh.'}</Text>
-        )}
-        {edges.map((e, i) => (
-          <Pressable
-            key={e.key}
-            onPress={() => router.push({ pathname: '/player/[id]', params: { id: e.player.id } })}
-            accessibilityRole="button"
-            accessibilityLabel={`${e.label}: ${e.player.name}. ${e.reason}`}
-            style={({ pressed }) => [
-              styles.row,
-              { paddingHorizontal: 16, paddingVertical: 12, borderTopWidth: i ? 1 : 0, borderTopColor: colors.border, backgroundColor: pressed ? colors.cardAlt : 'transparent' },
-            ]}
+      {/*
+        This week's edge.
+
+        It used to be four rows stacked in one box, which meant four reasons competing
+        for the same glance and every one of them truncated to a line. A deck gives each
+        read the room to say what it is and why it is on screen, and the number that
+        matters is set big enough to take in without stopping to look for it.
+      */}
+      <View style={{ marginTop: -26, marginBottom: 2 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: 16, marginBottom: 10 }}>
+          <Text style={{ fontFamily: FONT, fontSize: 18, fontWeight: '700', color: colors.text, letterSpacing: -0.2 }}>
+            {inSeason ? "This week's edge" : 'Draft prep'}
+          </Text>
+          {edges.length > 1 && (
+            <Text style={{ fontFamily: FONT, fontSize: 12, color: colors.muted, fontWeight: '500' }}>
+              {edges.length} reads · swipe
+            </Text>
+          )}
+        </View>
+
+        {edges.length === 0 ? (
+          <View style={{ marginHorizontal: 16, backgroundColor: colors.card, borderRadius: radius.lg, padding: 16 }}>
+            <Text style={styles.muted}>{loading ? 'Loading the latest players…' : 'Pull down to refresh.'}</Text>
+          </View>
+        ) : (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            decelerationRate="fast"
+            snapToInterval={EDGE_CARD + 11}
+            snapToAlignment="start"
+            contentContainerStyle={{ paddingHorizontal: 16, gap: 11 }}
           >
-            <Headshot player={e.player} size={46} />
-            <View style={{ flex: 1, marginLeft: 12 }}>
-              <View style={styles.row}>
-                <Ionicons name={e.icon} size={13} color={e.color} />
-                <Text style={{ fontFamily: FONT, color: e.color, fontWeight: '800', fontSize: 12, marginLeft: 4 }}>{e.label}</Text>
-              </View>
-              <Text style={{ fontFamily: FONT, color: colors.text, fontWeight: '700', fontSize: 16, marginTop: 1 }} numberOfLines={1}>
-                {e.player.name} <Text style={{ fontFamily: FONT, color: colors.muted, fontWeight: '600', fontSize: 13 }}>{e.player.pos === 'DEF' ? 'DEF' : `${e.player.pos} ${e.player.team ?? 'FA'}`}</Text>
-              </Text>
-              <Text style={styles.muted} numberOfLines={1}>{e.reason}</Text>
-            </View>
-            <View style={{ alignItems: 'flex-end', marginLeft: 8 }}>
-              <Text style={{ fontFamily: FONT, fontSize: 18, fontWeight: '900', color: colors.text }}>{e.value}</Text>
-              {!!e.unit && <Text style={{ fontFamily: FONT, fontSize: 11, color: colors.muted }}>{e.unit}</Text>}
-            </View>
-          </Pressable>
-        ))}
+            {edges.map((e) => (
+              <Pressable
+                key={e.key}
+                onPress={() => router.push({ pathname: '/player/[id]', params: { id: e.player.id } })}
+                accessibilityRole="button"
+                accessibilityLabel={`${e.label}: ${e.player.name}. ${e.reason}`}
+                style={({ pressed }) => ({
+                  width: EDGE_CARD,
+                  backgroundColor: pressed ? colors.cardAlt : colors.card,
+                  borderRadius: radius.lg,
+                  padding: 14,
+                  overflow: 'hidden',
+                })}
+              >
+                {/* The category reads as a coloured edge rather than an outline around
+                    the whole card, so the colour marks the kind of news without boxing
+                    it in. */}
+                <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 3, backgroundColor: e.color }} />
+                <View style={[styles.row, { marginBottom: 10 }]}>
+                  <Ionicons name={e.icon} size={13} color={e.color} />
+                  <Text style={{ fontFamily: FONT, color: e.color, fontWeight: '700', fontSize: 11.5, marginLeft: 5, letterSpacing: 0.2 }}>
+                    {e.label}
+                  </Text>
+                </View>
+                <View style={{ flexDirection: 'row', alignItems: 'baseline', marginBottom: 9 }}>
+                  <Text style={{ fontFamily: FONT, fontSize: 34, fontWeight: '800', color: colors.text, letterSpacing: -0.8 }}>
+                    {e.value}
+                  </Text>
+                  {!!e.unit && (
+                    <Text style={{ fontFamily: FONT, fontSize: 11.5, color: colors.muted, marginLeft: 6, fontWeight: '500' }}>
+                      {e.unit}
+                    </Text>
+                  )}
+                </View>
+                <View style={[styles.row, { marginBottom: 8 }]}>
+                  <Headshot player={e.player} size={34} />
+                  <View style={{ flex: 1, marginLeft: 9 }}>
+                    <Text style={{ fontFamily: FONT, color: colors.text, fontWeight: '600', fontSize: 14.5 }} numberOfLines={1}>
+                      {e.player.name}
+                    </Text>
+                    <Text style={{ fontFamily: FONT, color: colors.muted, fontWeight: '500', fontSize: 11.5 }} numberOfLines={1}>
+                      {e.player.pos === 'DEF' ? 'DEF' : `${e.player.pos} · ${e.player.team ?? 'FA'}`}
+                    </Text>
+                  </View>
+                </View>
+                <Text style={{ fontFamily: FONT, color: colors.textSoft, fontSize: 12.5, lineHeight: 17.5 }} numberOfLines={3}>
+                  {e.reason}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        )}
       </View>
 
       {/* The one setting that makes every other number on this screen right. */}

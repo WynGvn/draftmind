@@ -40,7 +40,7 @@ export default function StartScreen() {
           ))}
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <Logo size={38} />
-            <Text style={{ fontFamily: FONT, color: '#FFFFFF', fontSize: 30, fontWeight: '900', marginLeft: 10, letterSpacing: -0.5 }}>Fantasy Scout</Text>
+            <Text style={{ fontFamily: FONT, color: '#FFFFFF', fontSize: 30, fontWeight: '800', marginLeft: 10, letterSpacing: -0.5 }}>Fantasy Scout</Text>
           </View>
           <Text style={{ fontFamily: FONT, color: 'rgba(255,255,255,0.85)', fontSize: 16, marginTop: 8, lineHeight: 22 }}>
             Pick your sport. Stats, news, projections, start/sit, trades, report cards and mock drafts follow your choice.

@@ -190,8 +190,8 @@ function CompareRow({
           </Text>
         </View>
         <View style={{ alignItems: 'flex-end', marginRight: 10 }}>
-          <Text style={{ fontFamily: FONT, fontWeight: '900', fontSize: 18, color: colors.text }}>{(result?.adjusted ?? 0).toFixed(1)}</Text>
-          {!!label && <Text style={{ fontFamily: FONT, fontWeight: '900', fontSize: 13, color }}>{label}</Text>}
+          <Text style={{ fontFamily: FONT, fontWeight: '800', fontSize: 18, color: colors.text }}>{(result?.adjusted ?? 0).toFixed(1)}</Text>
+          {!!label && <Text style={{ fontFamily: FONT, fontWeight: '800', fontSize: 13, color }}>{label}</Text>}
         </View>
         <Pressable onPress={onRemove} accessibilityRole="button" accessibilityLabel={`Remove ${player.name}`} hitSlop={10}>
           <Ionicons name="close-circle" size={22} color={colors.muted} />

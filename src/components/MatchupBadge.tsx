@@ -23,7 +23,7 @@ export const VERDICT_COLORS: Record<Verdict, string> = {
 export function GradeBadge({ grade }: { grade: PlayerMatchup['grade'] }) {
   return (
     <View style={{ width: 30, height: 30, borderRadius: 8, backgroundColor: GRADE_COLORS[grade], alignItems: 'center', justifyContent: 'center' }}>
-      <Text style={{ fontFamily: FONT, color: colors.onAccent, fontWeight: '900', fontSize: 16 }}>{grade}</Text>
+      <Text style={{ fontFamily: FONT, color: colors.onAccent, fontWeight: '800', fontSize: 16 }}>{grade}</Text>
     </View>
   );
 }

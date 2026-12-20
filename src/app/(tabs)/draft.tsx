@@ -414,7 +414,7 @@ function Results({ draft, byId, onRestart }: { draft: DraftState; byId: Map<stri
       <ScrollView contentContainerStyle={{ padding: 14 }}>
         <Card style={{ alignItems: 'center', borderColor: colors.accentDim }}>
           <Text style={styles.muted}>Your draft grade</Text>
-          <Text style={{ fontFamily: FONT, color: colors.accent, fontSize: 56, fontWeight: '900' }}>{grade}</Text>
+          <Text style={{ fontFamily: FONT, color: colors.accent, fontSize: 56, fontWeight: '800' }}>{grade}</Text>
           <Text style={styles.text}>
             #{mine.rank} of {draft.settings.teams} · {mine.points.toFixed(0)} projected starter pts
           </Text>

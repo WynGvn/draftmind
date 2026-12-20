@@ -19,64 +19,74 @@ import type { Position } from '@/lib/types';
  */
 export const colors = {
   /**
-   * Deep navy, with blue left in it.
+   * Deep navy, close to neutral.
    *
-   * This used to be #0B131E, which is very nearly black, and a near-black field under a
-   * single bright accent is the look every generated app arrives wearing. Keeping real
-   * blue in the darkest colour is what makes a screen read as a made thing rather than
-   * an absence of light, and it gives the cards something to sit on.
+   * The field is quiet on purpose, and that is the whole thesis of this palette. The
+   * colour in a fantasy app should come from the content — team marks, player photos,
+   * a red injury tag — and an app that competes with its own content for attention is
+   * the thing that reads as designed-at-you rather than built-for-use.
    */
-  bg: '#0D1524',
-  /**
-   * Elevated slate. Now 1.42:1 against the field rather than 1.13:1, so a card reads as
-   * an object in its own right instead of needing an outline to exist at all.
-   */
-  card: '#1A2538',
-  cardAlt: '#222F46',
+  bg: '#0D1522',
+  /** Elevated slate, 1.35:1 against the field: enough that a card is an object. */
+  card: '#212E49',
+  cardAlt: '#2C3B5B',
   /** Segmented-control track: a notch darker than the card so the thumb reads. */
-  track: '#131D2F',
-  border: '#2A3A55',
+  track: '#141E30',
+  border: '#32425F',
   /** For a rule that marks a real boundary rather than a row separator. */
-  borderStrong: '#35486616',
-  text: '#F8FAFC',
+  borderStrong: '#3C4D6B',
+  text: '#F0F3F8',
   /** Secondary body copy that should still read as body, not as a label. */
-  textSoft: '#CBD5E1',
-  muted: '#94A3B8',
-  /** Emerald turf: every interactive element. 7.35:1 on the bg, 6.48:1 on a card. */
-  accent: '#10B981',
-  accentDeep: '#0E9E6E',
-  accentDim: '#1E4D40',
+  textSoft: '#C6D0E0',
+  muted: '#8E9BB3',
+  /**
+   * Interactive blue: buttons, links, the tab you are on.
+   *
+   * This used to be emerald, and emerald used to mean two things at once — the brand
+   * and the app's own projections. Splitting them is the point of the change: the
+   * chrome is blue and carries no meaning beyond "you can press this", which frees
+   * every other colour on screen to say something.
+   *
+   * 6.72:1 on the field and 4.97:1 on a card, so it is safe as text and not only as a
+   * fill.
+   */
+  accent: '#5B9DFF',
+  /** Button fills, where white sits on top at 5.17:1. The bright accent would be 3.7. */
+  accentDeep: '#2563EB',
+  accentDim: '#24406E',
   /** Pale fill behind an accent glyph. */
-  accentWash: '#10B9811F',
+  accentWash: '#5B9DFF1F',
   /** The board: headers and featured surfaces, a shade off the page. */
-  brand: '#101B29',
-  brandDeep: '#070D16',
+  brand: '#141F33',
+  brandDeep: '#080E18',
   /** Ruling on the board. */
   brandLine: 'rgba(255,255,255,0.09)',
   /** Secondary text on the board. */
-  brandText: 'rgba(248,250,252,0.74)',
+  brandText: 'rgba(240,243,248,0.74)',
   /** Championship gold: the crown in the mark. One highlight, never a whole surface. */
-  gold: '#F59E0B',
+  gold: '#F2B035',
   /**
-   * The market's blue.
+   * Somebody else's price.
    *
-   * The two accents in this app say whose number you are looking at, which is the one
-   * distinction it exists to make. Emerald is Fantasy Scout's own opinion — projections,
-   * rankings, anything the app worked out. Blue is somebody else's price: a sportsbook's
-   * line, an exchange's quote. Never mix them, and never tint a market number emerald,
-   * because that would claim the app stands behind it.
+   * A sportsbook's line, an exchange's quote — a number the app is reporting rather
+   * than standing behind. It was blue, which now belongs to the chrome, so it moved to
+   * violet rather than being folded into a colour that already had a job. The
+   * distinction is worth a hue of its own: it is the difference between what Fantasy
+   * Scout thinks and what the market thinks, and blurring it would let the app take
+   * credit for a number it did not produce.
    */
-  market: '#58A6FF',
-  marketDim: '#1E3A5F',
-  marketWash: '#58A6FF1F',
+  market: '#A78BFA',
+  marketDim: '#3A2F66',
+  marketWash: '#A78BFA1F',
   /** Featured cards, a step above the page. */
-  ink: '#1A2636',
-  good: '#10A463',
-  warn: '#D17B00',
-  danger: '#E7665E',
-  info: '#4790E7',
-  /** Text and glyphs drawn on top of the accent. White would be 2.4:1; this is 7.3:1. */
-  onAccent: '#06211A',
+  ink: '#1C2740',
+  /** A gain, a number moving your way, the app's own positive read. */
+  good: '#2BC98A',
+  warn: '#E0922B',
+  danger: '#F2706A',
+  info: '#5B9DFF',
+  /** Text and glyphs drawn on top of a filled accent button. */
+  onAccent: '#FFFFFF',
   /** Shadows are tinted with the page, never neutral grey. */
   shadow: '#000000',
 };

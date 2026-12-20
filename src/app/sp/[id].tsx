@@ -43,7 +43,7 @@ export default function SportPlayerScreen() {
                 <SPhoto player={p} sport={sport} size={72} />
                 <View style={{ flex: 1, marginLeft: 12 }}>
                   <View style={styles.row}>
-                    <Text style={{ fontFamily: FONT, fontSize: 22, fontWeight: '900', color: colors.text, flexShrink: 1 }}>{p.name}</Text>
+                    <Text style={{ fontFamily: FONT, fontSize: 22, fontWeight: '800', color: colors.text, flexShrink: 1 }}>{p.name}</Text>
                     <StatusTag player={p} />
                   </View>
                   <Text style={styles.muted}>
@@ -79,7 +79,7 @@ export default function SportPlayerScreen() {
                     .map((t) => (
                       <View key={t.label} style={{ flex: 1, backgroundColor: colors.cardAlt, borderRadius: 12, padding: 10 }}>
                         <Text style={{ fontFamily: FONT, color: colors.muted, fontSize: 12, fontWeight: '700' }}>{t.label}</Text>
-                        <Text style={{ fontFamily: FONT, fontSize: 22, fontWeight: '900', color: colors.text }}>{t.value}</Text>
+                        <Text style={{ fontFamily: FONT, fontSize: 22, fontWeight: '800', color: colors.text }}>{t.value}</Text>
                         <Text style={{ fontFamily: FONT, color: colors.muted, fontSize: 11 }}>{t.sub}</Text>
                       </View>
                     ))}

@@ -511,7 +511,7 @@ function Report({ team, onChange, onSwitch }: { team: MyTeam; onChange: () => vo
       <Card style={{ alignItems: 'center', borderColor: GRADE_COLOR[o.grade], borderWidth: 2 }}>
         <Text style={styles.muted}>{league ? `${league.name} · ` : ''}{formatLabel(settings)}{hasDraft ? (mode === 'draft' ? ' · as drafted' : ' · current roster') : ''}</Text>
         <Text style={[styles.h2, { marginTop: 4 }]}>{name}</Text>
-        <Text style={{ fontFamily: FONT, fontSize: 64, fontWeight: '900', color: GRADE_COLOR[o.grade], lineHeight: 72 }}>{o.grade}</Text>
+        <Text style={{ fontFamily: FONT, fontSize: 64, fontWeight: '800', color: GRADE_COLOR[o.grade], lineHeight: 72 }}>{o.grade}</Text>
         <Text style={[styles.text, { textAlign: 'center' }]}>
           {o.rank && o.of ? `${o.rank} of ${o.of} teams · ` : ''}
           {o.points.toLocaleString()} projected starter points for the rest of the season ({gamesLeft} game{gamesLeft === 1 ? '' : 's'})
@@ -601,7 +601,7 @@ function Report({ team, onChange, onSwitch }: { team: MyTeam; onChange: () => vo
       {card.draft && (
         <Card>
           <View style={[styles.row, { marginBottom: 6 }]}>
-            <Text style={{ fontFamily: FONT, fontSize: 34, fontWeight: '900', color: GRADE_COLOR[card.draft.grade], width: 54 }}>{card.draft.grade}</Text>
+            <Text style={{ fontFamily: FONT, fontSize: 34, fontWeight: '800', color: GRADE_COLOR[card.draft.grade], width: 54 }}>{card.draft.grade}</Text>
             <View style={{ flex: 1 }}>
               <H2>Draft grade</H2>
               <Text style={styles.muted}>
@@ -642,7 +642,7 @@ function GroupTile({ g }: { g: GroupGrade }) {
   return (
     <View style={{ flexGrow: 1, minWidth: 92, backgroundColor: colors.card, borderRadius: 12, borderWidth: 1, borderColor: colors.border, padding: 10, alignItems: 'center' }}>
       <Text style={{ fontFamily: FONT, color: colors.muted, fontWeight: '700' }}>{g.pos}</Text>
-      <Text style={{ fontFamily: FONT, fontSize: 28, fontWeight: '900', color: GRADE_COLOR[g.grade] }}>{g.grade}</Text>
+      <Text style={{ fontFamily: FONT, fontSize: 28, fontWeight: '800', color: GRADE_COLOR[g.grade] }}>{g.grade}</Text>
       <Text style={{ fontFamily: FONT, color: colors.muted, fontSize: 12 }}>{g.rank && g.of ? `${g.rank} of ${g.of}` : g.score >= g.average ? 'above avg' : 'below avg'}</Text>
     </View>
   );
