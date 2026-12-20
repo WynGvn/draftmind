@@ -181,6 +181,9 @@ function HomeScreen() {
             accessibilityRole="button"
             style={({ pressed }) => ({
               flex: 1,
+              // Without this a flex child will not shrink narrower than its own text,
+              // so the widest label ("Report Card") pushed the last tile off-screen.
+              minWidth: 0,
               alignItems: 'center',
               paddingVertical: 14,
               borderRadius: radius.lg,
