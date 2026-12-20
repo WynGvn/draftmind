@@ -48,8 +48,18 @@ test('players already on the roster are not offered back', () => {
 });
 
 test('the bigger improvement leads, whatever is trending', () => {
-  const t = waiverTargets(roster, [P('small', 'RB', 12, 999999), P('big', 'RB', 15, 1)], SLOTS);
+  // The bar at RB is rb2 on 11, so these gain 3 and 4. Both clear the floor; the
+  // one everybody is adding still does not get to jump the better one.
+  const t = waiverTargets(roster, [P('small', 'RB', 14, 999999), P('big', 'RB', 15, 1)], SLOTS);
   assert.deepEqual(t.map((x) => x.player.id), ['big', 'small']);
+});
+
+test('a gain inside the projections own error is not offered at all', () => {
+  // One point better than the man he would replace. That difference is smaller than
+  // the error on either projection, so presenting it as an upgrade would be inventing
+  // a signal: it is excluded rather than ranked last.
+  const t = waiverTargets(roster, [P('noise', 'RB', 12, 999999)], SLOTS);
+  assert.deepEqual(t, [], 'a one-point edge is not information');
 });
 
 test('between equal improvements the one being added faster leads', () => {
@@ -60,6 +70,12 @@ test('between equal improvements the one being added faster leads', () => {
 test('a trivial gain is not worth a claim', () => {
   const t = waiverTargets(roster, [P('marginal', 'RB', 11.4)], SLOTS);
   assert.deepEqual(t, [], 'four tenths of a point is not advice');
+});
+
+test('the floor is the documented one, so a change to it fails loudly here', () => {
+  // 11 is the bar at RB. Exactly two points clears; a hair under does not.
+  assert.equal(waiverTargets(roster, [P('at', 'RB', 13)], SLOTS).length, 1);
+  assert.equal(waiverTargets(roster, [P('under', 'RB', 12.9)], SLOTS).length, 0);
 });
 
 test('a kicker is ignored in a lineup that does not start one', () => {
