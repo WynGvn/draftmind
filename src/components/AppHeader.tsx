@@ -4,7 +4,7 @@ import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FONT } from '@/components/typography';
 import { SportIcon } from '@/components/sport/common';
-import { colors, Rule, styles } from '@/components/ui';
+import { colors, radius, Rule, styles } from '@/components/ui';
 import { SPORTS, type SportId } from '@/lib/sports';
 import { Logo } from '@/components/Logo';
 
@@ -47,10 +47,25 @@ export function AppHeader({ sport, subtitle, onSearch, bg }: { sport: SportId; s
       <Pressable
         onPress={onSearch}
         accessibilityRole="search"
-        style={{ marginTop: 12, backgroundColor: '#FFFFFF', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 11, flexDirection: 'row', alignItems: 'center' }}
+        /*
+          A white field on a navy header was the one place the chrome shouted. Search is
+          a thing you reach for, not a thing that should reach for you, so it sits in
+          the header as a slightly lighter well rather than a white slab.
+        */
+        style={({ pressed }) => ({
+          marginTop: 12,
+          backgroundColor: pressed ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.10)',
+          borderWidth: 1,
+          borderColor: 'rgba(255,255,255,0.10)',
+          borderRadius: radius.md,
+          paddingHorizontal: 14,
+          paddingVertical: 12,
+          flexDirection: 'row',
+          alignItems: 'center',
+        })}
       >
-        <Ionicons name="search" size={18} color={colors.muted} />
-        <Text style={{ fontFamily: FONT, color: colors.muted, fontSize: 15, marginLeft: 8 }}>Find a player, stats or news</Text>
+        <Ionicons name="search" size={18} color={colors.brandText} />
+        <Text style={{ fontFamily: FONT, color: colors.brandText, fontSize: 15, marginLeft: 8, fontWeight: '500' }}>Find a player, stats or news</Text>
       </Pressable>
     </View>
   );
